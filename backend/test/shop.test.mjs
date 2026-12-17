@@ -219,6 +219,36 @@ test('shop publication, inventory, image management, persistence and roles', asy
     await request(publicImage, 404)
     assert.ok(!(await json('/shop/products', 200)).featured.some(({ slug }) => slug === draft.slug))
     assert.equal((await json(first, 200, { cookie: admin })).status, 'ARCHIVED')
+    const secondPath = paths.products + '/' + secondId
+    await request(secondPath, 401, { method: 'DELETE' })
+    await request(secondPath, 403, { method: 'DELETE', cookie: patient })
+    await request(secondPath, 403, { ...edit('DELETE'), requestOrigin: 'https://untrusted.example.test' })
+    assert.match((await json(first, 409, edit('DELETE'))).error.message, /inventory movement/i)
+
+    const otherKey = (await prisma.productImage.findUniqueOrThrow({ where: { id: otherImage.id } })).imageKey
+    await writeFile(join(privateFolder, otherKey), privateBytes)
+    const { id: cartId } = await prisma.cart.create({
+      data: { guestDigest: randomBytes(32).toString('hex'), expiresAt: new Date(Date.now() + 60_000), items: { create: { productId: secondId, quantity: 1, quotedPriceCents: second.priceCents } } },
+    })
+    try {
+      const deletes = await Promise.all([0, 1].map(() => fetch(base + secondPath, {
+        method: 'DELETE', headers: { Origin: origin, Cookie: admin },
+      })))
+      assert.deepEqual(deletes.map(({ status }) => status).sort(), [204, 404])
+      assert.equal(await prisma.cartItem.count({ where: { cartId } }), 0)
+      await request(secondPath, 404, { cookie: admin })
+      await request('/shop/products/' + second.slug, 404)
+      await request('/admin/shop/images/' + otherImage.id, 404, { cookie: admin })
+      await assert.rejects(readFile(join(folder, otherKey)), { code: 'ENOENT' })
+      assert.deepEqual(await readFile(join(privateFolder, otherKey)), privateBytes)
+      const audit = await prisma.adminStatusChange.findMany({ where: { resource: 'PRODUCT', recordId: secondId, nextStatus: 'DELETED' } })
+      assert.equal(audit.length, 1)
+      assert.equal(audit[0].adminId, adminId)
+      assert.deepEqual(audit[0].changedFields, ['product', 'images', 'cartItems'])
+    } finally {
+      await prisma.cart.delete({ where: { id: cartId } })
+    }
+
     const history = await prisma.adminStatusChange.findMany({ where: { resource: 'PRODUCT', recordId: firstId }, orderBy: { createdAt: 'asc' } })
     assert.ok(history.some(({ previousStatus, nextStatus, changedFields }) => previousStatus === 'DRAFT' && nextStatus === 'ACTIVE' && changedFields.includes('priceCents')))
     assert.ok(history.some(({ nextStatus, changedFields }) => nextStatus === 'ARCHIVED' && changedFields.includes('stock')))

@@ -57,6 +57,14 @@ export async function saveProduct(data: ProductDraft & { expectedStockVersion?: 
   return response.data
 }
 
+export async function deleteProduct(id: string) {
+  await apiClient.delete('/admin/shop/products/' + id)
+}
+
+export async function archiveProduct(id: string) {
+  await apiClient.post('/admin/shop/products/' + id + '/archive')
+}
+
 export async function saveProductCategory(name: string, id: string) {
   const path = '/admin/shop/categories'
   if (id) await apiClient.put(path + '/' + id, { name })

@@ -157,6 +157,56 @@ export async function saveProduct(data: ProductDraft, adminId: string, id?: stri
   }
 }
 
+export async function archiveProduct(id: string, adminId: string) {
+  await prisma.$transaction(async (tx) => {
+    const product = await lockProduct(tx, id)
+    if (product.status === 'ARCHIVED') return
+    await tx.product.update({ where: { id }, data: { status: 'ARCHIVED' } })
+    await auditProduct(tx, id, adminId, product.status, 'ARCHIVED', ['status'])
+  })
+}
+
+function deletionBlocked(reason: string) {
+  return new HttpError(409, 'PRODUCT_DELETE_BLOCKED', reason)
+}
+
+export async function deleteProduct(id: string, adminId: string) {
+  let images: { imageKey: string }[]
+  try {
+    images = await prisma.$transaction(async (tx) => {
+      // Checkout and stock changes take the same product lock before creating references.
+      const product = await lockProduct(tx, id)
+      const where = { productId: id }
+      if ((await reservedStock(tx, [id])).has(id)) {
+        throw deletionBlocked('This product has an active stock reservation.')
+      }
+      // Payment and refund history belong to orders. Keep every order line, regardless of order status.
+      if (await tx.orderItem.findFirst({ where, select: { orderId: true } })) {
+        throw deletionBlocked('This product is linked to an order. Order and payment history must be kept.')
+      }
+      if (await tx.inventoryReservation.findFirst({ where, select: { orderId: true } })) {
+        throw deletionBlocked('This product has reservation history that must be kept.')
+      }
+      if (await tx.inventoryMovement.findFirst({ where, select: { id: true } })) {
+        throw deletionBlocked('This product has inventory movement history that must be kept.')
+      }
+
+      const images = await tx.productImage.findMany({ where, select: { imageKey: true } })
+      await tx.productImage.deleteMany({ where })
+      const removedCartLines = await tx.cartItem.deleteMany({ where })
+      await tx.product.delete({ where: { id } })
+      await auditProduct(tx, id, adminId, product.status, 'DELETED', [
+        'product', ...(images.length ? ['images'] : []), ...(removedCartLines.count ? ['cartItems'] : []),
+      ])
+      return images
+    })
+  } catch (error) {
+    if (known(error, 'P2003')) throw deletionBlocked('Other records still reference this product and must be kept.')
+    throw error
+  }
+  await Promise.all(images.map(({ imageKey }) => discardFile(imageKey)))
+}
+
 function missingImage() {
   return new HttpError(404, 'PRODUCT_IMAGE_NOT_FOUND', 'Product image not found.')
 }
