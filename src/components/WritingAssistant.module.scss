@@ -1,0 +1,103 @@
+@use '../styles/select-chevron' as selects;
+
+.panel {
+  min-width: 0;
+  margin-block: 0.45rem 0.75rem;
+  padding: 0.65rem;
+  background: #faf8f5;
+  border: 1px solid #ded8d0;
+  border-radius: 0.4rem;
+  overflow-wrap: anywhere;
+
+  button, select {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid #c9bfb3;
+    border-radius: 0.3rem;
+    color: #49443d;
+    background: #fff;
+    font: inherit;
+  }
+  select { @include selects.inset-chevron; }
+  button, select, textarea { box-sizing: border-box; max-width: 100%; }
+  button:disabled { opacity: 0.55; }
+  svg { vertical-align: middle; }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+  margin-block: 0.7rem;
+
+  > div { min-width: 0; }
+  p { white-space: pre-wrap; }
+  textarea { width: 100%; }
+}
+
+.confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-block: 0.6rem;
+}
+
+.fieldControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+
+  > textarea, > section { grid-column: 1 / -1; }
+  > textarea { grid-row: 2; }
+  > section { grid-row: 3; }
+}
+
+.compactToggle {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.1rem;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid #d5cbbc;
+  border-radius: 0.4rem;
+  background: #faf8f5;
+  color: #5e5548;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+
+  &:hover, &[aria-expanded='true'] { background: #eae5dd; }
+  &:disabled { opacity: 0.55; cursor: default; }
+}
+
+.menuAnchor { position: relative; }
+.actionMenu {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 calc(100% + 0.35rem) auto;
+  display: grid;
+  width: min(13.5rem, calc(100vw - 3.5rem));
+  max-height: min(19rem, 58dvh);
+  overflow: auto;
+  padding: 0.35rem;
+  border: 1px solid #e4d9ce;
+  border-radius: 0.68rem;
+  box-shadow: 0 0.45rem 1.3rem rgb(63 49 36 / 14%);
+  background: #fff;
+  color: #49443d;
+  button, p, small { padding: 0.35rem 0.55rem; margin: 0; }
+  button { border: 0; border-radius: 0.35rem; background: #fff; text-align: left; color: inherit; font: inherit; font-size: 0.84rem; cursor: pointer; }
+  button:hover { background: #f3eee7; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  small { color: #6b5947; font-size: 0.75rem; }
+}

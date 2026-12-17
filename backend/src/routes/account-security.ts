@@ -1,0 +1,102 @@
+import { Router, json, type RequestHandler } from 'express'
+import { z } from 'zod'
+import { prisma } from '../config/database.js'
+import { authSettings } from '../config/auth.js'
+import { authRateLimit, requireAuth, requireRole, requireTrustedOrigin } from '../middleware/auth.js'
+import { HttpError } from '../middleware/errors.js'
+import { accountEmail, accountPassword } from '../schemas/auth.js'
+import type { AuthUser } from '../services/auth.js'
+import { accountEmailMode } from '../services/account-email.js'
+import { changeAccountPassword, requestAccountEmail, resetAccountPassword, revokeAllAccountSessions, verifyAccountEmail } from '../services/account-security.js'
+import { acceptedInvitations, acceptInvitation, approveInvitationLink, issueInvitationCode, patientInvitations, revokeInvitation, sendInvitation } from '../services/patient-invitations.js'
+
+export const accountSecurityRouter = Router()
+const write = [requireTrustedOrigin, json({ limit: '4kb' })]
+const recoveryLimit = authRateLimit(8, 15 * 60_000)
+const resendLimit = authRateLimit(8, 15 * 60_000)
+const invitationLimit = authRateLimit(8, 15 * 60_000)
+const passwordLimit = authRateLimit(8, 15 * 60_000)
+const tokenLimit = authRateLimit(20, 15 * 60_000)
+const linkLimit = authRateLimit(20, 15 * 60_000)
+const language = z.enum(['en', 'ru']).default('en')
+const token = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
+const password = accountPassword.pipe(z.string().min(12))
+const identity: RequestHandler = (req, res, next) => {
+  if (req.get('X-Private-Identity') !== res.locals.user.id) throw new HttpError(409, 'PRIVATE_IDENTITY_CHANGED', 'Refresh your account and try again.')
+  next()
+}
+accountSecurityRouter.post('/forgot-password', ...write, recoveryLimit, async (req, res) => {
+  const input = z.strictObject({ email: accountEmail, language }).parse(req.body)
+  await requestAccountEmail(input.email, 'RESET', input.language)
+  res.sendStatus(204)
+})
+accountSecurityRouter.post('/reset-password', ...write, tokenLimit, async (req, res) => {
+  const input = z.strictObject({ token, password }).parse(req.body)
+  await resetAccountPassword(input.token, input.password)
+  res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
+})
+accountSecurityRouter.use(requireAuth, identity)
+accountSecurityRouter.get('/settings', async (_req, res) => {
+  const { id, emailVerifiedAt } = res.locals.user
+  const sessions = await prisma.authSession.findMany({ where: { userId: id, expiresAt: { gt: new Date() } },
+    select: { id: true, createdAt: true, expiresAt: true }, orderBy: { createdAt: 'desc' } })
+  res.json({ emailVerifiedAt, provider: accountEmailMode(), sessions: sessions.map((session) =>
+    ({ ...session, current: session.id === res.locals.sessionId })) })
+})
+accountSecurityRouter.post('/resend-verification', ...write, resendLimit, async (req, res) => {
+  const input = z.strictObject({ language }).parse(req.body)
+  await requestAccountEmail(res.locals.user.email, 'VERIFY', input.language)
+  res.sendStatus(204)
+})
+accountSecurityRouter.post('/verify-email', ...write, tokenLimit, async (req, res) => {
+  await verifyAccountEmail(res.locals.user.id, z.strictObject({ token }).parse(req.body).token)
+  res.sendStatus(204)
+})
+accountSecurityRouter.post('/password', ...write, passwordLimit, async (req, res) => {
+  const input = z.strictObject({ current: accountPassword.pipe(z.string().min(1)), password }).parse(req.body)
+  await changeAccountPassword(res.locals.user.id, input.current, input.password)
+  res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
+})
+accountSecurityRouter.delete('/sessions', requireTrustedOrigin, async (_req, res) => {
+  await revokeAllAccountSessions(res.locals.user.id)
+  res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
+})
+accountSecurityRouter.delete('/sessions/:id', requireTrustedOrigin, async (req, res) => {
+  const id = z.uuid().parse(req.params.id)
+  await prisma.authSession.deleteMany({ where: { id, userId: res.locals.user.id } })
+  if (id === res.locals.sessionId) res.clearCookie(authSettings.cookieName, authSettings.cookieOptions)
+  res.sendStatus(204)
+})
+function requiredActor(user?: AuthUser) {
+  if (!user) throw new HttpError(401, 'AUTH_REQUIRED', 'Please sign in to continue.')
+  return user.id
+}
+accountSecurityRouter.get('/invitations', requireRole('PATIENT'), async (_req, res) => {
+  res.json(await acceptedInvitations(requiredActor(res.locals.user)))
+})
+accountSecurityRouter.post('/invitations/accept', requireRole('PATIENT'), ...write, linkLimit, async (req, res) => {
+  await acceptInvitation(requiredActor(res.locals.user), z.strictObject({ token }).parse(req.body).token)
+  res.sendStatus(204)
+})
+accountSecurityRouter.post('/invitations/:id/code', requireRole('PATIENT'), requireTrustedOrigin, linkLimit, async (req, res) => {
+  res.json(await issueInvitationCode(requiredActor(res.locals.user), z.uuid().parse(req.params.id)))
+})
+
+export const adminInvitationRouter = Router()
+adminInvitationRouter.use(identity)
+adminInvitationRouter.get('/:patientId/invitations', async (req, res) => {
+  res.json(await patientInvitations(z.uuid().parse(req.params.patientId)))
+})
+adminInvitationRouter.post('/:patientId/invitations', ...write, invitationLimit, async (req, res) => {
+  const input = z.strictObject({ resend: z.boolean().default(false), language }).parse(req.body)
+  res.status(201).json(await sendInvitation(z.uuid().parse(req.params.patientId), res.locals.user.id, input.resend, input.language))
+})
+adminInvitationRouter.delete('/:patientId/invitations/:id', requireTrustedOrigin, linkLimit, async (req, res) => {
+  await revokeInvitation(z.uuid().parse(req.params.patientId), z.uuid().parse(req.params.id), res.locals.user.id)
+  res.sendStatus(204)
+})
+adminInvitationRouter.post('/:patientId/invitations/:id/link', ...write, linkLimit, async (req, res) => {
+  const { code } = z.strictObject({ code: z.string().regex(/^\d{8}$/), confirmedIdentity: z.literal(true) }).parse(req.body)
+  await approveInvitationLink(z.uuid().parse(req.params.patientId), z.uuid().parse(req.params.id), code, res.locals.user.id)
+  res.sendStatus(204)
+})

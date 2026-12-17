@@ -1,0 +1,260 @@
+.grid, .uploadGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.grid:empty, .uploadGrid:empty { display: none; }
+
+.tile, .uploadCard {
+  min-width: 0;
+  border: 1px solid #e7e4df;
+  border-radius: 0.75rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  &[data-selected='true'] { border-color: #a8957e; background: #fdfbf8; }
+}
+
+.imageButton, .localPreview, .comparisonImage {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #f3efea;
+
+  img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  p { padding: 0.5rem; text-align: center; }
+}
+
+.imageButton {
+  border: 0;
+  border-bottom: 1px solid #e7e4df;
+  padding: 0;
+  cursor: zoom-in;
+
+  &:focus-visible { outline-offset: -3px; }
+}
+
+.cardContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 1rem;
+
+  h3 { margin: 0; font: 400 1.38rem / 1.2 var(--font-serif); }
+  p { margin: 0; }
+}
+
+.cardContent h3, .angle, .badges, .success {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cardContent svg { flex-shrink: 0; color: #776653; }
+.angle { color: #5e5548; font-size: 0.875rem; }
+.badges { flex-wrap: wrap; margin-bottom: 0.25rem; }
+
+.badge {
+  border-radius: 99px;
+  padding: 0.22rem 0.55rem;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: #5e5548;
+  background: #eee8e0;
+
+  &[data-label='BEFORE'] { color: #654c38; background: #eee0d2; }
+  &[data-label='AFTER'] { color: #564a62; background: #eee8f0; }
+  &[data-label='DRAFT'] { color: #684d24; background: #f6ecd8; }
+  &[data-label='PUBLISHED'] { color: #36513b; background: #e7eee5; }
+}
+
+.description { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: auto;
+  padding-top: 0.6rem;
+}
+
+.compareField {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.65rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #e7e4df;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #49443d;
+  font-size: 0.86rem;
+  cursor: pointer;
+
+  input { accent-color: #5e5548; }
+  &:has(:checked) { border-color: #b6a795; background: #eae5dd; }
+  &:has(:disabled) { opacity: 0.65; cursor: default; }
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.compareBar, .dialog {
+  --appointment-accent: #5e5548;
+  --appointment-border: #e7e4df;
+}
+
+.compareBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #ded6cb;
+  border-radius: 0.65rem;
+  background: #f2ede6;
+  color: #49443d;
+
+  p { margin: 0.2rem 0 0; }
+}
+
+.cardActions { --appointment-accent: #5e5548; --appointment-border: #e7e4df; }
+
+.dialog {
+  box-sizing: border-box;
+  width: min(calc(100% - 1.25rem), 64rem);
+  max-height: calc(100dvh - 1.25rem);
+  padding: clamp(0.85rem, 3vw, 1.5rem);
+  border: 1px solid #ded6cb;
+  border-radius: 0.75rem;
+  color: #49443d;
+  background: #fff;
+  overflow: auto;
+
+  &::backdrop { background: rgb(30 24 21 / 58%); }
+  h2 { margin: 0; font: 400 clamp(1.55rem, 3vw, 2rem) / 1.15 var(--font-serif); }
+  figure { min-width: 0; margin: 0; }
+  figure h3 { margin: 0 0 0.5rem; font: 400 1.35rem / 1.2 var(--font-serif); }
+  figcaption { padding: 0.65rem 0; overflow-wrap: anywhere; }
+  figcaption > p { margin: 0.55rem 0 0; }
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.iconButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.55rem, 2vw, 1rem);
+}
+
+.comparisonImage {
+  height: clamp(10rem, 48dvh, 29rem);
+  aspect-ratio: auto;
+  border-radius: 0.55rem;
+  overflow: hidden;
+}
+
+.single { max-width: 46rem; margin-inline: auto; }
+.single .comparisonImage { height: clamp(10rem, 58dvh, 36rem); }
+
+.metadata {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  dt { color: #5e5548; font-size: 0.78rem; font-weight: 650; }
+  dd { margin: 0.12rem 0 0; }
+}
+
+.confirmDialog {
+  max-width: 29rem;
+  p { line-height: 1.5; }
+}
+
+.confirmDetails { font-weight: 650; }
+
+.dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  padding: clamp(0.85rem, 3vw, 1.6rem);
+  border: 1px dashed #ad9a85;
+  border-radius: 0.65rem;
+  background: #faf7f3;
+  text-align: center;
+
+  p { margin: 0; }
+  &[data-dragging='true'] { background: #ebe1d5; border-color: #776653; }
+}
+
+.uploadGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); }
+
+.uploadCard {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  h4 { margin: 0; font: 400 1.15rem / 1.2 var(--font-serif); }
+}
+
+.localPreview { border-radius: 0.5rem; overflow: hidden; max-height: 14rem; }
+
+.success, .error {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #d1e0ce;
+  border-radius: 0.55rem;
+  color: #36513b;
+  background: #eff5ed;
+  svg { flex-shrink: 0; }
+}
+
+.error { color: #8b2e27; border-color: #e7cbc7; background: #fff2ef; }
+.progress { display: grid; gap: 0.45rem; }
+.progress progress { width: 100%; accent-color: #776653; }
+
+@media (max-width: 32rem) {
+  .comparisonImage { height: clamp(9rem, 42dvh, 21rem); }
+  .metadata { grid-template-columns: minmax(0, 1fr); }
+}
+
+.badge[data-label='PENDING_REVIEW'] { color: #684d24; background: #f6ecd8; }
+.badge[data-label='REVIEWED'] { color: #564a62; background: #eee8f0; }
+.badge[data-label='ADDED_TO_TIMELINE'] { color: #36513b; background: #e7eee5; }
+.badge[data-label='PATIENT'] { color: #654c38; background: #eee0d2; }
+
+.messageLink { color: #5e5548; padding: 0.4rem 0.2rem; text-underline-offset: 0.2em; }
+
+.submissionFields { min-width: 0; padding: 0; margin: 0; border: 0; }

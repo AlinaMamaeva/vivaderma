@@ -1,0 +1,5 @@
+allowBuilds:
+  '@parcel/watcher': set this to true or false
+
+overrides:
+  '@prisma/config>effect': 3.22.1

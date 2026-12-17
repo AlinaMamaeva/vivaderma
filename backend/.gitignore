@@ -1,0 +1,7 @@
+# Backend-local files, including when working from this directory
+.env
+.env.*
+!.env.example
+/dist/
+/src/generated/
+/data/

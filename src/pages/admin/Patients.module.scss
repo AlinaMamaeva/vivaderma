@@ -1,0 +1,200 @@
+.pageHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
+}
+
+.clientLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.table {
+  .clientCell { min-width: 0; }
+  thead th:nth-child(1) { width: 24%; }
+  thead th:nth-child(2) { width: 23%; }
+  thead th:nth-child(3) { width: 16%; }
+  thead th:nth-child(4) { width: 15%; }
+  thead th:nth-child(5) { width: 16%; white-space: normal; }
+  thead th:nth-child(6) { width: 6%; }
+  .visitCell { white-space: nowrap; }
+  .actionCell { text-align: right; }
+}
+
+.mobileLabel { display: none; }
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+  color: var(--admin-taupe);
+  font-size: 0.875rem;
+  text-underline-offset: 0.18em;
+  text-decoration: none;
+
+  &:hover { text-decoration: underline; }
+}
+
+.profileHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: clamp(0.95rem, 3vw, 1.5rem);
+  margin-bottom: 1rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.75rem;
+  background: #fff;
+
+  button { display: inline-flex; align-items: center; gap: 0.35rem; }
+}
+
+.profileIdentity {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  min-width: 0;
+
+  h1 {
+    margin: 0 0 0.4rem;
+    overflow-wrap: anywhere;
+    font: 400 clamp(2rem, 4.5vw, 3.05rem) / 1.1 var(--font-serif);
+  }
+
+  address {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.85rem;
+    margin-bottom: 0.55rem;
+    font-style: normal;
+    overflow-wrap: anywhere;
+
+    a { color: var(--admin-taupe); text-underline-offset: 0.2em; }
+  }
+}
+
+.profileAvatar {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+
+  > span { width: clamp(2.5rem, 5vw, 3.5rem); height: clamp(2.5rem, 5vw, 3.5rem); font-size: 1.05rem; }
+}
+
+.detailBody {
+  min-width: 0;
+}
+
+.profileTabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+
+  a {
+    flex: 0 0 auto;
+    color: var(--admin-muted);
+    text-decoration: none;
+    padding: 0.65rem 0.15rem;
+    font-size: 0.86rem;
+    border-bottom: 2px solid transparent;
+
+    &:hover { color: var(--admin-taupe); }
+    &[aria-current='page'] { color: var(--admin-taupe); font-weight: 650; border-color: var(--admin-taupe); }
+  }
+}
+
+.detailSection {
+  padding: clamp(0.85rem, 2.5vw, 1.35rem);
+
+  > h2 { margin: 0 0 1rem; font: 400 1.72rem / 1.15 var(--font-serif); }
+}
+
+.overviewGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.summaryCard {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.55rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+
+  h3 { margin: 0; font: 400 1.2rem / 1.18 var(--font-serif); }
+  dl, dd, p, ul { margin: 0; }
+  ul { list-style: none; padding: 0; }
+  ul li, dl > div { display: grid; align-items: start; justify-items: start; gap: 0.22rem; padding: 0.45rem 0; }
+  ul li + li, dl > div + div { border-top: 1px solid var(--admin-border); }
+  dt, ul li > span:not(:last-child), p { font-size: 0.83rem; color: var(--admin-muted); }
+  a { margin-top: auto; color: var(--admin-taupe); text-underline-offset: 0.18em; }
+}
+
+.createCard {
+  max-width: 40rem;
+}
+
+@media (max-width: 55rem) and (min-width: 43.01rem) {
+  .table thead th:nth-child(2) { width: 23%; }
+  .table thead th:nth-child(3) { width: 14%; }
+  .table thead th:nth-child(4) { width: 17%; }
+  .table thead th:nth-child(5) { width: 14%; }
+  .table thead th:nth-child(6) { width: 8%; }
+}
+
+@media (max-width: 43rem) {
+  .table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto 2.1rem;
+    grid-template-areas: 'patient patient action' 'email email email' 'phone account account' 'visit visit visit';
+  }
+
+  .table .clientCell { grid-area: patient; }
+  .emailCell { grid-area: email; }
+  .phoneCell { grid-area: phone; }
+  .accountCell { grid-area: account; justify-self: end; }
+  .visitCell { grid-area: visit; color: var(--admin-muted); }
+  .actionCell { grid-area: action; }
+  .mobileLabel { display: inline; }
+}
+
+@media (max-width: 26rem) {
+  .directoryMetrics > dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+
+    > div {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+      align-items: start;
+      padding: 0.55rem;
+    }
+
+    dt, dd { grid-column: 1; }
+    dt { line-height: 1.2; }
+    dd { font-size: 1.35rem; }
+    span {
+      grid-row: 1;
+      width: 1.75rem;
+      height: 1.75rem;
+      margin-bottom: 0.15rem;
+    }
+  }
+
+  .profileHeader > button { width: 100%; justify-content: center; }
+}

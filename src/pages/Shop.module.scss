@@ -1,0 +1,84 @@
+@use '../styles/select-chevron' as selects;
+
+.page {
+  --shop-ink: #49443d;
+  --shop-border: #d9d1c6;
+  background: #f8f6f2;
+  color: var(--shop-ink);
+  padding: clamp(1.15rem, 4.5vw, 4rem);
+
+  h1, h2, h3 { font-family: var(--font-serif); font-weight: 400; line-height: 1.12; }
+  h1 { margin: 0 0 1.6rem; font-size: clamp(2.75rem, 6.5vw, 5rem); }
+  h2 { font-size: 2rem; margin: 0 0 1rem; }
+  h3 { font-size: 1.45rem; margin: 0; }
+  button, input, select {
+    border: 1px solid var(--shop-border);
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    padding: 0.52rem 0.65rem;
+  }
+  select { @include selects.inset-chevron; }
+  button:not(:disabled), select { cursor: pointer; }
+}
+.content { max-width: 78rem; margin-inline: auto; }
+.filters, .grid, .detail { display: grid; gap: clamp(0.7rem, 2.2vw, 1.5rem); }
+.filters {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  label { display: grid; gap: 0.3rem; }
+  input, select { width: 100%; min-width: 0; }
+}
+.grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.section { margin-top: clamp(1.75rem, 4vw, 3rem); }
+.card {
+  background: #fff;
+  border: 1px solid var(--shop-border);
+  overflow-wrap: anywhere;
+  a { display: block; height: 100%; color: inherit; text-decoration: none; }
+  a:hover h3 { text-decoration: underline; text-underline-offset: 0.16em; }
+}
+.cardBody { display: grid; gap: 0.4rem; padding: 1rem; }
+.secondary { color: #625a50; margin: 0; }
+.picture { display: block; width: 100%; aspect-ratio: 4 / 5; background: #ece7df; object-fit: contain; }
+.price { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0.65rem; }
+.price del { color: #625a50; }
+.back { display: inline-block; margin-bottom: 1.25rem; color: inherit; }
+.detail {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  overflow-wrap: anywhere;
+  .picture { max-height: 34rem; }
+}
+.detailText {
+  padding: clamp(0rem, 1vw, 1rem);
+  h1 { font-size: clamp(2.4rem, 5vw, 4rem); margin: 0.35rem 0 0.8rem; }
+  h2 { font-size: 1.55rem; margin: 0; }
+  section { border-top: 1px solid var(--shop-border); padding-top: 0.85rem; }
+  p { white-space: pre-line; }
+}
+.thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+  button { width: 4.25rem; padding: 0.2rem; }
+  button[aria-pressed='true'] { border-color: #5e5548; outline: 1px solid #5e5548; }
+}
+@media (max-width: 41rem) {
+  .filters, .detail { grid-template-columns: minmax(0, 1fr); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cardBody { padding: 0.65rem; }
+  .card h3 { font-size: 1.2rem; }
+}
+
+.cardAction { padding: 0 1rem 1rem; }
+.card a { height: auto; }
+.cardAction button, .productAction button {
+  background: #5e5548;
+  color: #fff;
+  border-color: #5e5548;
+
+  &:hover:not(:disabled) { background: #49443d; }
+  &:disabled { opacity: 0.68; }
+}
+.productAction { margin-block: 1rem; }

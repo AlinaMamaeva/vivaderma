@@ -1,0 +1,119 @@
+import { clinicHoursKey } from '../../services/api/clinicHours'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { changeClinicSchedule, getClinicSchedule, type ClinicSchedule, type Interval, type ScheduleDraft, type ScheduleException } from '../../services/api/clinicManagement'
+import { SettingsNavigation } from './ShippingSettings'
+import { AdminFeedback, displayTime, UpdateFeedback } from './AdminUi'
+import styles from './AdminPages.module.scss'
+import editor from './ClinicManagement.module.scss'
+
+const scheduleKey = ['admin', 'clinic-schedule']
+const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const officeInterval = { start: '10:00', end: '17:00' }
+const blockInterval = { start: '12:00', end: '13:00' }
+
+function TimeInputs({ value, onChange }: { value: Interval; onChange: (value: Interval) => void }) {
+  return <>
+    <label>Start time<input type="time" required value={value.start} onChange={(event) => onChange({ ...value, start: event.target.value })} /></label>
+    <label>End time<input type="time" required value={value.end} onChange={(event) => onChange({ ...value, end: event.target.value })} /></label>
+  </>
+}
+
+function ScheduleEditor({ initial }: { initial: ClinicSchedule }) {
+  const { timeZone, ...settings } = initial
+  const [draft, setDraft] = useState<ScheduleDraft>(settings)
+  const client = useQueryClient()
+  const update = useMutation({
+    mutationFn: ({ schedule, save }: { schedule: ScheduleDraft; save: boolean }) => changeClinicSchedule(schedule, save),
+    onSuccess: async (result, { save }) => {
+      if (!save) return
+      const { timeZone: savedZone, ...saved } = result.settings
+      setDraft(saved)
+      client.setQueryData(scheduleKey, { ...saved, timeZone: savedZone })
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['appointments', 'availability'] }),
+        client.invalidateQueries({ queryKey: clinicHoursKey }),
+      ])
+    },
+  })
+
+  function edit(change: Partial<ScheduleDraft>) {
+    update.reset()
+    setDraft((previous) => ({ ...previous, ...change }))
+  }
+
+  function editDay(index: number, intervals: Interval[]) {
+    edit({ weekly: draft.weekly.map((day, dayIndex) => dayIndex === index ? intervals : day) })
+  }
+
+  function editBlock(index: number, item: ScheduleException) {
+    edit({ exceptions: draft.exceptions.map((entry, entryIndex) => entryIndex === index ? item : entry) })
+  }
+
+  const conflicts = update.data?.conflicts ?? []
+  return <section className={styles.card}>
+    <h2>Schedule</h2>
+    <p>Clinic time zone <strong>{timeZone}</strong></p>
+    <form className={editor.form} onSubmit={(event) => {
+      event.preventDefault()
+      const submitter = (event.nativeEvent as SubmitEvent).submitter
+      if (!update.isPending) update.mutate({ schedule: draft, save: submitter?.getAttribute('value') === 'save' })
+    }}>
+      <fieldset className={editor.fields} disabled={update.isPending}>
+        <legend>Booking rules</legend>
+        <label>Slot interval in minutes<input type="number" min={5} max={120} required value={draft.slotMinutes} onChange={(event) => edit({ slotMinutes: event.target.valueAsNumber })} /></label>
+        <label>Minimum notice in minutes<input type="number" min={0} max={259200} required value={draft.minAdvanceMinutes} onChange={(event) => edit({ minAdvanceMinutes: event.target.valueAsNumber })} /></label>
+        <label>Booking window in days<input type="number" min={1} max={180} required value={draft.maxBookingDays} onChange={(event) => edit({ maxBookingDays: event.target.valueAsNumber })} /></label>
+      </fieldset>
+      <h3>Weekly working hours</h3>
+      <p>Add separate intervals to leave breaks between them.</p>
+      {draft.weekly.map((intervals, index) => <fieldset className={editor.day} key={days[index]} disabled={update.isPending}>
+        <legend>{days[index]}</legend>
+        <label className={editor.check}><input type="checkbox" checked={!!intervals.length} onChange={(event) => editDay(index, event.target.checked ? [officeInterval] : [])} /> Working day</label>
+        {intervals.map((interval, intervalIndex) => <div className={editor.row} key={intervalIndex}>
+          <TimeInputs value={interval} onChange={(value) => editDay(index, intervals.map((entry, i) => i === intervalIndex ? value : entry))} />
+          <button type="button" onClick={() => editDay(index, intervals.filter((_, i) => i !== intervalIndex))}>Remove interval</button>
+        </div>)}
+        {!!intervals.length && <div><button type="button" disabled={intervals.length >= 8} onClick={() => editDay(index, [...intervals, blockInterval])}>Add interval</button></div>}
+      </fieldset>)}
+      <h3>Holidays, vacations and blocked time</h3>
+      {!draft.exceptions.length && <p>No dates or times are blocked.</p>}
+      {draft.exceptions.map((item, index) => <fieldset className={editor.day} key={index} disabled={update.isPending}>
+        <legend>Block {index + 1}</legend>
+        <div className={editor.row}>
+          <label>Label<input maxLength={120} value={item.label} onChange={(event) => editBlock(index, { ...item, label: event.target.value })} /></label>
+          <label>First date<input type="date" required value={item.from} onChange={(event) => editBlock(index, { ...item, from: event.target.value, to: !item.to || item.to < event.target.value ? event.target.value : item.to })} /></label>
+          <label>Last date<input type="date" required min={item.from} value={item.to} onChange={(event) => editBlock(index, { ...item, to: event.target.value })} /></label>
+          <label className={editor.check}><input type="checkbox" checked={!item.interval} onChange={(event) => editBlock(index, { ...item, interval: event.target.checked ? null : blockInterval })} /> All day</label>
+          {item.interval && <TimeInputs value={item.interval} onChange={(interval) => editBlock(index, { ...item, interval })} />}
+          <button type="button" onClick={() => edit({ exceptions: draft.exceptions.filter((_, i) => i !== index) })}>Remove block</button>
+        </div>
+      </fieldset>)}
+      <div><button type="button" disabled={update.isPending || draft.exceptions.length >= 500} onClick={() => edit({
+        exceptions: [...draft.exceptions, { from: '', to: '', interval: null, label: '' }],
+      })}>Add blocked dates or times</button></div>
+      <div className={editor.row}>
+        <button type="submit" value="preview" disabled={update.isPending}>Check for appointment conflicts</button>
+        <button type="submit" value="save" disabled={update.isPending}>Save schedule</button>
+      </div>
+      <UpdateFeedback pending={update.isPending} error={update.error} success={update.isSuccess && !!update.variables?.save} />
+      {update.data && !conflicts.length && !update.variables?.save && <p role="status">No existing appointments conflict with this schedule.</p>}
+      {!!conflicts.length && <div className={editor.warning} role="status">
+        <p>{conflicts.length} {conflicts.length === 1 ? 'appointment conflicts' : 'appointments conflict'} with these hours. Existing appointments stay in place.</p>
+        <ul>{conflicts.map(({ id, startsAt, endsAt, treatmentName }) => <li key={id}>
+          {displayTime(startsAt, timeZone, true)}–{displayTime(endsAt, timeZone)} · {treatmentName}
+        </li>)}</ul>
+      </div>}
+    </form>
+  </section>
+}
+
+export function AdminClinicSchedule() {
+  const schedule = useQuery({ queryKey: scheduleKey, queryFn: ({ signal }) => getClinicSchedule(signal) })
+  return <>
+    <h1 className={styles.heading}>Settings</h1>
+    <div className={styles.card}><SettingsNavigation /></div>
+    <AdminFeedback loading={schedule.isPending} error={schedule.error} retry={() => void schedule.refetch()} />
+    {schedule.data && <ScheduleEditor initial={schedule.data} />}
+  </>
+}

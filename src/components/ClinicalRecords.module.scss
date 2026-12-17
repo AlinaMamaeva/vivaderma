@@ -1,0 +1,128 @@
+.editor {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+
+  fieldset {
+    display: grid;
+    min-width: 0;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid #e1ddd6;
+    border-radius: 0.4rem;
+  }
+
+  legend { padding-inline: 0.25rem; }
+
+  label {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    min-width: 0;
+  }
+
+  textarea {
+    resize: vertical;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid #e1ddd6;
+    border-radius: 0.35rem;
+    color: inherit;
+    font: inherit;
+  }
+
+  > button { justify-self: start; }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.routines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+
+  ol {
+    padding-inline-start: 1.4rem;
+  }
+
+  li + li { margin-top: 0.75rem; }
+}
+
+.privateNote, .preview {
+  padding: 1rem;
+  border: 1px solid #ded7cc;
+  border-radius: 0.4rem;
+  background: #f7f4f0;
+}
+
+.record {
+  margin-block: 0.75rem;
+  overflow-wrap: anywhere;
+
+  h3 {
+    margin: 0.75rem 0 0.25rem;
+    font: 400 1.35rem / 1.2 var(--font-serif);
+  }
+
+  p { margin: 0.35rem 0 0.75rem; }
+}
+
+.text { white-space: pre-wrap; }
+.muted { color: #5e5548; font-size: 0.9rem; }
+
+.history {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  list-style: none;
+
+  button { text-align: left; }
+
+  details {
+    padding: 0.75rem;
+    border: 1px solid #e1ddd6;
+    border-radius: 0.4rem;
+
+    summary { cursor: pointer; }
+  }
+}
+
+.feedback { color: #8b2e27; }
+
+.editor .weekdayChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  input { width: auto; }
+}
+
+.previewRoutine {
+  padding: 0.85rem;
+  border: 1px solid #e7e4df;
+  border-radius: 0.6rem;
+  background: #fdfbf8;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0;
+  }
+
+  svg { color: #5e5548; flex-shrink: 0; }
+  ol { margin-bottom: 0; }
+}

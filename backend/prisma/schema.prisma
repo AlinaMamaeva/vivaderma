@@ -1,0 +1,1072 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RequestKind {
+  appointment
+  callback
+}
+
+enum NotificationChannel {
+  email
+  sms
+}
+
+model CustomerRequest {
+  id            String                 @id @default(uuid()) @db.Uuid
+  kind          RequestKind
+  name          String
+  email         String
+  phone         String
+  createdAt     DateTime               @default(now()) @map("created_at")
+  notifications CallbackNotification[]
+  callbackStatus CallbackStatus? @map("callback_status")
+
+  @@map("customer_requests")
+}
+
+model CallbackNotification {
+  requestId     String              @map("request_id") @db.Uuid
+  channel       NotificationChannel
+  attempts      Int                 @default(0)
+  nextAttemptAt DateTime            @default(now()) @map("next_attempt_at")
+  acceptedAt    DateTime?           @map("accepted_at")
+  request       CustomerRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@id([requestId, channel])
+  @@index([channel, acceptedAt, nextAttemptAt])
+  @@map("callback_notifications")
+}
+
+model ContactMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  fullName  String   @map("full_name") @db.VarChar(120)
+  email     String   @db.VarChar(254)
+  subject   String   @db.VarChar(40)
+  message   String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at")
+  isRead    Boolean  @default(false) @map("is_read")
+
+  @@map("contact_messages")
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model TreatmentCategory {
+  id           String      @id @default(uuid()) @db.Uuid
+  name         String      @unique @db.VarChar(120)
+  acneProgram  Boolean     @default(false) @map("acne_program")
+  treatments   Treatment[]
+
+  @@map("treatment_categories")
+}
+
+model Treatment {
+  id           String             @id
+  auditId      String             @unique @default(dbgenerated("gen_random_uuid()")) @map("audit_id") @db.Uuid
+  name         String             @db.VarChar(120)
+  duration     Int
+  isActive     Boolean            @default(true) @map("is_active")
+  priceCents   Int?               @map("price_cents")
+  categoryId   String?            @map("category_id") @db.Uuid
+  category     TreatmentCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  summary      String             @default("")
+  details      String             @default("")
+  preparation  String?
+  aftercare    String?
+  imageKey     String?            @unique @map("image_key") @db.VarChar(64)
+  displayOrder Int                @default(0) @map("display_order")
+  appointments Appointment[]
+
+  @@map("treatments")
+}
+
+model ClinicSchedule {
+  id                String   @id @db.Uuid
+  timeZone          String   @map("time_zone")
+  weekly            Json
+  exceptions        Json
+  slotMinutes       Int      @map("slot_minutes")
+  minAdvanceMinutes Int      @map("min_advance_minutes")
+  maxBookingDays    Int      @map("max_booking_days")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("clinic_schedules")
+}
+
+model Appointment {
+  id              String            @id @default(uuid()) @db.Uuid
+  patientProfileId String?           @map("patient_profile_id") @db.Uuid
+  patientProfile   PatientProfile?   @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  treatmentId     String            @map("treatment_id")
+  treatment       Treatment         @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
+  treatmentName       String   @map("treatment_name") @db.VarChar(120)
+  treatmentPriceCents Int?     @map("treatment_price_cents")
+  treatmentDuration   Int      @map("treatment_duration")
+  appointmentDate DateTime          @db.Date @map("appointment_date")
+  startsAt        DateTime          @db.Timestamptz(3) @map("starts_at")
+  endsAt          DateTime          @db.Timestamptz(3) @map("ends_at")
+  clientName      String            @db.VarChar(120) @map("client_name")
+  email           String            @db.VarChar(254)
+  phone           String            @db.VarChar(32)
+  status          AppointmentStatus @default(PENDING)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3) @map("created_at")
+
+  @@index([startsAt])
+  visitRecords    VisitRecord[]
+
+  @@index([patientProfileId, startsAt])
+  @@map("appointments")
+}
+
+enum UserRole {
+  ADMIN
+  PATIENT
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  fullName     String        @map("full_name") @db.VarChar(120)
+  email        String        @unique @db.VarChar(254)
+  passwordHash String        @map("password_hash") @db.VarChar(60)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  sessionVersion Int @default(0) @map("session_version")
+  accountActions AccountAction[]
+  role         UserRole      @default(PATIENT)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cart         Cart?
+  inventoryMovements InventoryMovement[]
+  orders Order[]
+  orderTransitions OrderStatusHistory[]
+  refunds Refund[]
+  sentMessages Message[]
+  messageReceipts MessageReadReceipt[]
+  notifications Notification[]
+  notificationJobs NotificationJob[]
+  sessions     AuthSession[]
+  statusChanges AdminStatusChange[]
+  patientProfile PatientProfile?
+  visitRecords   VisitRecord[]
+  carePlans      CarePlan[]
+
+  photos PatientPhoto[]
+  submittedPhotos PatientPhotoSubmission[]
+  smsPreference SmsPreference?
+  smsConsentEvents SmsConsentEvent[]
+  smsJobs SmsJob[]
+
+  @@map("users")
+}
+
+model AuthSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, expiresAt])
+  @@map("auth_sessions")
+}
+
+enum CallbackStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum AdminResource {
+  APPOINTMENT
+  CONTACT_MESSAGE
+  CALLBACK_REQUEST
+  PATIENT_PROFILE
+  VISIT_RECORD
+  CARE_PLAN
+  PATIENT_PHOTO
+  PATIENT_PHOTO_SUBMISSION
+  TREATMENT
+  TREATMENT_CATEGORY
+  CLINIC_SCHEDULE
+  PRODUCT
+  PRODUCT_CATEGORY
+  INVENTORY_MOVEMENT
+  SHOP_ORDER
+  SHIPPING_SETTINGS
+  REFUND
+  PATIENT_MESSAGE
+  PATIENT_CONVERSATION
+  MESSAGING_VERIFICATION
+  SMS_NOTIFICATION
+  SMS_SETTINGS
+  WRITING_SETTINGS
+  PATIENT_INVITATION
+  PATIENT_ACCOUNT_LINK
+}
+
+model AdminStatusChange {
+  id             String        @id @default(uuid()) @db.Uuid
+  resource       AdminResource
+  recordId       String        @map("record_id") @db.Uuid
+  previousStatus String        @map("previous_status") @db.VarChar(32)
+  changedFields  String[]      @default([]) @map("changed_fields")
+  nextStatus     String        @map("next_status") @db.VarChar(32)
+  adminId        String        @map("admin_id") @db.Uuid
+  admin          User          @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([resource, recordId, createdAt])
+  @@map("admin_status_changes")
+}
+
+model PatientProfile {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String?       @unique @map("user_id") @db.Uuid
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  fullName     String?       @map("full_name") @db.VarChar(120)
+  email        String?       @db.VarChar(254)
+  retiredAt    DateTime?     @map("retired_at") @db.Timestamptz(3)
+  phone        String?       @db.VarChar(32)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  appointments Appointment[]
+  visits       VisitRecord[]
+  carePlans    CarePlan[]
+
+  photos PatientPhoto[]
+  photoSubmissions PatientPhotoSubmission[]
+
+  conversation Conversation?
+  messagingVerification MessagingVerification?
+  invitations AccountAction[]
+  routineCompletions RoutineCompletion[]
+  routineFeedback    RoutineFeedback[]
+
+  @@map("patient_profiles")
+}
+
+enum VisitStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum CarePlanStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum RoutineType {
+  MORNING
+  EVENING
+}
+
+model VisitRecord {
+  id                String        @id @default(uuid()) @db.Uuid
+  patientProfileId  String        @map("patient_profile_id") @db.Uuid
+  patient           PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  adminId           String        @map("admin_id") @db.Uuid
+  admin             User          @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  appointmentId     String?       @map("appointment_id") @db.Uuid
+  appointment       Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  supersedesId      String?       @unique @map("supersedes_id") @db.Uuid
+  supersedes        VisitRecord?  @relation("VisitRevision", fields: [supersedesId], references: [id], onDelete: Restrict)
+  revision          VisitRecord?  @relation("VisitRevision")
+  visitDate         DateTime      @map("visit_date") @db.Date
+  reason            String
+  skinAssessment    String        @map("skin_assessment")
+  treatment         String
+  progress          String
+  recommendations   String
+  followUpDate      DateTime?     @map("follow_up_date") @db.Date
+  status            VisitStatus   @default(DRAFT)
+  publishedAt       DateTime?     @map("published_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  privateNote       PrivateClinicalNote?
+  carePlans         CarePlan[]
+
+  photos PatientPhoto[]
+
+  @@index([patientProfileId, visitDate])
+  @@map("visit_records")
+}
+
+model PrivateClinicalNote {
+  visitRecordId String      @id @map("visit_record_id") @db.Uuid
+  visit         VisitRecord @relation(fields: [visitRecordId], references: [id], onDelete: Restrict)
+  content       String
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("private_clinical_notes")
+}
+
+model CarePlan {
+  id               String        @id @default(uuid()) @db.Uuid
+  patientProfileId String        @map("patient_profile_id") @db.Uuid
+  patient          PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  adminId          String        @map("admin_id") @db.Uuid
+  admin            User          @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  visitRecordId    String?       @map("visit_record_id") @db.Uuid
+  visit            VisitRecord?  @relation(fields: [visitRecordId], references: [id], onDelete: Restrict)
+  title            String        @db.VarChar(120)
+  instructions     String
+  precautions      String
+  status           CarePlanStatus @default(DRAFT)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(3)
+  steps            CarePlanStep[]
+
+  routineCompletions RoutineCompletion[]
+  routineFeedback    RoutineFeedback[]
+
+  @@index([patientProfileId, publishedAt])
+  @@map("care_plans")
+}
+
+model CarePlanStep {
+  id          String      @id @default(uuid()) @db.Uuid
+  carePlanId  String      @map("care_plan_id") @db.Uuid
+  carePlan    CarePlan    @relation(fields: [carePlanId], references: [id], onDelete: Restrict)
+  routine     RoutineType
+  position    Int
+  product     String      @db.VarChar(120)
+  instructions String
+  amount      String?     @db.VarChar(80)
+  frequency   String      @db.VarChar(120)
+  weekdays    Int[]       @default([])
+  repeatEveryDays Int?    @map("repeat_every_days")
+  completions RoutineCompletion[]
+
+  @@unique([carePlanId, routine, position])
+  @@map("care_plan_steps")
+}
+
+enum PatientPhotoType {
+  BEFORE
+  AFTER
+  PROGRESS
+}
+
+enum PatientPhotoAngle {
+  FRONT
+  LEFT_SIDE
+  RIGHT_SIDE
+  OTHER
+}
+
+enum PatientPhotoStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model PatientPhoto {
+  id               String             @id @default(uuid()) @db.Uuid
+  patientProfileId String             @map("patient_profile_id") @db.Uuid
+  patient          PatientProfile     @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  visitRecordId    String?            @map("visit_record_id") @db.Uuid
+  visit            VisitRecord?       @relation(fields: [visitRecordId], references: [id], onDelete: Restrict)
+  adminId          String             @map("admin_id") @db.Uuid
+  admin            User               @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  storageKey       String             @unique @map("storage_key") @db.VarChar(64)
+  photoDate        DateTime           @map("photo_date") @db.Date
+  type             PatientPhotoType
+  angle            PatientPhotoAngle
+  description      String?
+  status           PatientPhotoStatus @default(DRAFT)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedAt      DateTime?          @map("published_at") @db.Timestamptz(3)
+  submission       PatientPhotoSubmission?
+
+  @@index([patientProfileId, status, photoDate])
+  @@map("patient_photos")
+}
+
+model PatientPhotoSubmission {
+  id               String            @id @default(uuid()) @db.Uuid
+  patientProfileId String            @map("patient_profile_id") @db.Uuid
+  patient          PatientProfile    @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  submittedById    String            @map("submitted_by_id") @db.Uuid
+  submittedBy      User              @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  storageKey       String            @unique @map("storage_key") @db.VarChar(64)
+  imageHash        String            @map("image_hash") @db.Char(64)
+  angle            PatientPhotoAngle
+  comments         String?
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  reviewedAt       DateTime?         @map("reviewed_at") @db.Timestamptz(3)
+  timelinePhotoId  String?           @unique @map("timeline_photo_id") @db.Uuid
+  timelinePhoto    PatientPhoto?     @relation(fields: [timelinePhotoId], references: [id], onDelete: Restrict)
+
+  @@unique([patientProfileId, submittedById, imageHash], map: "photo_submissions_patient_submitter_hash_key")
+  @@index([patientProfileId, createdAt])
+  @@map("patient_photo_submissions")
+}
+
+model RoutineCompletion {
+  patientProfileId String         @map("patient_profile_id") @db.Uuid
+  patient          PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  carePlanId       String         @map("care_plan_id") @db.Uuid
+  carePlan         CarePlan       @relation(fields: [carePlanId], references: [id], onDelete: Restrict)
+  carePlanStepId   String         @map("care_plan_step_id") @db.Uuid
+  carePlanStep     CarePlanStep   @relation(fields: [carePlanStepId], references: [id], onDelete: Restrict)
+  routineDate      DateTime       @map("routine_date") @db.Date
+  completed        Boolean
+  completedAt      DateTime?      @map("completed_at") @db.Timestamptz(3)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([patientProfileId, carePlanStepId, routineDate])
+  @@index([patientProfileId, routineDate])
+  @@map("routine_completions")
+}
+
+model RoutineFeedback {
+  patientProfileId String         @map("patient_profile_id") @db.Uuid
+  patient          PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  carePlanId       String         @map("care_plan_id") @db.Uuid
+  carePlan         CarePlan       @relation(fields: [carePlanId], references: [id], onDelete: Restrict)
+  routineDate      DateTime       @map("routine_date") @db.Date
+  text             String         @db.VarChar(1000)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([patientProfileId, carePlanId, routineDate])
+  @@index([patientProfileId, routineDate])
+  @@map("routine_feedback")
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model ProductCategory {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique @db.VarChar(120)
+  products  Product[]
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("product_categories")
+}
+
+model Product {
+  id                String          @id @default(uuid()) @db.Uuid
+  sku               String          @unique @db.VarChar(64)
+  slug              String          @unique @db.VarChar(120)
+  name              String          @db.VarChar(120)
+  brand             String          @db.VarChar(120)
+  categoryId        String          @map("category_id") @db.Uuid
+  category          ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  summary           String
+  description       String
+  ingredients       String
+  usage             String
+  precautions       String
+  size              String          @db.VarChar(120)
+  priceCents        Int             @map("price_cents")
+  comparisonCents   Int?            @map("comparison_cents")
+  stock             Int             @default(0)
+  lowStockThreshold Int             @default(0) @map("low_stock_threshold")
+  featured          Boolean         @default(false)
+  status            ProductStatus   @default(DRAFT)
+  displayOrder      Int             @default(0) @map("display_order")
+  stripeTaxCode     String?         @map("stripe_tax_code") @db.VarChar(13)
+  stockVersion      Int             @default(0) @map("stock_version")
+  cartItems         CartItem[]
+  movements         InventoryMovement[]
+  orderItems        OrderItem[]
+  reservations      InventoryReservation[]
+  images            ProductImage[]
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, categoryId, displayOrder])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  imageKey  String   @unique @map("image_key") @db.VarChar(64)
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([productId, position])
+  @@map("product_images")
+}
+
+model Cart {
+  id            String     @id @default(uuid()) @db.Uuid
+  userId        String?    @unique @map("user_id") @db.Uuid
+  user          User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestDigest   String?    @unique @map("guest_digest") @db.Char(64)
+  expiresAt     DateTime?  @map("expires_at") @db.Timestamptz(3)
+  mergedAt      DateTime?  @map("merged_at") @db.Timestamptz(3)
+  mergeAdjusted Boolean    @default(false) @map("merge_adjusted")
+  items         CartItem[]
+
+  @@index([expiresAt])
+  @@map("carts")
+}
+
+model CartItem {
+  cartId           String  @map("cart_id") @db.Uuid
+  cart             Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId        String  @map("product_id") @db.Uuid
+  product          Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity         Int
+  revision         String  @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quotedPriceCents Int     @map("quoted_price_cents")
+
+  @@id([cartId, productId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model InventoryMovement {
+  id            String   @id @default(uuid()) @db.Uuid
+  productId     String   @map("product_id") @db.Uuid
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  previousStock Int      @map("previous_stock")
+  newStock      Int      @map("new_stock")
+  quantityDelta Int      @map("quantity_delta")
+  reason        String   @db.VarChar(250)
+  adminId       String?  @map("admin_id") @db.Uuid
+  admin         User?    @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([productId, createdAt])
+  @@map("inventory_movements")
+}
+
+enum DeliveryMethod {
+  SHIPPING
+  PICKUP
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PROCESSING
+  READY_FOR_PICKUP
+  SHIPPED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model Order {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  number               String                 @unique @db.VarChar(24)
+  userId               String?                @map("user_id") @db.Uuid
+  user                 User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestDigest          String?                @map("guest_digest") @db.Char(64)
+  checkoutCartId       String                 @map("checkout_cart_id") @db.Uuid
+  activeCartId         String?                @unique @map("active_cart_id") @db.Uuid
+  idempotencyKey       String                 @map("idempotency_key") @db.Uuid
+  requestDigest        String                 @map("request_digest") @db.Char(64)
+  fullName             String                 @map("full_name") @db.VarChar(120)
+  email                String                 @db.VarChar(254)
+  phone                String                 @db.VarChar(32)
+  method               DeliveryMethod
+  instructions         String                 @db.VarChar(500)
+  pickupInstructions   String                 @default("") @map("pickup_instructions") @db.VarChar(500)
+  currency             String                 @default("USD") @db.Char(3)
+  subtotalCents        Int                    @map("subtotal_cents")
+  shippingCents        Int                    @map("shipping_cents")
+  taxCents             Int                    @map("tax_cents")
+  totalCents           Int                    @map("total_cents")
+  status               OrderStatus            @default(PENDING_PAYMENT)
+  paymentStatus        PaymentStatus          @default(UNPAID) @map("payment_status")
+  tracking             String?                @db.VarChar(120)
+  carrier              String?                @db.VarChar(120)
+  expiresAt            DateTime               @map("expires_at") @db.Timestamptz(3)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items                OrderItem[]
+  address              OrderAddress?
+  payment              Payment?
+  reservations         InventoryReservation[]
+  history              OrderStatusHistory[]
+
+  @@unique([checkoutCartId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@map("shop_orders")
+}
+
+model OrderItem {
+  orderId        String   @map("order_id") @db.Uuid
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productId      String   @map("product_id") @db.Uuid
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  name           String   @db.VarChar(120)
+  sku            String   @db.VarChar(64)
+  unitPriceCents Int      @map("unit_price_cents")
+  quantity       Int
+  lineTotalCents Int      @map("line_total_cents")
+  cartLineVersion String   @map("cart_line_version") @db.Uuid
+
+  @@id([orderId, productId])
+  @@map("order_items")
+}
+
+model OrderAddress {
+  orderId    String  @id @map("order_id") @db.Uuid
+  order      Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  street     String  @db.VarChar(120)
+  apartment  String  @db.VarChar(60)
+  city       String  @db.VarChar(80)
+  state      String  @db.Char(2)
+  zip        String  @db.VarChar(10)
+  country    String  @default("US") @db.Char(2)
+
+  @@map("order_addresses")
+}
+
+model InventoryReservation {
+  orderId    String    @map("order_id") @db.Uuid
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productId  String    @map("product_id") @db.Uuid
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity   Int
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  stripeHold Boolean   @default(false) @map("stripe_hold")
+  releasedAt DateTime? @map("released_at") @db.Timestamptz(3)
+
+  @@id([orderId, productId])
+  @@index([productId, releasedAt, expiresAt])
+  @@map("inventory_reservations")
+}
+
+model OrderStatusHistory {
+  id        String       @id @default(uuid()) @db.Uuid
+  orderId   String       @map("order_id") @db.Uuid
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status    OrderStatus
+  payment   PaymentStatus
+  reason    String       @db.VarChar(250)
+  adminId   String?      @map("admin_id") @db.Uuid
+  admin     User?        @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+model ShippingSettings {
+  id                 String   @id @db.Uuid
+  shippingEnabled    Boolean  @default(false) @map("shipping_enabled")
+  pickupEnabled      Boolean  @default(false) @map("pickup_enabled")
+  flatRateCents      Int?     @map("flat_rate_cents")
+  freeThresholdCents Int?     @map("free_threshold_cents")
+  regions            String[]
+  pickupAddress      Json?    @map("pickup_address")
+  pickupInstructions String   @default("") @map("pickup_instructions") @db.VarChar(500)
+
+  @@map("shipping_settings")
+}
+
+enum StripePaymentState {
+  CREATING
+  OPEN
+  PAID
+  EXPIRED
+  REVIEW
+}
+
+enum StripeRefundState {
+  REQUESTED
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+model Payment {
+  id                  String             @id @default(uuid()) @db.Uuid
+  orderId             String             @unique @map("order_id") @db.Uuid
+  order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  stripeSessionId     String?            @unique @map("stripe_session_id") @db.VarChar(255)
+  stripeIntentId      String?            @unique @map("stripe_intent_id") @db.VarChar(255)
+  sessionUrl          String?            @map("session_url")
+  stripeTaxId         String             @map("stripe_tax_id") @db.VarChar(255)
+  stripeTaxSaleId     String?            @unique @map("stripe_tax_sale_id") @db.VarChar(255)
+  frontendOrigin      String             @map("frontend_origin")
+  live                Boolean
+  amountCents         Int                @map("amount_cents")
+  refundedCents       Int                @default(0) @map("refunded_cents")
+  currency            String             @default("USD") @db.Char(3)
+  state               StripePaymentState @default(CREATING)
+  needsReview         Boolean            @default(false) @map("needs_review")
+  expiresAt           DateTime           @map("expires_at") @db.Timestamptz(3)
+  paidAt              DateTime?          @map("paid_at") @db.Timestamptz(3)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  events              PaymentEvent[]
+  refunds             Refund[]
+
+  @@index([state, expiresAt])
+  @@map("shop_payments")
+}
+
+model PaymentEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  paymentId     String   @map("payment_id") @db.Uuid
+  payment       Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  sourceKey     String   @map("source_key") @db.VarChar(255)
+  type          String   @db.VarChar(100)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([paymentId, sourceKey])
+  @@index([paymentId, createdAt])
+  @@map("shop_payment_events")
+}
+
+model Refund {
+  id                String            @id @default(uuid()) @db.Uuid
+  paymentId         String            @map("payment_id") @db.Uuid
+  payment           Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  requestKey        String            @map("request_key") @db.Uuid
+  stripeRefundId    String?           @unique @map("stripe_refund_id") @db.VarChar(255)
+  stripeReversalId  String?           @unique @map("stripe_reversal_id") @db.VarChar(255)
+  amountCents       Int               @map("amount_cents")
+  reason            String            @db.VarChar(250)
+  state             StripeRefundState @default(REQUESTED)
+  adminId           String?           @map("admin_id") @db.Uuid
+  admin             User?             @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([paymentId, requestKey])
+  @@index([state, updatedAt])
+  @@map("shop_refunds")
+}
+
+model ProcessedStripeEvent {
+  id          String   @id @db.VarChar(255)
+  type        String   @db.VarChar(100)
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+
+  @@map("processed_stripe_events")
+}
+
+model MessagingVerification {
+  patientProfileId String         @id @map("patient_profile_id") @db.Uuid
+  patient          PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Cascade)
+  linkedUserId     String         @map("linked_user_id") @db.Uuid
+  codeDigest       String?        @map("code_digest") @db.Char(64)
+  expiresAt        DateTime?      @map("expires_at") @db.Timestamptz(3)
+  verifiedAt       DateTime?      @map("verified_at") @db.Timestamptz(3)
+
+  @@map("messaging_verifications")
+}
+
+model Conversation {
+  id               String         @id @default(uuid()) @db.Uuid
+  patientProfileId String         @unique @map("patient_profile_id") @db.Uuid
+  patientUserId    String         @map("patient_user_id") @db.Uuid
+  patient          PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  messages         Message[]
+
+  @@index([updatedAt, id])
+  @@map("patient_conversations")
+}
+
+model Message {
+  id             String               @id @default(uuid()) @db.Uuid
+  ordinal        BigInt               @unique @default(autoincrement())
+  conversationId String               @map("conversation_id") @db.Uuid
+  conversation   Conversation         @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  senderId       String               @map("sender_id") @db.Uuid
+  sender         User                 @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  senderRole     UserRole             @map("sender_role")
+  requestId      String               @map("request_id") @db.Uuid
+  content        String
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  receipts       MessageReadReceipt[]
+
+  @@unique([conversationId, senderId, requestId])
+  @@index([conversationId, ordinal])
+  @@index([conversationId, senderRole, ordinal])
+  @@map("patient_messages")
+}
+
+model MessageReadReceipt {
+  messageId String   @map("message_id") @db.Uuid
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt    DateTime @default(now()) @map("read_at") @db.Timestamptz(3)
+
+  @@id([messageId, userId])
+  @@index([userId, messageId])
+  @@map("message_read_receipts")
+}
+
+enum NotificationType {
+  PATIENT_MESSAGE
+  VISIT_PUBLISHED
+  SKINCARE_PLAN_PUBLISHED
+  PRIVATE_PHOTO_PUBLISHED
+  PATIENT_PHOTO_SUBMITTED
+  APPOINTMENT_CONFIRMED
+  APPOINTMENT_CANCELLED
+  APPOINTMENT_UPDATED
+}
+
+model Notification {
+  id           String           @id @default(uuid()) @db.Uuid
+  recipientId  String           @map("recipient_id") @db.Uuid
+  recipient    User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type         NotificationType
+  eventKey     String           @map("event_key") @db.VarChar(120)
+  resourceId   String           @map("resource_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt       DateTime?        @map("read_at") @db.Timestamptz(3)
+
+  @@unique([recipientId, eventKey])
+  @@index([recipientId, createdAt, id])
+  @@index([recipientId, readAt])
+  @@map("in_app_notifications")
+}
+
+model NotificationJob {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String           @map("recipient_id") @db.Uuid
+  recipient   User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  eventKey    String           @map("event_key") @db.VarChar(120)
+  resourceId  String           @map("resource_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt      DateTime?        @map("read_at") @db.Timestamptz(3)
+
+  @@unique([recipientId, eventKey])
+  @@index([createdAt, id])
+  @@index([recipientId, createdAt])
+  @@map("in_app_notification_jobs")
+}
+
+enum SmsCategory {
+  APPOINTMENTS
+  ACCOUNT
+  ORDERS
+}
+
+enum SmsEvent {
+  APPOINTMENT_REQUESTED
+  APPOINTMENT_CONFIRMED
+  APPOINTMENT_CANCELLED
+  APPOINTMENT_RESCHEDULED
+  APPOINTMENT_REMINDER
+  PATIENT_MESSAGE
+  VISIT_PUBLISHED
+  SKINCARE_PLAN_PUBLISHED
+  ORDER_PAID
+  ORDER_SHIPPED
+  ORDER_PICKUP
+  ACCOUNT_NOTICE
+}
+
+enum SmsStatus {
+  PENDING
+  PROCESSING
+  SUBMITTED
+  DELIVERED
+  FAILED
+  UNDELIVERED
+  CANCELLED
+}
+
+model SmsPreference {
+  userId String @id @db.Uuid @map("user_id")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone String @db.VarChar(16)
+  verifiedPhone String? @unique @db.VarChar(16) @map("verified_phone")
+  verifiedAt DateTime? @db.Timestamptz(3) @map("verified_at")
+  verifiedMode String? @map("verified_mode")
+  consentAt DateTime? @db.Timestamptz(3) @map("consent_at")
+  categories SmsCategory[]
+  language String @default("en") @db.VarChar(2)
+  challengeAt DateTime? @db.Timestamptz(3) @map("challenge_at")
+  verificationAttempts Int @default(0) @map("verification_attempts")
+  verificationApprovedAt DateTime? @db.Timestamptz(3) @map("verification_approved_at")
+  @@index([phone])
+  @@map("sms_preferences")
+}
+
+model SmsConsentEvent {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid @map("user_id")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action String @db.VarChar(24)
+  source String @db.VarChar(24)
+  categories SmsCategory[]
+  createdAt DateTime @default(now()) @db.Timestamptz(3) @map("created_at")
+  @@index([userId, createdAt])
+  @@map("sms_consent_events")
+}
+
+model SmsSuppression {
+  phone String @id @db.VarChar(16)
+  optedOut Boolean @map("opted_out")
+  updatedAt DateTime @updatedAt @db.Timestamptz(3) @map("updated_at")
+  @@map("sms_suppressions")
+}
+
+model SmsInboundEvent {
+  sid String @id @db.VarChar(34)
+  createdAt DateTime @default(now()) @db.Timestamptz(3) @map("created_at")
+  @@map("sms_inbound_events")
+}
+
+model SmsSettings {
+  id String @id @default("clinic")
+  reminders Boolean @default(false)
+  reminderHours Int @default(24) @map("reminder_hours")
+  quietStart Int @default(21) @map("quiet_start")
+  quietEnd Int @default(8) @map("quiet_end")
+  enabledEvents SmsEvent[] @default([])
+  shortTemplates SmsEvent[] @default([])
+  @@map("sms_settings")
+}
+
+model SmsJob {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid @map("user_id")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event SmsEvent
+  eventKey String @unique @map("event_key") @db.VarChar(160)
+  resourceId String @map("resource_id") @db.Uuid
+  phoneSuffix String @map("phone_suffix") @db.Char(4)
+  mode String @db.VarChar(8)
+  consentAt DateTime @db.Timestamptz(3) @map("consent_at")
+  dueAt DateTime @db.Timestamptz(3) @map("due_at")
+  status SmsStatus @default(PENDING)
+  attempts Int @default(0)
+  claimedAt DateTime? @db.Timestamptz(3) @map("claimed_at")
+  submittedAt DateTime? @db.Timestamptz(3) @map("submitted_at")
+  deliveredAt DateTime? @db.Timestamptz(3) @map("delivered_at")
+  failure String? @db.VarChar(32)
+  createdAt DateTime @default(now()) @db.Timestamptz(3) @map("created_at")
+  deliveries SmsAttempt[]
+  @@index([status, dueAt])
+  @@index([resourceId, event])
+  @@index([userId, status])
+  @@map("sms_jobs")
+}
+
+model SmsAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  jobId String @map("job_id") @db.Uuid
+  job SmsJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  number Int
+  sid String? @unique @db.VarChar(34)
+  status SmsStatus @default(PROCESSING)
+  failure String? @db.VarChar(32)
+  createdAt DateTime @default(now()) @db.Timestamptz(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.Timestamptz(3) @map("updated_at")
+  @@unique([jobId, number])
+  @@map("sms_attempts")
+}
+
+model SmsVerificationThrottle {
+  phone String @id @db.VarChar(16)
+  windowFrom DateTime @db.Timestamptz(3) @map("window_from")
+  requests Int
+  @@map("sms_verification_throttles")
+}
+
+model WritingSettings {
+  id String @id @default("clinic")
+  dailyLimit Int @map("daily_limit")
+  @@map("writing_settings")
+}
+
+model WritingUsage {
+  day DateTime @db.Date
+  scope String @db.VarChar(12)
+  requests Int @default(0)
+  inputTokens Int @default(0) @map("input_tokens")
+  outputTokens Int @default(0) @map("output_tokens")
+  failed Int @default(0)
+  lastError String? @map("last_error") @db.VarChar(32)
+  @@id([day, scope])
+  @@map("writing_usage")
+}
+
+enum AccountActionKind {
+  VERIFY
+  RESET
+  INVITE
+  PASSWORD_CHANGED
+}
+
+enum AccountActionState {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+model AccountAction {
+  id String @id @default(uuid()) @db.Uuid
+  kind AccountActionKind
+  state AccountActionState @default(PENDING)
+  userId String? @map("user_id") @db.Uuid
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patientId String? @map("patient_id") @db.Uuid
+  patient PatientProfile? @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  email String @db.VarChar(254)
+  language String @default("en") @db.VarChar(2)
+  digest String? @unique @db.Char(64)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(3)
+  linkedAt DateTime? @map("linked_at") @db.Timestamptz(3)
+  codeDigest String? @map("code_digest") @db.Char(64)
+  codeExpiresAt DateTime? @map("code_expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  delivery AccountEmailJob?
+
+  @@index([kind, userId, createdAt])
+  @@index([patientId, createdAt])
+  @@map("account_actions")
+}
+
+model AccountEmailJob {
+  actionId String @id @map("action_id") @db.Uuid
+  action AccountAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  status String @default("PENDING") @db.VarChar(12)
+  attempts Int @default(0)
+  dueAt DateTime @default(now()) @map("due_at") @db.Timestamptz(3)
+  leaseId String? @map("lease_id") @db.Uuid
+  @@index([status, dueAt])
+  @@map("account_email_jobs")
+}

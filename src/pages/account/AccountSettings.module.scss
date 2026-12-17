@@ -1,0 +1,124 @@
+.headingCopy {
+  display: grid;
+  gap: 0.3rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+
+  p { color: var(--taupe); }
+}
+
+.identity, .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.8rem;
+}
+
+.identity { overflow-wrap: anywhere; }
+
+.rows {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  justify-content: space-between;
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.rowDetails {
+  display: grid;
+  gap: 0.24rem;
+
+  div { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
+  small { display: block; }
+}
+
+.destructive {
+  border-color: #a65a53;
+  color: #8b2e27;
+
+  &:hover:not(:disabled) { background: #faf0ee; }
+}
+
+.form {
+  display: grid;
+  width: min(100%, 31rem);
+  gap: 1rem;
+
+  fieldset {
+    display: grid;
+    gap: 0.9rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  label { display: grid; gap: 0.35rem; font-weight: 650; }
+  small { font-weight: 400; }
+
+  input {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.85rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #c8c0b4;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 400;
+
+    &[readonly] { background: #f6f5f2; }
+    &[aria-invalid='true'] { border-color: #a65a53; }
+  }
+
+  > button, fieldset > button { justify-self: start; }
+}
+
+.passwordInput {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0.4rem;
+
+  button { padding-inline: 0.65rem; }
+}
+
+.error { color: #8b2e27; }
+
+.profileHeader {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: clamp(1rem, 3vw, 1.8rem);
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: #eae5dd;
+
+  h1, p { overflow-wrap: anywhere; }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  flex: none;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--taupe);
+  font: 400 1.65rem var(--font-serif);
+}
+
+.passwordInput { margin-top: 0.35rem; }
+
+@media (max-width: 32rem) {
+  .row { row-gap: 0.7rem; }
+  .profileHeader { gap: 0.75rem; }
+}

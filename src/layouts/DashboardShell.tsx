@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
+} from 'lucide-react'
+import { Link, matchPath, Outlet, useLocation } from 'react-router'
+import { NotificationBell } from '../components/NotificationBell'
+import { useAuth } from '../context/AuthContext'
+import { AdminActionMenu, InitialsAvatar } from '../pages/admin/AdminWorkspace'
+import { authErrorMessage } from '../services/api/auth'
+import styles from './AdminShell.module.scss'
+
+type NavigationGroup = { label: string; items: readonly { label: string; to: string; icon: LucideIcon }[] }
+
+export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; groups: readonly NavigationGroup[] }) {
+  const patient = area === 'patient'
+  const home = patient ? '/account' : '/admin'
+  const roleLabel = patient ? 'Patient' : 'Administrator'
+  const navLabel = patient ? 'Patient navigation' : 'Admin navigation'
+  const navId = area + '-navigation'
+  const { user, logout } = useAuth()
+  const { pathname } = useLocation()
+  const viewingNotifications = Boolean(matchPath(home + '/notifications', pathname))
+  const activeDestination = viewingNotifications ? undefined : groups
+    .flatMap(({ items }) => items)
+    .filter(({ to }) => matchPath({ path: to, end: to === home }, pathname))
+    .sort((a, b) => b.to.length - a.to.length)[0]?.to
+  const mobileToggle = useRef<HTMLButtonElement>(null)
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => { setMobileOpen(false) }, [pathname])
+
+  async function signOut() {
+    setSigningOut(true)
+    setError('')
+    try {
+      await logout()
+    } catch (failure) {
+      setError(authErrorMessage(failure, 'Could not sign out. Please try again.'))
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  return <div className={styles.shell} data-area={area} data-collapsed={collapsed} data-mobile-open={mobileOpen} data-notifications={viewingNotifications}>
+    <aside className={styles.sidebar} onKeyDown={(event) => {
+      if (event.key === 'Escape' && mobileOpen) {
+        event.preventDefault()
+        setMobileOpen(false)
+        mobileToggle.current?.focus()
+      }
+    }}>
+      <div className={styles.sidebarTop}>
+        <Link to={home} aria-label={`Viva Derma ${area} dashboard`} className={styles.brand}>
+          <span className={styles.brandFull}>Viva Derma</span><span className={styles.brandShort} aria-hidden="true">VD</span>
+        </Link>
+        <button type="button" className={styles.mobileToggle} aria-controls={navId} aria-expanded={mobileOpen}
+          ref={mobileToggle} aria-label={`Toggle ${area} navigation`} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={21} aria-hidden="true" /></button>
+      </div>
+      <nav id={navId} aria-label={navLabel} className={styles.navigation}>
+        {groups.map(({ label, items }) => <div key={label} className={styles.group}>
+          <h2>{label}</h2>
+          {items.map(({ label: itemLabel, to, icon: Icon }) => {
+            const current = to === activeDestination
+            return <Link key={to} to={to} aria-current={current ? 'page' : undefined}
+              title={collapsed && !patient ? itemLabel : undefined} data-tooltip={patient && collapsed ? itemLabel : undefined}
+              onClick={() => setMobileOpen(false)}>
+              <Icon size={18} strokeWidth={1.65} aria-hidden="true" /><span>{itemLabel}</span>
+            </Link>
+          })}
+        </div>)}
+      </nav>
+      {user && <Link to={home + (patient ? '/profile' : '/security')} className={styles.profile} aria-label={`${patient ? 'My profile' : 'Account security'} for ${user.fullName}`}>
+        <InitialsAvatar name={user.fullName} />
+        <div><strong title={user.fullName}>{user.fullName}</strong><span>{roleLabel}</span></div>
+      </Link>}
+    </aside>
+    <div className={styles.body}>
+      <header className={styles.header}>
+        <button type="button" className={styles.collapse} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-controls={navId} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+          {collapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
+        </button>
+        <div className={styles.headerActions}>
+          <Link to="/" className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</Link>
+          <NotificationBell />
+          {user && <AdminActionMenu label={roleLabel + ' account'} triggerClassName={styles.accountButton}
+            trigger={<><InitialsAvatar name={user.fullName} /><span>{user.fullName}</span><ChevronDown size={16} aria-hidden="true" /></>}
+            items={[
+              ...(patient ? [{ to: '/account/profile', label: 'My Profile' }] : []),
+              { to: home + '/security', label: 'Account Security' },
+              { label: signingOut ? 'Signing out…' : 'Sign out', onSelect: () => void signOut(), disabled: signingOut },
+            ]} />}
+        </div>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+      </header>
+      <main className={styles.content}><Outlet /></main>
+    </div>
+  </div>
+}

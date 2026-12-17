@@ -1,0 +1,71 @@
+.calendar {
+  max-width: 24rem;
+
+  :global(.rdp-root) {
+    --rdp-accent-color: #5e5548;
+    --rdp-day-width: clamp(1.75rem, 8vw, 3rem);
+    --rdp-day-height: clamp(2rem, 8vw, 3rem);
+    --rdp-day_button-width: calc(var(--rdp-day-width) - 0.25rem);
+    --rdp-day_button-height: calc(var(--rdp-day-height) - 0.25rem);
+  }
+
+  :global(.rdp-months),
+  :global(.rdp-month) {
+    width: 100%;
+  }
+
+  :global(.rdp-month_grid) {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  :global(.rdp-caption_label) {
+    font: 400 1.3rem / 1.2 var(--font-serif);
+  }
+
+  :global(.rdp-weekday) {
+    font-size: 0.8rem;
+  }
+
+  :global(.rdp-selected .rdp-day_button) {
+    border-color: #5e5548;
+    background: #5e5548;
+    color: #fff;
+    font-size: 1rem;
+  }
+
+  :global(.rdp-disabled .rdp-day_button) {
+    text-decoration: line-through;
+  }
+}
+
+.available:not(:global(.rdp-selected)) :global(.rdp-day_button:not(:disabled)) {
+  background: #ece8e2;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: #5e5548;
+  font-size: 0.8125rem;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  span {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+  }
+}
+
+.availableSwatch { background: #ece8e2; }
+.selectedSwatch { background: #5e5548; }
+.unavailableSwatch { border: 1px dashed #777570; }

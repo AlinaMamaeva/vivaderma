@@ -1,0 +1,159 @@
+@use '../styles/select-chevron' as selects;
+
+.dialog {
+  width: min(100% - 2rem, 32rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid #e8e0d8;
+  border-radius: 0.75rem;
+  background: #fffdfb;
+  color: #49443d;
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  overscroll-behavior: contain;
+
+  &[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  &::backdrop {
+    background: rgb(28 23 20 / 48%);
+    opacity: 0;
+    transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+
+  &[open]::backdrop {
+    opacity: 1;
+  }
+}
+
+@starting-style {
+  .dialog[open],
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+
+  .dialog[open] {
+    transform: translateY(0.5rem);
+  }
+}
+
+.panel {
+  position: relative;
+  padding: clamp(1.25rem, 5vw, 2.75rem);
+
+  h2 {
+    margin: 0 2.5rem 0.5rem 0;
+    font: 400 clamp(2.25rem, 7vw, 3.25rem) / 1.05 var(--font-serif);
+  }
+
+  > p {
+    margin: 0;
+    line-height: 1.5;
+  }
+}
+
+.close {
+  position: absolute;
+  inset: 0.75rem 0.75rem auto auto;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #5e5548;
+  cursor: pointer;
+
+  &:hover {
+    background: #f2efeb;
+  }
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+
+  fieldset {
+    display: grid;
+    min-width: 0;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.9375rem;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #c9beb2;
+    border-radius: 0.35rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  select { @include selects.inset-chevron; }
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.notice,
+.status {
+  margin: 0;
+  color: #5e5548;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.status:empty {
+  margin-top: -1rem;
+}
+
+.status[data-kind='error'] {
+  color: #8b2e27;
+}
+
+.submit {
+  justify-self: start;
+  padding: 0.75rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: #5e5548;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: #49443d;
+  }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .dialog::backdrop {
+    transition: none;
+  }
+}

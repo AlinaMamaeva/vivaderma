@@ -1,0 +1,90 @@
+.page {
+  max-width: 38rem;
+  margin-inline: auto;
+  padding: clamp(2rem, 8vw, 5rem) 1.25rem;
+
+  h1 {
+    margin: 0;
+    font: 400 clamp(2.5rem, 7vw, 4.25rem) / 1.05 var(--font-serif);
+  }
+}
+
+.form {
+  margin-top: 2rem;
+
+  fieldset {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  label {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  input, button {
+    padding: 0.75rem 1rem;
+    border: 1px solid #b9aa97;
+    border-radius: 0.5rem;
+    font: inherit;
+  }
+
+  button {
+    justify-self: start;
+    background: #191715;
+    color: #fff;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: wait;
+    }
+  }
+
+  [role='alert'] {
+    color: #8b2e27;
+  }
+}
+
+.reference {
+  overflow-wrap: anywhere;
+}
+
+.intro {
+  margin-block: 1.25rem 0;
+  color: #51443b;
+  line-height: 1.65;
+}
+
+.contactHeading {
+  margin: 0;
+  font: 400 2rem / 1.15 var(--font-serif);
+}
+
+.contacts {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  margin-block: 1.75rem;
+  padding: 1.25rem clamp(1rem, 4vw, 1.5rem);
+  border-block: 1px solid #e8e0d8;
+  background: #f8f3ef;
+  font-style: normal;
+
+  div {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  span {
+    font: 400 1.25rem / 1.2 var(--font-serif);
+  }
+
+  a {
+    color: #64573f;
+    overflow-wrap: anywhere;
+    text-underline-offset: 0.2em;
+  }
+}

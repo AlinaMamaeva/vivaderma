@@ -1,0 +1,179 @@
+@use '../../styles/select-chevron' as selects;
+
+.heading,
+.card h2 {
+  margin: 0 0 1rem;
+  font: 400 clamp(2.1rem, 5vw, 3.6rem) / 1.1 var(--font-serif);
+}
+
+.card {
+  min-width: 0;
+  padding: clamp(0.85rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--admin-border);
+  border-radius: 0.625rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+
+  & + & { margin-top: 1rem; }
+
+  h2 { font-size: 1.7rem; }
+  a { color: var(--admin-taupe); }
+
+  button,
+  input,
+  select {
+    max-width: 100%;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--admin-border);
+    border-radius: 0.35rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+  }
+
+  select { @include selects.inset-chevron; }
+
+  button,
+  select { cursor: pointer; }
+
+  button {
+    &:hover:not(:disabled) { background: #ece8e2; }
+    &:disabled { cursor: default; opacity: 0.6; }
+  }
+}
+
+.metrics,
+.overview {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  margin: 0 0 1rem;
+
+  .card { margin: 0; }
+  dt { color: var(--admin-taupe); }
+  dd { margin: 0.5rem 0 0; font: 400 2.3rem / 1 var(--font-serif); }
+}
+
+.overview {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+
+  .card { margin: 0; }
+}
+
+.list {
+  margin: 0.75rem 0 1rem;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    justify-items: start;
+    gap: 0.35rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--admin-border);
+  }
+
+  a { color: inherit; }
+
+  .messageLink {
+    padding: 0;
+    border: none;
+    color: var(--admin-taupe);
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+}
+
+.filters,
+.filters form,
+.actions,
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.filters {
+  margin-bottom: 0.9rem;
+
+  label { display: grid; gap: 0.25rem; }
+
+  input { width: min(100%, 17rem); }
+}
+
+.pagination {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.tableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    min-width: 38rem;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.9rem;
+  }
+
+  th,
+  td {
+    max-width: 16rem;
+    padding: 0.75rem 0.65rem;
+    border-bottom: 1px solid var(--admin-border);
+    vertical-align: top;
+  }
+
+  thead th { background: #f3f2ef; }
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #ece8e2;
+  color: #49443d;
+  font-size: 0.8rem;
+  white-space: nowrap;
+
+  &[data-status='CONFIRMED'],
+  &[data-status='COMPLETED'],
+  &[data-status='READ'] { background: #e5ebe2; color: #405341; }
+
+  &[data-status='CANCELLED'] { background: #f4e7e4; color: #8b2e27; }
+}
+
+.muted { color: var(--admin-taupe); font-size: 0.9rem; }
+.error { color: #8b2e27; }
+.message { white-space: pre-wrap; line-height: 1.6; }
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--admin-border);
+
+  a {
+    padding: 0.4rem 0.65rem;
+    border-radius: 0.35rem;
+    text-decoration: none;
+
+    &[aria-current='page'],
+    &:hover {
+      background: #ece8e2;
+    }
+  }
+}
+
+.tableWrap .patientTable { min-width: 24rem; }

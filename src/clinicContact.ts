@@ -1,0 +1,25 @@
+export const clinicContact = {
+  phone: '+19296272128',
+  phoneLabel: '+1 (929) 627-2128',
+  email: 'anguraberdibekova@gmail.com',
+  instagramUrl: 'https://www.instagram.com/angura.berdibekova/',
+  instagramHandle: '@angura.berdibekova',
+}
+
+function publicHttpsUrl(value: string | undefined) {
+  if (!value) return undefined
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href
+  } catch {
+    return undefined
+  }
+}
+
+export const clinicFooterDetails = {
+  address: import.meta.env.VITE_CLINIC_ADDRESS?.trim(),
+  facebookUrl: publicHttpsUrl(import.meta.env.VITE_CLINIC_FACEBOOK_URL),
+  privacyPolicyUrl: publicHttpsUrl(import.meta.env.VITE_PRIVACY_POLICY_URL),
+  termsUrl: publicHttpsUrl(import.meta.env.VITE_TERMS_URL),
+  shippingReturnsUrl: publicHttpsUrl(import.meta.env.VITE_SHIPPING_RETURNS_URL),
+}

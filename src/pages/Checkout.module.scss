@@ -1,0 +1,14 @@
+.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 1rem; }
+.panel { background: #fff; padding: clamp(0.8rem, 2vw, 1.4rem); border: 1px solid #d9d1c6; min-width: 0; overflow-wrap: anywhere; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.65rem; margin: 0 0 1rem; border: 0; padding: 0; min-width: 0; }
+.fields label { display: grid; gap: 0.25rem; min-width: 0; }
+.fields input, .fields select, .fields textarea { min-width: 0; width: 100%; }
+.fields textarea { font: inherit; padding: 0.55rem; border: 1px solid #d9d1c6; }
+.full { grid-column: 1 / -1; }
+.check { display: flex; gap: 0.45rem; margin-block: 0.8rem; align-items: start; }
+.lines { list-style: none; padding: 0; }
+.lines li { border-bottom: 1px solid #d9d1c6; padding-block: 0.55rem; }
+.lines p { margin: 0.25rem 0 0; }
+.totals div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; padding-block: 0.25rem; }
+.totals dd { margin: 0; }
+@media (max-width: 50rem) { .layout { grid-template-columns: minmax(0, 1fr); } }

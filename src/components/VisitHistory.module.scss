@@ -1,0 +1,196 @@
+@use '../styles/select-chevron' as selects;
+
+.stack, .detail, .visitForm {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.patientPage { max-width: 62rem; }
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+
+  h1, h2, h3 { margin: 0; font: 400 1.8rem / 1.12 var(--font-serif); }
+  h1 { font-size: clamp(2.25rem, 5vw, 3.55rem); }
+  p { margin: 0.32rem 0 0; color: #5e5548; line-height: 1.5; }
+  button { display: inline-flex; align-items: center; gap: 0.38rem; }
+}
+
+.visitList {
+  display: grid;
+  gap: 0.7rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.visitCard, .formCard, .empty, .patientCard {
+  padding: clamp(0.85rem, 2.6vw, 1.25rem);
+  border: 1px solid #e7e4df;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #49443d;
+  min-width: 0;
+}
+
+.visitCard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem 1rem;
+
+  > div:first-child { flex: 1 1 15rem; min-width: 0; }
+  &[data-selected='true'] { border-color: #b6a795; background: #fdfbf8; }
+  h3 { margin: 0.2rem 0 0; font: 400 1.4rem / 1.16 var(--font-serif); overflow-wrap: anywhere; }
+}
+
+.summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0.3rem 0 0;
+  line-height: 1.5;
+}
+
+.visitActions, .formActions, .previewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.formActions {
+  justify-content: flex-end;
+  padding-block: 0.3rem;
+}
+
+.visitActions button, .formActions button, .previewActions button, .empty button, .header button, .formCard button {
+  --appointment-accent: #5e5548;
+  --appointment-border: #e7e4df;
+}
+
+.previewActions small, .muted { color: #5e5548; font-size: 0.875rem; line-height: 1.5; }
+.meta {
+  border-radius: 1rem;
+  padding: 0.22rem 0.5rem;
+  color: #5e5548;
+  background: #f1ebe3;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.detail {
+  border-top: 1px solid #e7e4df;
+  padding-block-start: 1rem;
+  scroll-margin-top: 5rem;
+
+  > p { margin: 0; }
+}
+
+.formCard {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+
+  h3 { margin: 0; font: 400 1.46rem / 1.16 var(--font-serif); }
+  > p { margin: 0; overflow-wrap: anywhere; }
+}
+
+.formHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+
+  svg { flex-shrink: 0; color: #5e5548; }
+}
+
+.visitForm {
+  label { display: grid; gap: 0.33rem; min-width: 0; font-weight: 600; }
+
+  input:not([type='checkbox']), select, textarea {
+    box-sizing: border-box;
+    border: 1px solid #c8c0b4;
+    border-radius: 0.5rem;
+    padding: 0.58rem 0.7rem;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    background: #fff;
+    color: #49443d;
+    font: inherit;
+    font-weight: 400;
+  }
+
+  input:not([type='checkbox']), select { min-height: 2.75rem; }
+  select { @include selects.inset-chevron; }
+  textarea { resize: vertical; }
+}
+
+.shortFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.dateField { max-width: 20rem; }
+.confidential { background: #f2ede6; border-color: #ded6cb; }
+
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  padding-block: 2rem;
+
+  h3 { margin: 0; font: 400 1.55rem / 1.15 var(--font-serif); }
+  p { margin: 0; color: #5e5548; }
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.6rem;
+  background: #eae5dd;
+  color: #5e5548;
+}
+
+.patientCard {
+  summary { cursor: pointer; overflow-wrap: anywhere; }
+  summary strong { font: 400 1.45rem / 1.2 var(--font-serif); }
+  summary > span { display: inline-block; margin: 0.35rem 0.3rem 0 0; }
+  &[open] summary { padding-bottom: 0.85rem; border-bottom: 1px solid #e7e4df; }
+  section { padding-top: 0.3rem; border-top: 1px solid #e7e4df; }
+}
+
+.back { color: #5e5548; text-underline-offset: 0.2em; }
+
+@media (max-width: 42rem) {
+  .shortFields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 28rem) {
+  .formActions > button { flex: 1 1 auto; }
+}
+
+.visitActions [data-status='DRAFT'] { background: #f6ecd8; color: #684d24; }
+.visitActions [data-status='PUBLISHED'] { background: #e7eee5; color: #36513b; }
+
+.patientCard summary .patientTeaser {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.45;
+}
+
+.patientCard[open] summary .patientTeaser { display: none; }

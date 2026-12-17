@@ -1,0 +1,123 @@
+.dialog {
+  box-shadow: 0 22px 65px rgb(36 26 18 / 18%);
+}
+
+.close {
+  &:focus-visible {
+    outline: 2px solid #5e5548;
+    outline-offset: 0.2rem;
+  }
+}
+
+.content {
+  position: relative;
+  padding: clamp(1.25rem, 5vw, 2.6rem);
+  text-align: center;
+
+  h2 {
+    margin: 0.9rem 0 0.55rem;
+    color: #433930;
+    font: 400 clamp(2rem, 7vw, 3.1rem) / 1.06 var(--font-serif);
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.55;
+  }
+}
+
+.mark {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #e6efe6;
+  color: #48664e;
+
+  path {
+    stroke-dasharray: 1;
+    animation: draw-check 385ms ease-out both;
+  }
+}
+
+@keyframes draw-check {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.details {
+  margin: 1.4rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e8e0d8;
+  border-radius: 0.65rem;
+  background: #f8f4ef;
+  text-align: left;
+  font-size: 0.9rem;
+
+  div {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.32rem 0;
+  }
+
+  dt { color: #63574c; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.5rem;
+  background: #ece4d8;
+  color: #5e4d3a;
+  font-size: 0.85rem;
+}
+
+.note { color: #63574c; }
+
+.actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+
+  a {
+    padding: 0.65rem 1.15rem;
+    border: 1px solid #5e5548;
+    border-radius: 0.4rem;
+    text-decoration: none;
+    line-height: 1.35;
+  }
+
+  a:focus-visible {
+    outline: 2px solid #5e5548;
+    outline-offset: 0.2rem;
+  }
+}
+
+.primary {
+  background: #5e5548;
+  color: #fff;
+
+  &:hover { background: #49443d; }
+}
+
+.secondary {
+  background: transparent;
+  color: #5e5548;
+
+  &:hover { background: #f0eae3; }
+}
+
+@media (max-width: 26rem) {
+  .actions a { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark path { animation: none; }
+}

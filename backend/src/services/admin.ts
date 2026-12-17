@@ -1,0 +1,166 @@
+import { smsReminder } from './sms-queue.js'
+import { bookingSettings } from '../config/booking.js'
+import { notifyPatient } from './in-app-notifications.js'
+import { prisma } from '../config/database.js'
+import type { AdminResource, AppointmentStatus, CallbackStatus, Prisma } from '../generated/prisma/client.js'
+import { HttpError } from '../middleware/errors.js'
+import type { AppointmentFilters, CallbackFilters, MessageFilters } from '../schemas/admin.js'
+import { clinicDateKey } from './booking-schedule.js'
+
+const appointmentDetails = {
+  id: true, clientName: true, email: true, phone: true, startsAt: true, endsAt: true,
+  status: true, treatmentName: true, treatmentPriceCents: true, treatmentDuration: true,
+} as const
+const schedulePreview = { id: true, clientName: true, startsAt: true, status: true, treatmentName: true } as const
+const messagePreview = { id: true, fullName: true, email: true, subject: true, createdAt: true, isRead: true } as const
+const callbackDetails = { id: true, name: true, email: true, phone: true, createdAt: true, callbackStatus: true } as const
+
+function pageArgs({ page, limit }: { page: number; limit: number }) {
+  return { skip: (page - 1) * limit, take: limit }
+}
+
+export async function adminOverview() {
+  const date = new Date(clinicDateKey(new Date()) + 'T00:00:00.000Z')
+  const today = { appointmentDate: date, status: { not: 'CANCELLED' } } satisfies Prisma.AppointmentWhereInput
+  const [todayAppointments, pendingAppointments, registeredPatients, unreadMessages, pendingCallbacks, schedule, messages] =
+    await prisma.$transaction([
+      prisma.appointment.count({ where: today }),
+      prisma.appointment.count({ where: { status: 'PENDING' } }),
+      prisma.user.count({ where: { role: 'PATIENT' } }),
+      prisma.contactMessage.count({ where: { isRead: false } }),
+      prisma.customerRequest.count({ where: { kind: 'callback', callbackStatus: 'PENDING' } }),
+      prisma.appointment.findMany({ where: today, select: schedulePreview, orderBy: { startsAt: 'asc' } }),
+      prisma.contactMessage.findMany({ select: messagePreview, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 5 }),
+    ])
+  return {
+    timeZone: bookingSettings.timeZone,
+    stats: { todayAppointments, pendingAppointments, registeredPatients, unreadMessages, pendingCallbacks },
+    schedule: schedule.map(({ treatmentName, ...item }) => ({ ...item, treatment: { name: treatmentName } })),
+    messages,
+  }
+}
+
+function serializeAppointment({ treatmentName, ...item }: Prisma.AppointmentGetPayload<{ select: typeof appointmentDetails }>) {
+  return { ...item, treatment: { name: treatmentName } }
+}
+
+export async function listAdminAppointments(filters: AppointmentFilters) {
+  const contains = filters.search ? { contains: filters.search, mode: 'insensitive' as const } : undefined
+  const where: Prisma.AppointmentWhereInput = {
+    status: filters.status,
+    appointmentDate: filters.from || filters.to ? {
+      gte: filters.from ? new Date(filters.from + 'T00:00:00Z') : undefined,
+      lte: filters.to ? new Date(filters.to + 'T00:00:00Z') : undefined,
+    } : undefined,
+    OR: contains ? [{ clientName: contains }, { email: contains }, { phone: contains }, { treatmentName: contains }] : undefined,
+  }
+  const { items, total, groups } = await prisma.$transaction(async (tx) => {
+    const items = await tx.appointment.findMany({
+      where, select: appointmentDetails, ...pageArgs(filters),
+      orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    })
+    const total = await tx.appointment.count({ where })
+    const groups = await tx.appointment.groupBy({ by: ['status'], _count: { _all: true } })
+    return { items, total, groups }
+  }, { isolationLevel: 'RepeatableRead' })
+  const counts = Object.fromEntries(groups.map(({ status, _count }) => [status, _count._all]))
+  return {
+    items: items.map(serializeAppointment), total, timeZone: bookingSettings.timeZone,
+    stats: { total: groups.reduce((sum, group) => sum + group._count._all, 0), pending: counts.PENDING ?? 0,
+      confirmed: counts.CONFIRMED ?? 0, cancelled: counts.CANCELLED ?? 0 },
+  }
+}
+
+export async function adminAppointment(id: string) {
+  const item = await prisma.appointment.findUnique({ where: { id }, select: appointmentDetails })
+  if (!item) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.')
+  return { appointment: serializeAppointment(item), timeZone: bookingSettings.timeZone }
+}
+
+export async function listAdminMessages(filters: MessageFilters) {
+  const where = { isRead: filters.status === undefined ? undefined : filters.status === 'READ' }
+  const [items, total] = await prisma.$transaction([
+    prisma.contactMessage.findMany({
+      where, select: messagePreview, ...pageArgs(filters),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    }),
+    prisma.contactMessage.count({ where }),
+  ])
+  return { items, total }
+}
+
+export async function adminMessage(id: string) {
+  const message = await prisma.contactMessage.findUnique({ where: { id }, select: { ...messagePreview, message: true } })
+  if (!message) throw new HttpError(404, 'NOT_FOUND', 'Message not found.')
+  return message
+}
+
+export async function listAdminCallbacks(filters: CallbackFilters) {
+  const where = { kind: 'callback' as const, callbackStatus: filters.status }
+  const [items, total] = await prisma.$transaction([
+    prisma.customerRequest.findMany({
+      where, select: callbackDetails, ...pageArgs(filters),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    }),
+    prisma.customerRequest.count({ where }),
+  ])
+  return { items, total }
+}
+
+function audit(tx: Prisma.TransactionClient, resource: AdminResource, recordId: string, adminId: string, previousStatus: string, nextStatus: string) {
+  return tx.adminStatusChange.create({ data: { resource, recordId, adminId, previousStatus, nextStatus }, select: { id: true } })
+}
+
+function ensureUpdated(count: number) {
+  if (count !== 1) throw new HttpError(409, 'STATUS_CHANGED', 'This record has changed. Refresh and try again.')
+}
+
+const appointmentTransitions: Record<AppointmentStatus, readonly AppointmentStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['CANCELLED', 'COMPLETED'],
+  CANCELLED: [],
+  COMPLETED: [],
+}
+
+export function updateAppointmentStatus(id: string, status: AppointmentStatus, adminId: string) {
+  return prisma.$transaction(async (tx) => {
+    const appointment = await tx.appointment.findUnique({ where: { id }, select: { status: true, patientProfileId: true, startsAt: true, patientProfile: { select: { userId: true } } } })
+    if (!appointment) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.')
+    if (!appointmentTransitions[appointment.status].includes(status)) {
+      throw new HttpError(409, 'INVALID_STATUS_TRANSITION', 'This appointment cannot move to the selected status.')
+    }
+
+    const result = await tx.appointment.updateMany({ where: { id, status: appointment.status }, data: { status } })
+    ensureUpdated(result.count)
+    await audit(tx, 'APPOINTMENT', id, adminId, appointment.status, status)
+    const type = status === 'CONFIRMED' ? 'APPOINTMENT_CONFIRMED' : status === 'CANCELLED' ? 'APPOINTMENT_CANCELLED' : 'APPOINTMENT_UPDATED'
+    await notifyPatient(tx, appointment.patientProfileId, { type, eventKey: 'appointment:' + id + ':' + status, resourceId: id })
+    if (status === 'CONFIRMED') await smsReminder(tx, id, appointment.patientProfile?.userId, appointment.startsAt)
+    else await tx.smsJob.updateMany({ where: { resourceId: id, event: 'APPOINTMENT_REMINDER', status: 'PENDING' },
+      data: { status: 'CANCELLED', failure: 'APPOINTMENT_CHANGED' } })
+  })
+}
+
+export function updateMessageRead(id: string, isRead: boolean, adminId: string) {
+  return prisma.$transaction(async (tx) => {
+    const message = await tx.contactMessage.findUnique({ where: { id }, select: { isRead: true } })
+    if (!message) throw new HttpError(404, 'NOT_FOUND', 'Message not found.')
+    if (message.isRead === isRead) return
+
+    const result = await tx.contactMessage.updateMany({ where: { id, isRead: message.isRead }, data: { isRead } })
+    ensureUpdated(result.count)
+    await audit(tx, 'CONTACT_MESSAGE', id, adminId, message.isRead ? 'READ' : 'UNREAD', isRead ? 'READ' : 'UNREAD')
+  })
+}
+
+export function updateCallbackStatus(id: string, status: CallbackStatus, adminId: string) {
+  return prisma.$transaction(async (tx) => {
+    const request = await tx.customerRequest.findFirst({ where: { id, kind: 'callback' }, select: { callbackStatus: true } })
+    if (!request?.callbackStatus) throw new HttpError(404, 'NOT_FOUND', 'Callback request not found.')
+    if (request.callbackStatus === status) return
+
+    const result = await tx.customerRequest.updateMany({ where: { id, kind: 'callback', callbackStatus: request.callbackStatus }, data: { callbackStatus: status } })
+    ensureUpdated(result.count)
+    await audit(tx, 'CALLBACK_REQUEST', id, adminId, request.callbackStatus, status)
+  })
+}

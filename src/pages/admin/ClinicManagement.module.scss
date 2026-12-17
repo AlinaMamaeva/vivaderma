@@ -1,0 +1,87 @@
+.form {
+  display: grid;
+  gap: 0.8rem;
+
+  & + & { margin-top: 1.75rem; }
+  h3, p { margin: 0; }
+
+  label { display: grid; gap: 0.3rem; min-width: 0; }
+
+  .check {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+  }
+
+  textarea {
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--admin-border);
+    border-radius: 0.35rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.full { grid-column: 1 / -1; }
+.picture { display: block; max-width: 100%; max-height: 13rem; object-fit: contain; }
+.day {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.45rem;
+}
+.row {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.warning {
+  padding: 0.75rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.4rem;
+  background: #f6f3ef;
+
+  ul { margin-bottom: 0; padding-left: 1.2rem; }
+}
+
+.imageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.7rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background: #f6f3ef;
+  }
+
+  form { display: grid; justify-items: start; gap: 0.35rem; }
+}
+
+.inventory {
+  margin-block: 1.4rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--admin-border);
+}

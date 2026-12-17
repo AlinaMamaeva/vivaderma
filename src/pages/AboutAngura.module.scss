@@ -1,0 +1,33 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 4.5rem);
+  max-width: 66rem;
+  margin-inline: auto;
+  padding: clamp(2.5rem, 8vw, 6rem) 1.25rem;
+
+  h1 {
+    margin: 0 0 1.5rem;
+    font: 400 clamp(2.5rem, 7vw, 4.25rem) / 1.05 var(--font-serif);
+  }
+
+  p {
+    margin: 0 0 1rem;
+    color: #51443b;
+    line-height: 1.7;
+  }
+}
+
+.portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (width < 42rem) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 32rem;
+  }
+}

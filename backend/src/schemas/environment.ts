@@ -1,0 +1,75 @@
+import { z } from 'zod'
+
+const originSchema = z.string().refine((value) => {
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) && url.origin === value
+  } catch {
+    return false
+  }
+}, 'Expected an HTTP(S) origin without a path or trailing slash')
+
+export const environmentSchema = z.object({
+  BACKEND_HOST: z.string().min(1).default('127.0.0.1'),
+  BACKEND_PORT: z.coerce.number().int().min(1).max(65535).default(3002),
+  CORS_ORIGINS: z.string().default('').transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean))
+    .pipe(z.array(originSchema)),
+  CLINIC_TIME_ZONE: z.string().optional(),
+  CLINIC_WORKDAYS: z.string().optional(),
+  CLINIC_OPENS_AT: z.string().optional(),
+  CLINIC_CLOSES_AT: z.string().optional(),
+  AUTH_JWT_SECRET: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^[0-9a-fA-F]{64}$/).optional()),
+  AUTH_COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  PATIENT_PHOTO_DIR: z.string().trim().min(1).optional(),
+  SMS_PROVIDER: z.enum(["disabled", "mock", "twilio"]).default("disabled"),
+  SMS_ENABLED: z.enum(["true", "false"]).default("false"),
+  SMS_EXTERNAL_APPROVED: z.enum(["true", "false"]).default("false"),
+  SMS_WORKER_ENABLED: z.enum(["true", "false"]).default("true"),
+  SMS_WEBSITE_URL: z.url().optional(),
+  SMS_WEBHOOK_BASE_URL: z.url().optional(),
+  SMS_TWILIO_ACCOUNT_SID: z.string().regex(/^AC[0-9a-fA-F]{32}$/).optional(),
+  SMS_TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+  SMS_TWILIO_MESSAGING_SERVICE_SID: z.string().regex(/^MG[0-9a-fA-F]{32}$/).optional(),
+  SMS_TWILIO_VERIFY_SERVICE_SID: z.string().regex(/^VA[0-9a-fA-F]{32}$/).optional(),
+  ACCOUNT_EMAIL_PROVIDER: z.enum(["disabled","mock","resend"]).default("disabled"),
+  ACCOUNT_EMAIL_APPROVED: z.enum(["true","false"]).default("false"),
+  ACCOUNT_EMAIL_SECRET: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+  ACCOUNT_EMAIL_ORIGIN: z.url().optional(),
+  ACCOUNT_EMAIL_FROM: z.string().min(1).max(254).optional(),
+  ACCOUNT_RESEND_API_KEY: z.string().min(1).optional(),
+  ACCOUNT_VERIFY_MINUTES: z.coerce.number().int().min(5).max(1440).default(1440),
+  ACCOUNT_RESET_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
+  ACCOUNT_INVITE_HOURS: z.coerce.number().int().min(1).max(168).default(72),
+  WRITING_PROVIDER: z.enum(["disabled", "mock", "openai"]).default("disabled"),
+  WRITING_CLINICAL_ENABLED: z.enum(["true", "false"]).default("false"),
+  WRITING_NONCLINICAL_ENABLED: z.enum(["true", "false"]).default("false"),
+  WRITING_EXTERNAL_APPROVED: z.enum(["true", "false"]).default("false"),
+  WRITING_PATIENT_DATA_APPROVED: z.enum(["true", "false"]).default("false"),
+  WRITING_OPENAI_API_KEY: z.string().trim().optional(),
+  WRITING_OPENAI_PROJECT_ID: z.string().trim().optional(),
+  WRITING_MODEL: z.string().regex(/^[a-zA-Z0-9._:-]{1,100}$/).optional(),
+  WRITING_MAX_INPUT: z.coerce.number().int().min(100).max(5000).default(4000),
+  WRITING_MAX_OUTPUT: z.coerce.number().int().min(100).max(5000).default(4000),
+  WRITING_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(40),
+  WRITING_TIMEOUT_MS: z.coerce.number().int().min(100).max(18000).default(16000),
+  VOICE_PROVIDER: z.enum(['disabled', 'mock', 'openai']).default('disabled'),
+  VOICE_MAX_SECONDS: z.coerce.number().int().min(1).max(300).default(120),
+  VOICE_EXTERNAL_APPROVED: z.enum(['true', 'false']).default('false'),
+  OPENAI_API_KEY: z.string().trim().optional(),
+  OPENAI_PROJECT_ID: z.string().trim().optional(),
+  VOICE_FFMPEG_PATH: z.string().trim().min(1).default('ffmpeg'),
+  VOICE_FFPROBE_PATH: z.string().trim().min(1).default('ffprobe'),
+  STRIPE_PAYMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
+  STRIPE_LIVE_PAYMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_TAX_ENABLED: z.enum(['true', 'false']).default('false'),
+  STRIPE_PRODUCT_TAX_CODE: z.string().optional(),
+  STRIPE_FRONTEND_URL: z.string().optional(),
+  DEV_CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false'),
+  DEV_TAX_BPS: z.coerce.number().int().min(0).max(10000).optional(),
+  SHOP_RESERVATION_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
+  PRODUCT_IMAGE_DIR: z.string().trim().min(1).optional(),
+  TREATMENT_IMAGE_DIR: z.string().trim().min(1).optional(),
+  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+})

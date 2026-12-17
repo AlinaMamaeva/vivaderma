@@ -1,0 +1,95 @@
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  grid-template-areas: 'portrait copy';
+  min-height: clamp(30rem, 50vw, 47rem);
+  background: linear-gradient(110deg, #deded9, #cbc9c3);
+  color: #49443d;
+}
+
+.copy {
+  align-self: center;
+  padding: clamp(2rem, 6vw, 7rem);
+
+  h1 {
+    max-width: 10ch;
+    margin: 0;
+    font: 400 clamp(2.75rem, 5.75vw, 6.5rem) / 0.99 var(--font-serif);
+    letter-spacing: -0.045em;
+  }
+
+  p {
+    max-width: 28rem;
+    margin: 1.5rem 0 0;
+    color: #51443b;
+    font-size: clamp(1rem, 1.5vw, 1.2rem);
+    line-height: 1.6;
+  }
+}
+
+.hero .copy {
+  grid-area: copy;
+
+  h1 {
+    max-width: 17ch;
+    font-style: italic;
+    font-size: clamp(2.75rem, 5.8vw, 6.75rem);
+    line-height: 1;
+    text-wrap: balance;
+  }
+
+  p {
+    color: #49443d;
+    font-family: system-ui, sans-serif;
+    line-height: 1.7;
+  }
+}
+
+.learnMore {
+  display: inline-block;
+  margin-top: 1.75rem;
+  padding: 0.85rem 1.75rem;
+  background: #5e5548;
+  color: #fff;
+  font-size: 0.875rem;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+
+  &:hover,
+  &:focus-visible {
+    background: #49443d;
+  }
+}
+
+.portrait {
+  grid-area: portrait;
+  position: relative;
+  overflow: hidden;
+
+  img {
+    position: absolute;
+    inset: auto 0 0;
+    display: block;
+    width: 100%;
+    height: 96%;
+    object-fit: contain;
+    object-position: center bottom;
+  }
+}
+
+@media (max-width: 42rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'copy' 'portrait';
+    min-height: auto;
+  }
+
+  .hero .copy {
+    padding: 3rem clamp(1.25rem, 6vw, 2.5rem) 1.5rem;
+  }
+
+  .portrait {
+    min-height: clamp(20rem, 105vw, 27rem);
+  }
+}

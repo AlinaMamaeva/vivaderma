@@ -1,0 +1,361 @@
+.consultation {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: 0.65rem 1rem;
+  background: #5e5548;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+}
+
+.header {
+  --header-height: 5.75rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(1rem, 2vw, 2.5rem);
+  min-height: var(--header-height);
+  padding: 0.75rem clamp(1.25rem, 3vw, 3.5rem);
+  background: #fff;
+  color: #777570;
+  font-family: var(--font-serif);
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  transition: transform 240ms ease;
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+.header[data-scrolled='true'] {
+  box-shadow: 0 1px 0 #e8e0d8;
+}
+
+.headerHidden:not(:has(:focus-visible)) {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header {
+    transition: none;
+  }
+}
+
+.brand {
+  flex-shrink: 0;
+  font: 400 clamp(1.35rem, 2.5vw, 2.1rem) / 1.1 var(--font-serif);
+  white-space: nowrap;
+}
+
+.header .brand {
+  color: #49443d;
+}
+
+.navigation,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 1.5vw, 1.75rem);
+}
+
+.navigation {
+  font-family: system-ui, sans-serif;
+  font-size: 0.9375rem;
+  gap: clamp(1.5rem, 4vw, 5rem);
+  margin-inline-end: auto;
+
+  a,
+  button {
+    white-space: nowrap;
+  }
+
+  a:hover,
+  a[aria-current='page'],
+  button:hover,
+  button[aria-expanded='true'],
+  .group:has(a[aria-current='page']) .groupToggle {
+    color: #5e5548;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+}
+
+@media (width >= 48rem) {
+  .navigation {
+    text-transform: uppercase;
+
+    .dropdown {
+      text-transform: none;
+    }
+  }
+
+  .actions .booking {
+    display: none;
+  }
+}
+
+.group {
+  position: relative;
+}
+
+.groupToggle,
+.menuToggle {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.groupToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+}
+
+.chevron {
+  width: 0.35rem;
+  height: 0.35rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-0.1rem) rotate(45deg);
+}
+
+.dropdown {
+  position: absolute;
+  inset: calc(100% + 0.9rem) auto auto 0;
+  min-width: max-content;
+  padding: 0.5rem;
+  background: white;
+  border: 1px solid #eee6de;
+  box-shadow: 0 0.5rem 1.5rem #28201a14;
+
+  a {
+    display: block;
+    padding: 0.65rem 0.75rem;
+  }
+}
+
+.actions {
+  flex-shrink: 0;
+  gap: 0.75rem;
+}
+
+.instagram,
+.mobileInstagram,
+.profile,
+.mail {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 50%;
+
+  &:hover,
+  &:focus-visible {
+    background: #f2efeb;
+    color: #5e5548;
+  }
+}
+
+.mail {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5e5548;
+  cursor: pointer;
+}
+
+.actions .booking {
+  padding: 0.75rem 1.125rem;
+  border: 1px solid #5e5548;
+  border-radius: 999px;
+  background: #5e5548;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: center;
+
+  &:hover,
+  &:focus-visible {
+    border-color: #49443d;
+    background: #49443d;
+  }
+}
+
+.mobileInstagram,
+.mobileProfile,
+.menuToggle {
+  display: none;
+}
+
+@media (48rem <= width <= 64rem) {
+  .header {
+    gap: 1rem;
+    padding-inline: 1.25rem;
+  }
+
+  .navigation {
+    gap: 1.125rem;
+  }
+
+  .actions {
+    gap: 0.4rem;
+  }
+}
+
+@media (width < 48rem) {
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    padding-inline: clamp(0.55rem, 3vw, 2rem);
+  }
+
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: normal;
+  }
+
+  .profile {
+    display: none;
+  }
+
+  .mobileProfile {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 0.3rem;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .actions .booking {
+    padding-inline: clamp(0.4rem, 2vw, 1rem);
+  }
+
+  .navigation {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    align-items: stretch;
+    flex-direction: column;
+    margin-inline-end: 0;
+    gap: 0;
+    padding-block: 0.5rem;
+    padding-inline: clamp(0.55rem, 3vw, 2rem);
+    background: inherit;
+    border-top: 1px solid #eee6de;
+
+    > a,
+    .groupToggle {
+      padding: 0.65rem 0;
+    }
+  }
+
+  .navigation .desktopBooking {
+    display: none;
+  }
+
+  .navigation > * {
+    flex-shrink: 0;
+  }
+
+  .navigationOpen {
+    display: flex;
+  }
+
+  .mobileInstagram {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+
+  .dropdown {
+    position: static;
+    padding: 0 0 0 0.75rem;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .instagram {
+    display: none;
+  }
+
+  .menuToggle {
+    display: grid;
+    width: 2.5rem;
+    height: 2.75rem;
+    place-items: center;
+    padding: 0;
+
+    span {
+      width: 1.2rem;
+      height: 0.85rem;
+      border-block: 1px solid;
+      position: relative;
+
+      &::after {
+        position: absolute;
+        inset: 50% 0 auto;
+        border-top: 1px solid;
+        content: '';
+      }
+    }
+  }
+}
+
+.cart {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 50%;
+
+  &:hover, &:focus-visible { background: #f2efeb; }
+}
+.cartCount {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding-inline: 0.14rem;
+  border-radius: 1rem;
+  background: #5e5548;
+  color: #fff;
+  font: 600 0.625rem / 1.1rem system-ui, sans-serif;
+  text-align: center;
+}
+@media (width < 25rem) {
+  .actions .booking { font-size: 0.8rem; }
+  .actions { gap: 0.15rem; }
+}

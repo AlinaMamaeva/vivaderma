@@ -1,0 +1,137 @@
+.page {
+  display: grid;
+  justify-items: center;
+  padding: clamp(2rem, 7vw, 5rem) clamp(1rem, 4vw, 2rem);
+  background: #f3f2ef;
+  color: #49443d;
+}
+
+.card {
+  width: min(100%, 31rem);
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid #e1ddd6;
+  border-radius: 0.75rem;
+  background: #fff;
+
+  h1 {
+    margin: 0 0 1.5rem;
+    font: 400 clamp(2.25rem, 7vw, 3.75rem) / 1.05 var(--font-serif);
+  }
+}
+
+.form {
+  fieldset {
+    display: grid;
+    min-width: 0;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  label {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  input {
+    min-width: 0;
+    width: 100%;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #c9beb2;
+    border-radius: 0.35rem;
+    color: inherit;
+    font: inherit;
+  }
+
+  .button { justify-self: start; }
+}
+
+.hint,
+.switch {
+  color: #5e5548;
+  font-size: 0.9rem;
+  line-height: 1.5;
+
+  a { color: inherit; }
+}
+
+.hint { margin: -0.5rem 0 0; }
+.switch { margin: 1.25rem 0 0; }
+.error { color: #8b2e27; }
+
+.button {
+  padding: 0.75rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: #5e5548;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: #49443d; }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+}
+
+.recovery {
+  display: grid;
+  gap: 1rem;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.95rem, 4.75vw, 2.75rem);
+    line-height: 1.14;
+  }
+
+  > p { margin: 0; line-height: 1.55; }
+  .button { width: 100%; text-align: center; }
+
+  form .button { margin-block-start: 4px; }
+  form ~ .recoveryFooter { margin-block-start: 8px; }
+
+  a.button {
+    margin-block-start: 4px;
+    color: #fff;
+    text-decoration: none;
+
+    &:visited { color: #fff; }
+  }
+
+  .textLink { display: inline-block; }
+}
+
+.recoveryIcon {
+  display: inline-grid;
+  grid-row: 1;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.7rem;
+  background: #eee8e0;
+  color: #5e5548;
+}
+
+.checkIcon { background: #e7ede4; color: #405341; }
+.recoveryDescription { color: #5e5548; }
+
+.recoveryNotice {
+  padding: 0.85rem 1rem;
+  border: 1px solid #e7e0d7;
+  border-radius: 0.6rem;
+  background: #f7f4ee;
+}
+
+.recoveryFooter { margin: 0.85rem 0 0; font-size: 0.9rem; }
+
+.textLink {
+  color: #5e5548;
+  font-weight: 600;
+  text-underline-offset: 0.2em;
+
+  &:visited { color: #5e5548; }
+  &:hover { color: #49443d; }
+}

@@ -1,0 +1,31 @@
+.panel, .editor { display: grid; gap: 0.55rem; min-width: 0; }
+.panel { background: #f7f3ee; border: 1px solid #ded5c9; border-radius: 0.45rem; padding: 0.75rem; }
+.panel button { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; }
+.panel audio { width: min(100%, 26rem); }
+.panel progress { max-width: 100%; accent-color: #5e5548; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.recording { color: #8b2e27; }
+.notice { color: #5e5548; }
+.editor textarea { width: 100%; min-width: 0; resize: vertical; padding: 0.5rem; font: inherit; border: 1px solid #cfc5b7; border-radius: 0.35rem; }
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid #d5cbbc;
+  border-radius: 0.4rem;
+  background: #faf8f5;
+  color: #5e5548;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  &:hover { background: #eae5dd; }
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+
+.notice svg { vertical-align: middle; }
+
+.panel audio, .panel select, .panel textarea { box-sizing: border-box; max-width: 100%; }
+.panel { overflow-wrap: anywhere; }

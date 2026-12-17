@@ -1,0 +1,41 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2rem);
+  align-items: start;
+}
+.list { list-style: none; margin: 0 0 1rem; padding: 0; }
+.line, .summary {
+  border: 1px solid #d9d1c6;
+  background: #fff;
+  padding: clamp(0.75rem, 2vw, 1.2rem);
+  overflow-wrap: anywhere;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.85rem;
+  margin-bottom: 0.65rem;
+}
+.item {
+  flex: 1 1 14rem;
+  min-width: 0;
+  h2 { font-size: 1.45rem; margin: 0 0 0.4rem; }
+  a { color: inherit; }
+  p { margin: 0.3rem 0; }
+}
+.image { display: block; width: 4.5rem; aspect-ratio: 4 / 5; object-fit: contain; background: #ece7df; }
+.amount { margin-inline-start: auto; }
+.controls, .controls form, .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.controls { margin-top: 0.6rem; }
+.controls input { width: 4rem; }
+.summary {
+  h2 { margin: 0 0 0.8rem; }
+  dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem; padding-block: 0.35rem; }
+  dd { margin: 0; }
+}
+.notice { color: #625a50; }
+.confirm p { width: 100%; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 48rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
