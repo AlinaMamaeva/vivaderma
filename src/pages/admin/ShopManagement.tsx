@@ -1,9 +1,9 @@
 import { AssistedTextarea } from '../../components/WritingAssistant'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useBlocker } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Box, CircleCheck, Package, PackageOpen, Pencil, Plus, Search, Tags, TriangleAlert, ChevronDown, ImagePlus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Box, CircleCheck, Package, PackageOpen, Pencil, Plus, Search, Tags, TriangleAlert, ChevronDown, ImagePlus, ImageUp, Star, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { ShopPagination } from '../../components/ShopPagination'
 import {
@@ -50,18 +50,41 @@ function ImagePreview({ file }: { file: File }) {
   return url ? <img src={url} alt="" /> : null
 }
 
+function ImageAction({ icon: Icon, label, tooltip = label, disabled, danger, onClick }: {
+  icon: LucideIcon; label: string; tooltip?: string; disabled?: boolean; danger?: boolean
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void
+}) {
+  const id = useId()
+  const [dismissed, setDismissed] = useState(false)
+
+  return <span className={shop.imageAction} onMouseLeave={() => setDismissed(false)} onBlur={() => setDismissed(false)}>
+    <button type="button" className={shop.imageIcon} data-danger={danger || undefined} disabled={disabled}
+      aria-label={label} aria-describedby={tooltip === label || dismissed ? undefined : id}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setDismissed(true)
+      }} onClick={onClick}>
+      <Icon size={16} aria-hidden="true" />
+    </button>
+    <span id={id} role="tooltip" className={shop.imageTooltip} hidden={dismissed}>{tooltip}</span>
+  </span>
+}
+
+type ImageReview = { id: string; label: string } & ({ action: 'delete' } | { action: 'replace'; file: File })
+
 function ProductImages({ product, disabled, report }: {
   product: AdminProduct; disabled: boolean; report: (state: { dirty: boolean; busy: boolean }) => void
 }) {
   const refresh = useRefreshShop()
   const client = useQueryClient()
-  const [deleting, setDeleting] = useState<{ id: string; label: string }>()
-  const deleteTrigger = useRef<HTMLButtonElement>(null)
-  const cancelDelete = useRef<HTMLButtonElement>(null)
+  const [review, setReview] = useState<ImageReview>()
+  const uploadInput = useRef<HTMLInputElement>(null)
+  const replacementInput = useRef<HTMLInputElement>(null)
+  const replacementTarget = useRef<{ id: string; label: string } | undefined>(undefined)
+  const reviewTrigger = useRef<HTMLButtonElement>(null)
+  const cancelReview = useRef<HTMLButtonElement>(null)
   const deletionNotice = useRef<HTMLParagraphElement>(null)
-  const deletionDialog = useModalDialog(!!deleting, cancelDelete, deleteTrigger)
+  const dialog = useModalDialog(!!review, cancelReview, reviewTrigger)
   const [files, setFiles] = useState<{ file: File; id: string }[]>([])
-  const [replacements, setReplacements] = useState<Record<string, File | undefined>>({})
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
   const upload = useMutation({
@@ -72,33 +95,42 @@ function ProductImages({ product, disabled, report }: {
         } catch (reason) {
           throw new Error(`${index} of ${batch.length} images saved. ${file.name}: ${authErrorMessage(reason, 'Upload failed.')}`)
         }
-        if (replaceId) setReplacements((current) => ({ ...current, [replaceId]: undefined }))
-        else setFiles((current) => current.filter((item) => item.id !== id))
+        if (!replaceId) setFiles((current) => current.filter((item) => item.id !== id))
       }
     },
+    onSuccess: (_result, { replaceId }) => { if (replaceId) setReview(undefined) },
     onSettled: refresh,
   })
   const order = useMutation({ mutationFn: (ids: string[]) => saveProductImageOrder(product.id, ids), onSettled: refresh })
   const remove = useMutation({
     mutationFn: (id: string) => deleteProductImage(product.id, id),
-    onSuccess: async ({ images }, id) => {
+    onSuccess: async ({ images }) => {
       await client.cancelQueries({ queryKey: detailKey(product.id), exact: true })
       client.setQueryData<AdminProduct>(detailKey(product.id), (current) => current && { ...current, images })
-      setReplacements((current) => ({ ...current, [id]: undefined }))
-      setDeleting(undefined)
+      setReview(undefined)
     },
     onSettled: refresh,
   })
   const busy = upload.isPending || order.isPending || remove.isPending
   const pending = disabled || busy
-  const dirty = files.length > 0 || Object.values(replacements).some(Boolean)
+  const dirty = files.length > 0 || review?.action === 'replace'
   const remaining = 12 - product.images.length
+  const reviewingDelete = review?.action === 'delete'
+  const reviewError = reviewingDelete ? remove.error : upload.error
 
   useEffect(() => { report({ dirty, busy }) }, [busy, dirty, report])
 
   useEffect(() => {
     if (remove.isSuccess) deletionNotice.current?.focus({ preventScroll: true })
   }, [remove.isSuccess])
+
+  useEffect(() => {
+    if (upload.isSuccess && upload.variables.replaceId) reviewTrigger.current?.focus({ preventScroll: true })
+  }, [upload.isSuccess, upload.variables])
+
+  function validImage(file: File) {
+    return imageTypes.split(',').includes(file.type) && file.size > 0 && file.size <= 8 * 1024 * 1024
+  }
 
   function selectFiles(batch: File[]) {
     if (pending || !batch.length) return
@@ -108,7 +140,7 @@ function ProductImages({ product, disabled, report }: {
       setError(`There are ${remaining} image slots left. Remove a queued image or choose fewer files.`)
       return
     }
-    if (batch.some((file) => !imageTypes.split(',').includes(file.type) || file.size > 8 * 1024 * 1024 || !file.size)) {
+    if (batch.some((file) => !validImage(file))) {
       setError('Choose JPEG, PNG, or WebP images up to 8 MB each.')
       return
     }
@@ -123,77 +155,102 @@ function ProductImages({ product, disabled, report }: {
     order.mutate(ids)
   }
 
+  function closeReview() {
+    if (busy) return
+    if (!reviewingDelete) upload.reset()
+    setReview(undefined)
+  }
+
   return <>
-    <p className={shop.muted}>Add up to 12 JPEG, PNG, or WebP images, up to 8 MB each. The primary image appears on the product card.</p>
+    <input ref={replacementInput} type="file" accept={imageTypes} hidden disabled={pending} onChange={(event) => {
+      const file = event.target.files?.[0]
+      const target = replacementTarget.current
+      event.currentTarget.value = ''
+      replacementTarget.current = undefined
+      if (!file || !target || pending) return
+      setError('')
+      upload.reset()
+      if (!validImage(file)) {
+        setError('Choose a JPEG, PNG, or WebP image up to 8 MB.')
+        return
+      }
+      setReview({ ...target, action: 'replace', file })
+    }} />
     {remaining > 0 ? <div className={shop.dropzone} data-dragging={dragging || undefined}
       onDragOver={(event) => { event.preventDefault(); if (!pending) setDragging(true) }}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false) }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); selectFiles(Array.from(event.dataTransfer.files)) }}>
-      <ImagePlus size={24} aria-hidden="true" />
-      <p>Drag product images here or choose files.</p>
-      <label>Choose product images<input type="file" multiple accept={imageTypes} disabled={pending}
-        onChange={(event) => { selectFiles(Array.from(event.target.files ?? [])); event.currentTarget.value = '' }} /></label>
-    </div> : <p>All 12 image slots are in use.</p>}
+      <div className={shop.uploadHint}>
+        <ImagePlus size={20} aria-hidden="true" />
+        <div><p>Drop images here</p><small>JPEG, PNG, or WebP · 8 MB each · {remaining} of 12 slots open</small></div>
+      </div>
+      <input ref={uploadInput} type="file" multiple accept={imageTypes} hidden disabled={pending}
+        onChange={(event) => { selectFiles(Array.from(event.target.files ?? [])); event.currentTarget.value = '' }} />
+      <button className={`${actions.secondary} ${shop.uploadButton}`} type="button" disabled={pending} onClick={() => uploadInput.current?.click()}>
+        <ImageUp size={16} aria-hidden="true" /> Choose images
+      </button>
+    </div> : <p className={shop.muted}>All 12 image slots are in use.</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {files.length > 0 && <>
-      <h3>Ready to upload</h3>
-      <ul className={shop.imageGrid}>{files.map(({ file, id }) => <li key={id}>
-        <ImagePreview file={file} /><p>{file.name}</p>
-        <button type="button" className={actions.secondary} disabled={pending}
-          aria-label={`Remove queued image ${file.name}`} onClick={() => setFiles((current) => current.filter((item) => item.id !== id))}>Remove</button>
+    {files.length > 0 && <div className={shop.queuedImages}>
+      <div className={shop.imageHeader}><h4>Ready to upload</h4>
+        <button type="button" className={actions.primary} disabled={pending}
+          onClick={() => { order.reset(); upload.mutate({ batch: files }) }}>Upload {files.length === 1 ? 'image' : `${files.length} images`}</button>
+      </div>
+      <ul className={shop.queuedList}>{files.map(({ file, id }) => <li key={id}>
+        <span className={shop.queuedThumb}><ImagePreview file={file} /></span><span className={shop.queuedName}>{file.name}</span>
+        <ImageAction icon={X} label={`Remove queued image ${file.name}`} tooltip="Remove from queue" disabled={pending}
+          onClick={() => setFiles((current) => current.filter((item) => item.id !== id))} />
       </li>)}</ul>
-      <div><button type="button" className={actions.primary} disabled={pending}
-        onClick={() => { order.reset(); upload.mutate({ batch: files }) }}>Upload images</button></div>
-    </>}
-    {product.images.length > 0 && <ol className={shop.imageGrid}>{product.images.map((image, index) => {
-      const replacement = replacements[image.id]
+    </div>}
+    {product.images.length > 0 && <ol className={shop.imageGrid} aria-label="Saved product images">{product.images.map((image, index) => {
+      const primary = index === 0
+      const label = primary ? 'the primary image' : `image ${index + 1}`
       return <li key={image.id}>
-        {replacement ? <ImagePreview file={replacement} /> : <img src={productImageUrl(image, true)} alt={`${product.name} image ${index + 1}`} />}
-        <div className={shop.imageHeader}>
-          <strong>{index === 0 ? 'Primary image' : `Image ${index + 1}`}</strong>
-          <button className={shop.deleteImage} type="button" disabled={pending} title="Delete image"
-            aria-label={index === 0 ? 'Delete primary image' : `Delete image ${index + 1}`}
-            onClick={(event) => {
-              deleteTrigger.current = event.currentTarget
-              remove.reset()
-              setDeleting({ id: image.id, label: index === 0 ? 'the primary image' : `image ${index + 1}` })
-            }}><Trash2 size={16} aria-hidden="true" /></button>
+        <div className={shop.savedThumb}>
+          <img src={productImageUrl(image, true)} alt={`${product.name} image ${index + 1}`} />
+          {primary && <span className={shop.primaryImage}><Star size={12} aria-hidden="true" /> Primary</span>}
         </div>
-        <div className={shop.formActions}>
-          {index > 0 && <button className={actions.secondary} type="button" disabled={pending} onClick={() => move(index, 0)}>Make primary</button>}
-          <button className={actions.secondary} type="button" disabled={pending || index === 0} aria-label={`Move image ${index + 1} earlier`} onClick={() => move(index, index - 1)}>Earlier</button>
-          <button className={actions.secondary} type="button" disabled={pending || index === product.images.length - 1} aria-label={`Move image ${index + 1} later`} onClick={() => move(index, index + 1)}>Later</button>
+        <div className={shop.imageToolbar}>
+          <ImageAction icon={ArrowLeft} label={`Move image ${index + 1} left`} disabled={pending || primary} onClick={() => move(index, index - 1)} />
+          <ImageAction icon={ArrowRight} label={`Move image ${index + 1} right`} disabled={pending || index === product.images.length - 1} onClick={() => move(index, index + 1)} />
+          <ImageAction icon={Star} label={`Make image ${index + 1} primary`} tooltip="Make primary" disabled={pending || primary} onClick={() => move(index, 0)} />
+          <ImageAction icon={ImageUp} label={`Replace ${label}`} tooltip="Replace image" disabled={pending} onClick={(event) => {
+            reviewTrigger.current = event.currentTarget
+            replacementTarget.current = { id: image.id, label }
+            replacementInput.current?.click()
+          }} />
+          <ImageAction icon={Trash2} label={`Delete ${label}`} tooltip="Delete image" disabled={pending} danger onClick={(event) => {
+            reviewTrigger.current = event.currentTarget
+            remove.reset()
+            setReview({ id: image.id, label, action: 'delete' })
+          }} />
         </div>
-        <label>Replacement for image {index + 1}<input type="file" accept={imageTypes} disabled={pending}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) setReplacements((current) => ({ ...current, [image.id]: file }))
-            event.currentTarget.value = ''
-          }} /></label>
-        {replacement && <div className={shop.formActions}>
-          <button className={actions.secondary} type="button" disabled={pending} onClick={() => {
-            order.reset()
-            upload.mutate({ batch: [{ file: replacement, id: image.id }], replaceId: image.id })
-          }}>Replace image</button>
-          <button className={actions.secondary} type="button" disabled={pending}
-            onClick={() => setReplacements((current) => ({ ...current, [image.id]: undefined }))}>Clear replacement</button>
-        </div>}
       </li>
     })}</ol>}
-    {upload.isPending && <p role="status">Uploading images…</p>}
-    {upload.isSuccess && <p role="status" className={shop.success}>Images saved.</p>}
-    {upload.error && <p role="alert" className={styles.error}>{upload.error.message}</p>}
+    {upload.isPending && !review && <p role="status">Uploading images…</p>}
+    {upload.isSuccess && <p role="status" className={shop.success}>{upload.variables.replaceId ? 'Image replaced.' : 'Images saved.'}</p>}
+    {upload.error && !upload.variables?.replaceId && <p role="alert" className={styles.error}>{upload.error.message}</p>}
     <p ref={deletionNotice} tabIndex={-1} role="status" className={shop.success} hidden={!remove.isSuccess}>Image deleted.</p>
-    {deleting && createPortal(<dialog ref={deletionDialog} className={shop.dialog} aria-labelledby="shop-delete-image"
-      onCancel={(event) => { event.preventDefault(); if (!remove.isPending) setDeleting(undefined) }}>
-      <h2 id="shop-delete-image">Delete product image?</h2>
-      <p>Delete {deleting.label} from {product.name}? {product.images.length > 1 && deleting.id === product.images[0].id
-        ? 'The next image will become primary.' : 'This action is permanent.'}</p>
-      {remove.error && <p role="alert" className={styles.error}>{authErrorMessage(remove.error, 'Could not delete the image.')}</p>}
+    {review && createPortal(<dialog ref={dialog} className={shop.dialog} aria-labelledby="shop-review-image" aria-describedby="shop-review-image-detail"
+      onCancel={(event) => { event.preventDefault(); closeReview() }}>
+      <h2 id="shop-review-image">{reviewingDelete ? 'Delete product image?' : 'Replace product image?'}</h2>
+      <p id="shop-review-image-detail">{reviewingDelete
+        ? <>Delete {review.label} from {product.name}? {product.images.length > 1 && review.id === product.images[0].id
+            ? 'The next image will become primary.' : 'This action is permanent.'}</>
+        : <>Replace {review.label} for {product.name}? The replacement will keep the same position.</>}</p>
+      {review.action === 'replace' && <div className={shop.replacementPreview}>
+        <ImagePreview file={review.file} /><span>{review.file.name}</span>
+      </div>}
+      {reviewError && <p role="alert" className={styles.error}>{authErrorMessage(reviewError, reviewError.message)}</p>}
       <div className={shop.formActions}>
-        <button ref={cancelDelete} className={actions.secondary} type="button" disabled={remove.isPending} onClick={() => setDeleting(undefined)}>Cancel</button>
-        <button className={shop.confirmDelete} type="button" disabled={remove.isPending}
-          onClick={() => remove.mutate(deleting.id)}>{remove.isPending ? 'Deleting…' : 'Delete image'}</button>
+        <button ref={cancelReview} className={actions.secondary} type="button" disabled={busy} onClick={closeReview}>Cancel</button>
+        {review.action === 'delete'
+          ? <button className={shop.confirmDelete} type="button" disabled={pending}
+              onClick={() => remove.mutate(review.id)}>{remove.isPending ? 'Deleting…' : 'Delete image'}</button>
+          : <button className={actions.primary} type="button" disabled={pending} onClick={() => {
+              order.reset()
+              upload.mutate({ batch: [{ file: review.file, id: review.id }], replaceId: review.id })
+            }}>{upload.isPending ? 'Replacing…' : 'Replace image'}</button>}
       </div>
     </dialog>, document.body)}
     <UpdateFeedback pending={order.isPending} success={order.isSuccess} error={order.error} />
