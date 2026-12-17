@@ -128,6 +128,10 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     assert.equal(inventory.stock, 3)
     assert.equal(inventory.reserved, 2)
     assert.equal(inventory.available, 1)
+    const orderedProduct = '/admin/shop/products/' + first.id
+    const blockedReservation = await json(orderedProduct, 409, edit(admin, undefined, 'DELETE'))
+    assert.equal(blockedReservation.error.code, 'PRODUCT_DELETE_BLOCKED')
+    assert.match(blockedReservation.error.message, /active stock reservation/i)
     await expect(warehouse, 409, edit(admin, { delta: -2, reason: 'Fictional adjustment below reserve' }))
 
     const guestPath = '/checkout/guest-orders/' + order.id
@@ -165,6 +169,12 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     await expect(adminOrder + '/status', 400, edit(admin, { status: 'SHIPPED', reason: 'Missing tracking' }, 'PATCH'))
     await expect(adminOrder + '/status', 204, edit(admin, { status: 'SHIPPED', reason: 'Parcel sent', tracking: 'TEST-01', carrier: 'Fictional carrier' }, 'PATCH'))
     await expect(adminOrder + '/status', 204, edit(admin, { status: 'COMPLETED', reason: 'Delivered' }, 'PATCH'))
+    const blockedHistory = await json(orderedProduct, 409, edit(admin, undefined, 'DELETE'))
+    assert.equal(blockedHistory.error.code, 'PRODUCT_DELETE_BLOCKED')
+    assert.match(blockedHistory.error.message, /order.*payment/i)
+    await expect(orderedProduct + '/archive', 403, edit(a))
+    await expect(orderedProduct + '/archive', 204, edit(admin))
+    assert.equal((await json(orderedProduct, 200, { cookie: admin })).status, 'ARCHIVED')
     const completed = await json(adminOrder, 200, { cookie: admin })
     assert.equal(completed.history.length, 5)
     assert.equal(completed.tracking, 'TEST-01')
@@ -215,6 +225,21 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     await expect(pickupPath + '/status', 204, edit(admin, { status: 'PROCESSING', reason: 'Preparing pickup' }, 'PATCH'))
     await expect(pickupPath + '/status', 204, edit(admin, { status: 'READY_FOR_PICKUP', reason: 'Pickup ready' }, 'PATCH'))
     await expect(pickupPath + '/status', 204, edit(admin, { status: 'COMPLETED', reason: 'Pickup collected' }, 'PATCH'))
+
+    // Simulate an imported product with stock and no inventory movement yet.
+    const deletable = await createProduct('delete-race', 0)
+    await prisma.product.update({ where: { id: deletable.id }, data: { stock: 1 } })
+    const racer = cookie(await expect('/cart', 200))
+    await add(racer, deletable.id, 1)
+    const deletionQuote = await review(racer, ship)
+    const [checkout, deletion] = await Promise.all([
+      request(createPath, submit(racer, ship, deletionQuote.reviewed)),
+      request('/admin/shop/products/' + deletable.id, edit(admin, undefined, 'DELETE')),
+    ])
+    assert.ok((checkout.status === 201 && deletion.status === 409) || (checkout.status === 409 && deletion.status === 204),
+      `Unexpected checkout/delete results: ${checkout.status}/${deletion.status}`)
+    assert.equal(await prisma.orderItem.count({ where: { productId: deletable.id } }), checkout.status === 201 ? 1 : 0)
+
   } finally {
     process.env.NODE_ENV = 'test'
     await stop()

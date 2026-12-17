@@ -1,16 +1,18 @@
 import { AssistedTextarea } from '../../components/WritingAssistant'
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useBlocker } from 'react-router'
+import { Link, useBlocker } from 'react-router'
+import { isAxiosError } from 'axios'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Box, CircleCheck, Package, PackageOpen, Pencil, Plus, Search, Tags, TriangleAlert, ChevronDown, ImagePlus, ImageUp, Star, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Archive, ArrowLeft, ArrowRight, ExternalLink, Box, CircleCheck, Package, PackageOpen, Pencil, Plus, Search, Tags, TriangleAlert, ChevronDown, ImagePlus, ImageUp, Star, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { ShopPagination } from '../../components/ShopPagination'
 import {
-  adjustInventory, adminShopKey, deleteProductImage, dollars, getAdminProduct, getAdminProducts, getInventory, getProductCategories, productImageUrl,
+  adjustInventory, adminShopKey, archiveProduct, deleteProduct, deleteProductImage, dollars, getAdminProduct, getAdminProducts, getInventory, getProductCategories, productImageUrl,
   publicShopKey, shopPageSize, saveProduct, saveProductCategory, saveProductImageOrder, uploadProductImage,
-  type AdminProduct, type ProductCategory, type ProductStatus,
+  type AdminProduct, type ProductCategory,
 } from '../../services/api/shop'
+import type { ApiErrorResponse } from '../../types/api'
 import { authErrorMessage } from '../../services/api/auth'
 import { AdminFeedback, StatusBadge, UpdateFeedback, displayReceived, statusLabel } from './AdminUi'
 import styles from './AdminPages.module.scss'
@@ -50,7 +52,7 @@ function ImagePreview({ file }: { file: File }) {
   return url ? <img src={url} alt="" /> : null
 }
 
-function ImageAction({ icon: Icon, label, tooltip = label, disabled, danger, onClick }: {
+function IconAction({ icon: Icon, label, tooltip = label, disabled, danger, onClick }: {
   icon: LucideIcon; label: string; tooltip?: string; disabled?: boolean; danger?: boolean
   onClick: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
@@ -198,7 +200,7 @@ function ProductImages({ product, disabled, report }: {
       </div>
       <ul className={shop.queuedList}>{files.map(({ file, id }) => <li key={id}>
         <span className={shop.queuedThumb}><ImagePreview file={file} /></span><span className={shop.queuedName}>{file.name}</span>
-        <ImageAction icon={X} label={`Remove queued image ${file.name}`} tooltip="Remove from queue" disabled={pending}
+        <IconAction icon={X} label={`Remove queued image ${file.name}`} tooltip="Remove from queue" disabled={pending}
           onClick={() => setFiles((current) => current.filter((item) => item.id !== id))} />
       </li>)}</ul>
     </div>}
@@ -211,15 +213,15 @@ function ProductImages({ product, disabled, report }: {
           {primary && <span className={shop.primaryImage}><Star size={12} aria-hidden="true" /> Primary</span>}
         </div>
         <div className={shop.imageToolbar}>
-          <ImageAction icon={ArrowLeft} label={`Move image ${index + 1} left`} disabled={pending || primary} onClick={() => move(index, index - 1)} />
-          <ImageAction icon={ArrowRight} label={`Move image ${index + 1} right`} disabled={pending || index === product.images.length - 1} onClick={() => move(index, index + 1)} />
-          <ImageAction icon={Star} label={`Make image ${index + 1} primary`} tooltip="Make primary" disabled={pending || primary} onClick={() => move(index, 0)} />
-          <ImageAction icon={ImageUp} label={`Replace ${label}`} tooltip="Replace image" disabled={pending} onClick={(event) => {
+          <IconAction icon={ArrowLeft} label={`Move image ${index + 1} left`} disabled={pending || primary} onClick={() => move(index, index - 1)} />
+          <IconAction icon={ArrowRight} label={`Move image ${index + 1} right`} disabled={pending || index === product.images.length - 1} onClick={() => move(index, index + 1)} />
+          <IconAction icon={Star} label={`Make image ${index + 1} primary`} tooltip="Make primary" disabled={pending || primary} onClick={() => move(index, 0)} />
+          <IconAction icon={ImageUp} label={`Replace ${label}`} tooltip="Replace image" disabled={pending} onClick={(event) => {
             reviewTrigger.current = event.currentTarget
             replacementTarget.current = { id: image.id, label }
             replacementInput.current?.click()
           }} />
-          <ImageAction icon={Trash2} label={`Delete ${label}`} tooltip="Delete image" disabled={pending} danger onClick={(event) => {
+          <IconAction icon={Trash2} label={`Delete ${label}`} tooltip="Delete image" disabled={pending} danger onClick={(event) => {
             reviewTrigger.current = event.currentTarget
             remove.reset()
             setReview({ id: image.id, label, action: 'delete' })
@@ -259,28 +261,164 @@ function ProductImages({ product, disabled, report }: {
 
 const discardProduct = 'Discard unsaved product changes?'
 
-function ProductForm({ product, categories, saved, cancel, adjust, guard }: {
-  product?: AdminProduct; categories: ProductCategory[]; saved: (id: string, status: ProductStatus) => void
-  cancel: () => void; adjust: () => void; guard: React.RefObject<{ dirty: boolean; busy: boolean }>
+type ProductSave = Parameters<typeof saveProduct>[0]
+type Publication = Pick<ProductSave, 'name' | 'slug' | 'priceCents'> & { id: string; updated: boolean }
+
+function PublicationSuccess({ product, close, back }: { product: Publication; close: () => void; back: () => void }) {
+  const backButton = useRef<HTMLButtonElement>(null)
+  const dialog = useModalDialog(true, backButton)
+  const stock = useQuery({
+    queryKey: [...adminShopKey, 'inventory', product.id, 1],
+    queryFn: ({ signal }) => getInventory(product.id, 1, signal),
+  })
+
+  return createPortal(<dialog ref={dialog} className={`${shop.dialog} ${shop.publicationSuccess}`}
+    aria-labelledby="shop-publication-success" onCancel={(event) => { event.preventDefault(); close() }}>
+    <span className={shop.publicationCheck}><CircleCheck size={26} aria-hidden="true" /></span>
+    <h2 id="shop-publication-success">{product.updated ? 'Product updated successfully!' : 'Product published successfully!'}</h2>
+    <p className={shop.publishedName}>{product.name}</p>
+    <dl className={shop.publicationSummary}>
+      <div><dt>Price</dt><dd>{dollars.format(product.priceCents / 100)}</dd></div>
+      <div><dt>Available stock</dt><dd aria-live="polite">
+        {stock.isFetching ? 'Checking…' : stock.isError ? 'Unavailable' : stock.data?.available.toLocaleString('en-US')}
+      </dd></div>
+      <div><dt>Status</dt><dd><StatusBadge status="ACTIVE" /></dd></div>
+    </dl>
+    {stock.isError && <p className={shop.muted}>Could not load available stock.{' '}
+      <button type="button" className={actions.secondary} onClick={() => void stock.refetch()}>Retry stock check</button></p>}
+    <div className={shop.formActions}>
+      <button ref={backButton} type="button" className={actions.secondary} onClick={back}>Back to products</button>
+      <Link className={`${actions.primary} ${shop.publicProductLink}`} to={`/shop/${encodeURIComponent(product.slug)}`}
+        target="_blank" rel="noopener noreferrer" aria-label="View product (opens in a new tab)">
+        View product <ExternalLink size={15} aria-hidden="true" />
+      </Link>
+    </div>
+  </dialog>, document.body)
+}
+
+type DeleteTarget = Pick<AdminProduct, 'id' | 'name' | 'status'>
+
+function DeleteProductDialog({ product, discardEdits, returnFocus, close, saved }: {
+  product: DeleteTarget; discardEdits: boolean; returnFocus: React.RefObject<HTMLButtonElement | null>
+  close: () => void; saved: (operation: 'delete' | 'archive') => void
+}) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  const inFlight = useRef(false)
+  const dialog = useModalDialog(true, cancel, returnFocus)
+  const [blocked, setBlocked] = useState('')
+  const current = useQuery({
+    queryKey: detailKey(product.id),
+    queryFn: ({ signal }) => getAdminProduct(product.id, signal),
+    enabled: Boolean(blocked),
+  })
+  const alreadyArchived = (current.data?.status ?? product.status) === 'ARCHIVED'
+  const checkingStatus = Boolean(blocked) && current.isFetching
+  const explanation = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (blocked) explanation.current?.focus({ preventScroll: true })
+  }, [blocked])
+  const mutation = useMutation({
+    mutationFn: (operation: 'delete' | 'archive') => operation === 'delete' ? deleteProduct(product.id) : archiveProduct(product.id),
+    onError: (error, operation) => {
+      if (operation === 'delete' && isAxiosError<ApiErrorResponse>(error) && error.response?.data?.error?.code === 'PRODUCT_DELETE_BLOCKED') {
+        setBlocked(authErrorMessage(error, 'This product has records that must be kept.'))
+      }
+    },
+    onSuccess: (_result, operation) => saved(operation),
+    onSettled: () => { inFlight.current = false },
+  })
+  const archiving = mutation.isPending && mutation.variables === 'archive'
+
+  function act(operation: 'delete' | 'archive') {
+    if (inFlight.current) return
+    inFlight.current = true
+    mutation.mutate(operation)
+  }
+
+  return createPortal(<dialog ref={dialog} className={`${shop.dialog} ${shop.deleteProductDialog}`} aria-labelledby="shop-delete-product"
+    aria-describedby="shop-delete-product-description" onCancel={(event) => {
+      event.preventDefault()
+      if (!inFlight.current) close()
+    }}>
+    <h2 id="shop-delete-product">{blocked ? 'Product cannot be deleted' : 'Delete product?'}</h2>
+    <p id="shop-delete-product-description"><strong>{product.name}</strong>{blocked ? null : <> will be permanently deleted from the shop.
+      Its images and current cart entries will be removed. This action cannot be undone.
+      {discardEdits && ' Unsaved edits to this product will be discarded.'}</>}</p>
+    {blocked && <div className={shop.archiveExplanation} ref={explanation} tabIndex={-1} role="status">
+      <Archive size={19} aria-hidden="true" />
+      <div>
+        <p>{blocked}</p>
+        <p>{checkingStatus && !current.data ? 'Checking the current product status…' : alreadyArchived
+          ? 'This product is already archived and hidden from the public shop. You can restore it from the product editor.'
+          : 'Archiving hides it from the public shop and keeps its records. You can restore it later.'}</p>
+        {current.isError && alreadyArchived && <button className={actions.secondary} type="button"
+          onClick={() => void current.refetch()}>Check status again</button>}
+      </div>
+    </div>}
+    {mutation.isError && (!blocked || mutation.variables === 'archive') && <p role="alert" className={styles.error}>
+      {authErrorMessage(mutation.error, mutation.variables === 'archive' ? 'Could not archive the product. Try again.' : 'Could not delete the product. Try again.')}
+    </p>}
+    {mutation.isPending && <p role="status" className={shop.muted}>{archiving ? 'Archiving product…' : 'Deleting product…'}</p>}
+    <div className={shop.formActions}>
+      <button type="button" ref={cancel} className={actions.secondary} disabled={mutation.isPending}
+        onClick={close}>{blocked && alreadyArchived ? 'Close' : 'Cancel'}</button>
+      {blocked ? !alreadyArchived && <button type="button" className={`${actions.primary} ${shop.archiveAction}`}
+        disabled={mutation.isPending || checkingStatus} onClick={() => act('archive')}>
+        <Archive size={16} aria-hidden="true" /> {archiving ? 'Archiving…' : 'Archive Product'}
+      </button>
+        : <button type="button" className={shop.confirmDelete} disabled={mutation.isPending}
+          onClick={() => act('delete')}>{mutation.isPending ? 'Deleting…' : 'Delete Product'}</button>}
+    </div>
+  </dialog>, document.body)
+}
+
+function ProductForm({ product, categories, saved, cancel, adjust, requestDelete, guard }: {
+  product?: AdminProduct; categories: ProductCategory[]; saved: (id: string, payload: ProductSave, updated: boolean) => void
+  cancel: () => void; adjust: () => void; requestDelete: (product: DeleteTarget, trigger: HTMLButtonElement) => void; guard: React.RefObject<{ dirty: boolean; busy: boolean }>
 }) {
   const refresh = useRefreshShop()
   const [dirty, setDirty] = useState(false)
   const [images, setImages] = useState({ dirty: false, busy: false })
   const [error, setError] = useState('')
-  const [review, setReview] = useState<Parameters<typeof saveProduct>[0]>()
+  const [review, setReview] = useState<ProductSave>()
+  const submitting = useRef(false)
   const cancelReview = useRef<HTMLButtonElement>(null)
   const reviewButton = useRef<HTMLButtonElement>(null)
   const dialog = useModalDialog(!!review, cancelReview, reviewButton)
   const advanced = useRef<HTMLDetailsElement>(null)
+  const client = useQueryClient()
   const mutation = useMutation({
-    mutationFn: (payload: Parameters<typeof saveProduct>[0]) => saveProduct(payload, product?.id),
-    onSuccess: async ({ id }, payload) => {
-      await refresh()
+    mutationFn: (payload: ProductSave) => saveProduct(payload, product?.id),
+    onSuccess: ({ id }, payload) => {
+      setReview(undefined)
       setDirty(false)
       guard.current = { dirty: images.dirty, busy: false }
-      saved(id, payload.status)
+      saved(id, payload, product?.status === 'ACTIVE')
+      void refresh()
     },
+    onError: (failure) => {
+      if (product && isAxiosError<ApiErrorResponse>(failure) && failure.response?.data?.error?.code === 'STOCK_CHANGED') {
+        void client.invalidateQueries({ queryKey: detailKey(product.id) })
+      }
+    },
+    onSettled: () => { submitting.current = false },
   })
+  const stockChanged = isAxiosError<ApiErrorResponse>(mutation.error) && mutation.error.response?.data?.error?.code === 'STOCK_CHANGED'
+  const publishing = review?.status === 'ACTIVE'
+
+  function save(payload: ProductSave) {
+    if (submitting.current || images.busy) return
+    submitting.current = true
+    guard.current = { ...guard.current, busy: true }
+    mutation.mutate(payload)
+  }
+
+  function closeReview() {
+    if (submitting.current) return
+    mutation.reset()
+    setReview(undefined)
+  }
   const busy = mutation.isPending || images.busy
   const unsaved = dirty || images.dirty
   useEffect(() => {
@@ -333,12 +471,15 @@ function ProductForm({ product, categories, saved, cancel, adjust, guard }: {
     if (status === 'ACTIVE' || product?.status === 'ACTIVE') {
       reviewButton.current = submitter instanceof HTMLButtonElement ? submitter : null
       setReview(payload)
-    } else mutation.mutate(payload)
+    } else save(payload)
   }
 
   return <>
     <header className={heading.header}><div><h2>{product ? `Edit ${product.name}` : 'Add Product'}</h2>
-      {product && <p><StatusBadge status={product.status} /></p>}</div></header>
+      {product && <p><StatusBadge status={product.status} /></p>}</div>
+      {product && <button type="button" className={actions.secondary} disabled={busy}
+        onClick={(event) => requestDelete(product, event.currentTarget)}><Trash2 size={16} aria-hidden="true" /> Delete Product</button>}
+    </header>
     <form className={`${shop.stack} ${shop.controls}`} onSubmit={submit} onChange={(event) => {
       if (!(event.target instanceof HTMLInputElement && event.target.type === 'file')) setDirty(true)
     }}>
@@ -407,29 +548,34 @@ function ProductForm({ product, categories, saved, cancel, adjust, guard }: {
         </details>
       </fieldset>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <UpdateFeedback pending={mutation.isPending} success={false} error={mutation.error} />
+      {!review && <UpdateFeedback pending={mutation.isPending} success={false} error={mutation.error} />}
       <div className={`${shop.card} ${shop.editorActions}`}>
         <button type="button" className={actions.secondary} disabled={busy} onClick={cancel}>Cancel</button>
         <button type="submit" className={actions.secondary} value="DRAFT" disabled={busy || !categories.length}>Save Draft</button>
         <button type="submit" className={actions.primary} value="ACTIVE" disabled={busy || !categories.length}>
-          {product?.status === 'ACTIVE' ? 'Publish Changes' : 'Publish Product'}
+          {product?.status === 'ACTIVE' ? 'Publish Changes' : product?.status === 'ARCHIVED' ? 'Restore Product' : 'Publish Product'}
         </button>
       </div>
     </form>
-    {review && <dialog ref={dialog} className={shop.dialog} aria-labelledby="shop-publish-title" onCancel={(event) => {
-      event.preventDefault()
-      setReview(undefined)
-    }}>
-      <h2 id="shop-publish-title">{review.status === 'ACTIVE' ? 'Confirm publication' : 'Remove from the shop?'}</h2>
-      <p>{review.status === 'ACTIVE' ? <>Publish <strong>{review.name}</strong> at {dollars.format(review.priceCents / 100)} in the public shop?</>
+    {review && createPortal(<dialog ref={dialog} className={shop.dialog} aria-labelledby="shop-publish-title"
+      aria-describedby="shop-publish-detail" onCancel={(event) => { event.preventDefault(); closeReview() }}>
+      <h2 id="shop-publish-title">{publishing ? 'Confirm publication' : 'Remove from the shop?'}</h2>
+      <p id="shop-publish-detail">{publishing ? <>Publish <strong>{review.name}</strong> at {dollars.format(review.priceCents / 100)} in the public shop?</>
         : <>Saving <strong>{review.name}</strong> as {review.status === 'DRAFT' ? 'a draft' : 'archived'} removes it from the public shop.</>}</p>
+      {mutation.isPending && <p className={shop.muted} role="status">{publishing ? 'Publishing…' : 'Saving…'}</p>}
+      {mutation.error && <p className={styles.error} role="alert">{stockChanged
+        ? 'Inventory changed while you were editing. Choose Keep editing, then confirm again using the refreshed stock.'
+        : authErrorMessage(mutation.error, publishing ? 'Could not publish this product. Please try again.' : 'Could not save this product. Please try again.')}</p>}
       <div className={shop.formActions}>
-        <button type="button" ref={cancelReview} className={actions.secondary} onClick={() => setReview(undefined)}>Keep editing</button>
-        <button type="button" className={actions.primary} onClick={() => { setReview(undefined); mutation.mutate(review) }}>
-          {review.status === 'ACTIVE' ? 'Confirm and publish' : 'Confirm status change'}
+        <button type="button" ref={cancelReview} className={actions.secondary} disabled={mutation.isPending}
+          onClick={closeReview}>Keep editing</button>
+        <button type="button" className={actions.primary} disabled={mutation.isPending || stockChanged} onClick={() => save(review)}>
+          {mutation.isPending ? (publishing ? 'Publishing…' : 'Saving…')
+            : mutation.isError ? (publishing ? 'Retry publication' : 'Retry')
+            : publishing ? 'Confirm and publish' : 'Confirm status change'}
         </button>
       </div>
-    </dialog>}
+    </dialog>, document.body)}
   </>
 }
 
@@ -556,23 +702,32 @@ function StockBadge({ product }: { product: AdminProduct }) {
   return <StatusBadge status={product.stock === 0 ? 'OUT_OF_STOCK' : product.stock <= product.lowStockThreshold ? 'LOW_STOCK' : 'IN_STOCK'} />
 }
 
-function ProductIdentity({ product }: { product: AdminProduct }) {
+function ProductIdentity({ product, showCategory }: { product: AdminProduct; showCategory: boolean }) {
   const image = product.images[0]
   return <div className={shop.identity}>
     <span className={shop.thumbnail}>{image
       ? <img src={productImageUrl(image, true)} alt="" loading="lazy" />
       : <Package size={19} aria-hidden="true" />}</span>
-    <span><strong>{product.name}</strong><small>{product.brand} · {product.sku}</small></span>
+    <span><strong>{product.name}</strong>
+      <small>{product.brand} · {product.sku}{showCategory && <> · {product.category.name}</>}</small>
+    </span>
   </div>
 }
 
-function Catalog({ categories, inventory, select, add }: {
+function Catalog({ categories, inventory, select, add, requestDelete }: {
   categories: ProductCategory[]; inventory: boolean; select: (id: string) => void; add: () => void
+  requestDelete: (product: DeleteTarget, trigger: HTMLButtonElement) => void
 }) {
   const [filters, setFilters] = useState(emptyFilters)
   const params = { ...filters, search: filters.search.trim() || undefined, categoryId: filters.categoryId || undefined,
     status: filters.status || undefined, stock: filters.stock || undefined }
   const list = useQuery({ queryKey: [...adminShopKey, 'list', params], queryFn: ({ signal }) => getAdminProducts(params, signal) })
+  const total = list.data?.total
+  useEffect(() => {
+    if (total === undefined) return
+    const lastPage = Math.max(1, Math.ceil(total / shopPageSize))
+    if (filters.page > lastPage) setFilters((current) => ({ ...current, page: lastPage }))
+  }, [filters.page, total])
   const stats = list.data?.stats
   const filtered = Boolean(params.search || params.categoryId || params.status || params.stock)
   const editFilter = (field: 'search' | 'categoryId' | 'status' | 'stock', value: string) => {
@@ -616,14 +771,14 @@ function Catalog({ categories, inventory, select, add }: {
         <p>{filtered ? 'Clear or adjust your filters to find a product.' : 'Add a product to start building the shop catalog.'}</p>
         {addProduct}
       </div>}
-      {!!list.data?.items.length && <table className={shop.catalog} aria-label={inventory ? 'Inventory' : 'Products'} role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col">Product</th><th scope="col">Category</th>
+      {!!list.data?.items.length && <table className={inventory ? shop.catalog : `${shop.catalog} ${shop.productCatalog}`} aria-label={inventory ? 'Inventory' : 'Products'} role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col">Product</th>{inventory && <th scope="col">Category</th>}
           <th scope="col">{inventory ? 'Low-stock threshold' : 'Price'}</th><th scope="col">Stock</th>
           <th scope="col">{inventory ? 'Stock status' : 'Status'}</th><th scope="col">Actions</th>
         </tr></thead>
         <tbody role="rowgroup">{list.data.items.map((item) => <tr key={item.id} role="row">
-          <th scope="row" role="rowheader"><ProductIdentity product={item} /></th>
-          <td role="cell"><span className={shop.mobileLabel} aria-hidden="true">Category</span>{item.category.name}</td>
+          <th scope="row" role="rowheader"><ProductIdentity product={item} showCategory={!inventory} /></th>
+          {inventory && <td role="cell"><span className={shop.mobileLabel} aria-hidden="true">Category</span>{item.category.name}</td>}
           <td role="cell"><span className={shop.mobileLabel} aria-hidden="true">{inventory ? 'Low-stock threshold' : 'Price'}</span>
             {inventory ? item.lowStockThreshold : dollars.format(item.priceCents / 100)}</td>
           <td role="cell"><span className={shop.mobileLabel} aria-hidden="true">Stock</span>{item.stock}</td>
@@ -633,10 +788,15 @@ function Catalog({ categories, inventory, select, add }: {
               {(inventory || item.stock === 0 || item.stock <= item.lowStockThreshold) && <StockBadge product={item} />}
             </span>
           </td>
-          <td role="cell" className={shop.rowActions}><button className={actions.secondary} type="button"
-            aria-label={inventory ? `Adjust stock for ${item.name}` : `Edit ${item.name}`}
-            onClick={() => select(item.id)}>{inventory ? <Box size={16} aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
-            {inventory ? 'Adjust stock' : 'Edit'}</button></td>
+          <td role="cell" className={shop.rowActions}>
+            {inventory ? <button className={actions.secondary} type="button" aria-label={`Adjust stock for ${item.name}`} onClick={() => select(item.id)}>
+              <Box size={16} aria-hidden="true" /> Adjust stock
+            </button> : <div className={shop.catalogActions}>
+              <IconAction icon={Pencil} label={`Edit ${item.name}`} tooltip="Edit product" onClick={() => select(item.id)} />
+              <IconAction icon={Trash2} label={`Delete product ${item.name}`} tooltip="Delete product" danger
+                onClick={(event) => requestDelete(item, event.currentTarget)} />
+            </div>}
+          </td>
         </tr>)}</tbody>
       </table>}
       {list.data && list.data.total > shopPageSize && <ShopPagination page={filters.page} total={list.data.total}
@@ -646,9 +806,15 @@ function Catalog({ categories, inventory, select, add }: {
 }
 
 export function AdminShop() {
+  const refresh = useRefreshShop()
+  const client = useQueryClient()
+  const [deleting, setDeleting] = useState<DeleteTarget>()
+  const deleteTrigger = useRef<HTMLButtonElement>(null)
   const [tab, setTab] = useState<typeof tabs[number]>('Products')
+  const [publication, setPublication] = useState<Publication>()
   const [selected, setSelected] = useState<string>()
   const [notice, setNotice] = useState('')
+  const noticeRef = useRef<HTMLParagraphElement>(null)
   const editorHeading = useRef<HTMLDivElement>(null)
   const activeTab = useRef<HTMLButtonElement>(null)
   const categories = useQuery({ queryKey: [...adminShopKey, 'categories'], queryFn: ({ signal }) => getProductCategories(true, signal) })
@@ -676,6 +842,13 @@ export function AdminShop() {
   function canLeave() {
     return !guard.current.busy && (!guard.current.dirty || window.confirm(discardProduct))
   }
+  function requestDelete(product: DeleteTarget, trigger: HTMLButtonElement) {
+    if (guard.current.busy) return
+    deleteTrigger.current = trigger
+    setDeleting(product)
+    setNotice('')
+  }
+
   function open(id: string, nextTab = tab) {
     if (!canLeave()) return
     setNotice('')
@@ -695,28 +868,52 @@ export function AdminShop() {
       {tabs.map((value) => <button key={value} type="button" ref={value === tab ? activeTab : undefined}
         aria-pressed={value === tab} onClick={() => { if (value !== tab) showTab(value) }}>{value}</button>)}
     </div>
+    {notice && selected === undefined && <p ref={noticeRef} tabIndex={-1} className={shop.success} role="status">{notice}</p>}
     <AdminFeedback loading={categories.isPending} error={categories.error} retry={() => void categories.refetch()} />
     {tab === 'Categories' && categories.data && <Categories categories={categories.data} />}
     {tab !== 'Categories' && categories.data && <>
       <div hidden={selected !== undefined}>
-        <Catalog key={tab} categories={categories.data} inventory={tab === 'Inventory'} select={(id) => open(id)} add={() => open('', 'Products')} />
+        <Catalog key={tab} categories={categories.data} inventory={tab === 'Inventory'} select={(id) => open(id)} add={() => open('', 'Products')} requestDelete={requestDelete} />
       </div>
       {selected !== undefined && <div className={shop.stack} ref={editorHeading} tabIndex={-1}>
         <button type="button" className={actions.secondary} onClick={() => {
           showTab(tab)
           requestAnimationFrame(() => activeTab.current?.focus())
         }}><ArrowLeft size={17} aria-hidden="true" /> {tab === 'Inventory' ? 'Back to inventory' : 'Back to products'}</button>
-        {notice && <p className={shop.success} role="status">{notice}</p>}
+        {notice && <p ref={noticeRef} tabIndex={-1} className={shop.success} role="status">{notice}</p>}
         {selected && <AdminFeedback loading={product.isPending} error={product.error} retry={() => void product.refetch()} />}
         {tab === 'Inventory' ? product.data && <Inventory key={selected} product={product.data} />
           : (selected === '' || product.data) && <ProductForm key={selected} product={product.data} categories={categories.data}
-            guard={guard} cancel={() => showTab('Products')} adjust={() => { if (selected) open(selected, 'Inventory') }}
-            saved={(id, status) => {
-              setNotice(status === 'ACTIVE' ? 'Product published.' : status === 'ARCHIVED' ? 'Product archived.'
+            guard={guard} requestDelete={requestDelete} cancel={() => showTab('Products')} adjust={() => { if (selected) open(selected, 'Inventory') }}
+            saved={(id, payload, updated) => {
+              if (payload.status === 'ACTIVE') {
+                const { name, slug, priceCents } = payload
+                setNotice('')
+                setPublication({ id, name, slug, priceCents, updated })
+              } else setNotice(payload.status === 'ARCHIVED' ? 'Product archived.'
                 : selected === '' ? 'Draft saved. You can now add images.' : 'Draft saved.')
               setSelected((current) => current === '' ? id : current)
             }} />}
       </div>}
     </>}
+    {deleting && <DeleteProductDialog product={deleting} discardEdits={deleting.id === selected && guard.current.dirty}
+      returnFocus={deleteTrigger} close={() => setDeleting(undefined)} saved={(operation) => {
+        setDeleting(undefined)
+        if (operation === 'delete') {
+          if (selected === deleting.id) setSelected(undefined)
+          setNotice(`${deleting.name} was deleted.`)
+        } else setNotice('Product archived successfully!')
+        requestAnimationFrame(() => noticeRef.current?.focus())
+        void client.invalidateQueries({ queryKey: ['cart'] })
+        void refresh()
+      }} />}
+    {publication && <PublicationSuccess product={publication} close={() => {
+      setPublication(undefined)
+      requestAnimationFrame(() => editorHeading.current?.focus())
+    }} back={() => {
+      setPublication(undefined)
+      showTab('Products')
+      requestAnimationFrame(() => activeTab.current?.focus())
+    }} />}
   </div>
 }
