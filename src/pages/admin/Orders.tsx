@@ -1,115 +1,128 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { OrderAddress } from '../../components/OrderAddressFields'
-import { ShopPagination } from '../../components/ShopPagination'
-import { adminOrdersKey, getAdminOrder, getAdminOrders, orderStatuses, paymentStatuses, setOrderStatus, type AdminOrder, type OrderStatus } from '../../services/api/orders'
-import { dollars } from '../../services/api/shop'
-import { OrderPayment } from './OrderPayment'
-import { AdminFeedback, StatusBadge, UpdateFeedback, displayReceived, statusLabel } from './AdminUi'
-import styles from './AdminPages.module.scss'
-import editor from './ClinicManagement.module.scss'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Package, Search, ShoppingBag, Truck } from 'lucide-react'
+import { adminOrdersKey, getAdminOrder, getAdminOrders, orderStatuses, paymentStatuses } from '../../services/api/orders'
+import { AdminFeedback, displayReceived, statusLabel } from './AdminUi'
+import { Badge, money, OrderDetails } from './OrderDetails'
+import admin from './AdminPages.module.scss'
+import ui from './Orders.module.scss'
 
-function nextStatus(order: AdminOrder): OrderStatus | undefined {
-  if (order.status === 'PENDING_PAYMENT' && order.paymentStatus !== 'PAID' && Date.parse(order.expiresAt) > Date.now()) return 'CANCELLED'
-  if (order.paymentStatus !== 'PAID') return undefined
-  if (order.status === 'CONFIRMED') return 'PROCESSING'
-  if (order.status === 'PROCESSING') return order.method === 'SHIPPING' ? 'SHIPPED' : 'READY_FOR_PICKUP'
-  if (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') return 'COMPLETED'
-}
-
-function OrderDetails({ order }: { order: AdminOrder }) {
-  const client = useQueryClient()
-  const [confirm, setConfirm] = useState(false)
-  const next = nextStatus(order)
-  const action = useMutation({
-    mutationFn: (payload: Parameters<typeof setOrderStatus>[1]) => setOrderStatus(order.id, payload),
-    onSuccess: async () => {
-      setConfirm(false)
-      await Promise.all([adminOrdersKey, ['shop'], ['cart'], ['admin', 'shop']].map((queryKey) => client.invalidateQueries({ queryKey })))
-    },
-  })
-  return <section className={styles.card}>
-    <h2>Order {order.number}</h2>
-    <p><StatusBadge status={order.status} /> <StatusBadge status={order.paymentStatus} /> · {statusLabel(order.method)}</p>
-    {order.status === 'PENDING_PAYMENT' && <p>Reservation expires {displayReceived(order.expiresAt)}.</p>}
-    <p>{order.fullName}<br />{order.email}<br />{order.phone}</p>
-    {order.address && <OrderAddress address={order.address} />}
-    {order.pickupInstructions && <p>Pickup instructions · {order.pickupInstructions}</p>}
-    {order.instructions && <p>Customer instructions · {order.instructions}</p>}
-    {order.tracking && <p>Tracking · {order.carrier} {order.tracking}</p>}
-    <h3>Items</h3>
-    <ul className={styles.list}>{order.items.map((item) => <li key={item.sku}>
-      {item.name} · {item.sku} · {item.quantity} × {dollars.format(item.unitPriceCents / 100)} · {dollars.format(item.lineTotalCents / 100)}
-    </li>)}</ul>
-    <p>Subtotal {dollars.format(order.subtotalCents / 100)} · Shipping {dollars.format(order.shippingCents / 100)} · Tax {dollars.format(order.taxCents / 100)} · <strong>Total {dollars.format(order.totalCents / 100)}</strong></p>
-    {order.payment && <OrderPayment orderId={order.id} payment={order.payment} />}
-    <h3>Status history</h3>
-    <ul className={styles.list}>{order.history.map((event) => <li key={event.id}>
-      {displayReceived(event.createdAt)} · {statusLabel(event.status)} · {statusLabel(event.payment)}<br />{event.reason}
-      {event.adminId && <small>Administrator {event.adminId}</small>}
-    </li>)}</ul>
-    {next && (confirm ? <form className={editor.form} key={next} onSubmit={(event) => {
-      event.preventDefault()
-      if (action.isPending) return
-      const data = new FormData(event.currentTarget)
-      action.mutate({ status: next, reason: String(data.get('reason')), ...(next === 'SHIPPED' ? { tracking: String(data.get('tracking')), carrier: String(data.get('carrier')) } : {}) })
-    }}>
-      <fieldset className={editor.fields} disabled={action.isPending}>
-        <label>Reason<input required name="reason" maxLength={250} /></label>
-        {next === 'SHIPPED' && <><label>Carrier<input name="carrier" required maxLength={120} /></label><label>Tracking number<input name="tracking" required maxLength={120} /></label></>}
-      </fieldset>
-      <div className={styles.actions}>
-        <button type="submit" disabled={action.isPending}>Confirm {statusLabel(next).toLowerCase()}</button>
-        <button type="button" disabled={action.isPending} onClick={() => setConfirm(false)}>Go back</button>
-      </div>
-    </form> : <button type="button" onClick={() => { action.reset(); setConfirm(true) }}>
-      {next === 'CANCELLED' ? 'Cancel unpaid order' : `Set status to ${statusLabel(next).toLowerCase()}`}
-    </button>)}
-    <UpdateFeedback pending={action.isPending} success={action.isSuccess} error={action.error} />
-  </section>
-}
+const limit = 12
+const initial = { search: '', status: '', payment: '', method: '', from: '', to: '' }
+const metrics = [
+  ['all', 'Total orders', ShoppingBag], ['awaitingPayment', 'Awaiting payment', Clock3],
+  ['fulfillment', 'In fulfillment', Truck], ['completed', 'Completed', CheckCircle2],
+] as const
 
 export function AdminOrders() {
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [params, setParams] = useSearchParams()
+  const id = params.get('order')
+  const [filters, setFilters] = useState(initial)
+  const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [id, setId] = useState('')
+  const invalid = !!filters.to && filters.from > filters.to
+  const active = Object.values(filters).some(Boolean)
   const list = useQuery({
     queryKey: [...adminOrdersKey, filters, page],
-    queryFn: ({ signal }) => getAdminOrders({ ...filters, page, limit: 12 }, signal), refetchInterval: 60_000,
+    queryFn: ({ signal }) => getAdminOrders({
+      ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page, limit,
+    }, signal),
+    enabled: !id && !invalid, refetchInterval: 60_000, retry: 1,
   })
-  const detail = useQuery({ queryKey: [...adminOrdersKey, 'detail', id], queryFn: ({ signal }) => getAdminOrder(id, signal), enabled: !!id, refetchInterval: 60_000 })
-  return <>
-    <h1 className={styles.heading}>Orders</h1>
-    {list.data && <dl className={styles.metrics}>{([
-      ['Total orders', list.data.stats.all], ['Awaiting payment', list.data.stats.awaitingPayment],
-      ['In fulfillment', list.data.stats.fulfillment], ['Completed', list.data.stats.completed],
-    ] as const).map(([label, count]) => <div key={label} className={styles.card}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>}
-    <section className={styles.card}>
-      <form className={styles.filters} onSubmit={(event) => {
-        event.preventDefault()
-        const entries = Array.from(new FormData(event.currentTarget)).map(([key, value]) => [key, String(value).trim()]).filter(([, value]) => value)
-        setPage(1); setFilters(Object.fromEntries(entries))
-      }}>
-        <label>Search orders<input type="search" name="search" maxLength={120} placeholder="Order number, name, or email" /></label>
-        <label>Order status<select name="status"><option value="">All</option>{orderStatuses.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
-        <label>Payment status<select name="payment"><option value="">All</option>{paymentStatuses.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
-        <label>Delivery method<select name="method"><option value="">All</option><option value="SHIPPING">Shipping</option><option value="PICKUP">Pickup</option></select></label>
-        <label>From date (UTC)<input type="date" name="from" /></label><label>Through date (UTC)<input type="date" name="to" /></label>
-        <button type="submit">Apply filters</button>
+  const detail = useQuery({
+    queryKey: [...adminOrdersKey, 'detail', id], queryFn: ({ signal }) => getAdminOrder(id!, signal),
+    enabled: !!id, refetchInterval: 60_000, retry: 1,
+  })
+  const data = list.data
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / limit))
+
+  useEffect(() => {
+    if (filters.search === search.trim()) return
+    const timer = window.setTimeout(() => {
+      setPage(1)
+      setFilters(current => ({ ...current, search: search.trim() }))
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [search, filters.search])
+  useEffect(() => {
+    if (data && page > pages) setPage(pages)
+  }, [data, page, pages])
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [id, page])
+
+  function apply(changes: Partial<typeof initial>) {
+    setPage(1)
+    setFilters(current => ({ ...current, search: search.trim(), ...changes }))
+  }
+  function clear() {
+    setSearch('')
+    apply(initial)
+  }
+  if (id) return <div className={ui.page}>
+    <button className={ui.back} onClick={() => setParams({}, { replace: true })}><ArrowLeft size={17} />Back to Orders</button>
+    <AdminFeedback loading={detail.isPending} error={detail.error} retry={() => void detail.refetch()} />
+    {detail.data && !detail.error && <OrderDetails key={id} order={detail.data} />}
+  </div>
+
+  return <div className={ui.page}>
+    <h1 className={admin.heading}>Orders</h1>
+    <p className={ui.subtitle}>Review payments, prepare shipments and manage local pickups.</p>
+    <dl className={ui.metrics}>{metrics.map(([key, label, Icon]) => <div key={key}>
+      <dt><Icon size={21} aria-hidden="true" />{label}</dt><dd>{data?.stats[key] ?? '—'}</dd>
+    </div>)}</dl>
+    <section className={ui.panel} aria-label="Order management">
+      <div className={ui.tabs} role="group" aria-label="Order status">
+        {['', ...orderStatuses].map(status => <button key={status} aria-pressed={filters.status === status}
+          onClick={() => apply({ status })}>{status ? statusLabel(status) : 'All orders'}</button>)}
+      </div>
+      <form className={ui.filters} role="search" onSubmit={event => { event.preventDefault(); apply({}) }}>
+        <label className={ui.search}>Search orders
+          <span><Search size={17} aria-hidden="true" /><input name="search" type="search" maxLength={120} placeholder="Order number, name or email"
+            value={search} onChange={event => setSearch(event.target.value)} /></span>
+        </label>
+        <label>Payment status<select name="payment" value={filters.payment} onChange={event => apply({ payment: event.target.value })}>
+          <option value="">All payments</option>{paymentStatuses.map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}
+        </select></label>
+        <label>Delivery method<select name="method" value={filters.method} onChange={event => apply({ method: event.target.value })}>
+          <option value="">All methods</option><option value="SHIPPING">Shipping</option><option value="PICKUP">Local pickup</option>
+        </select></label>
+        <label>From date (UTC)<input type="date" name="from" value={filters.from} onInput={event => apply({ from: event.currentTarget.value })}
+          onBlur={event => { if (event.currentTarget.value !== filters.from) apply({ from: event.currentTarget.value }) }} /></label>
+        <label>Through date (UTC)<input type="date" name="to" value={filters.to} aria-invalid={invalid} onInput={event => apply({ to: event.currentTarget.value })}
+          onBlur={event => { if (event.currentTarget.value !== filters.to) apply({ to: event.currentTarget.value }) }} /></label>
+        <button type="button" onClick={clear} disabled={!active && !search}>Clear Filters</button>
       </form>
-      <AdminFeedback loading={list.isPending} error={list.error} retry={() => void list.refetch()} />
-      {list.data?.items.length === 0 && <p>No orders match these filters.</p>}
-      {!!list.data?.items.length && <div className={styles.tableWrap}><table>
-        <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Delivery</th><th>Status</th><th>Payment</th><th>Total</th><th>Details</th></tr></thead>
-        <tbody>{list.data.items.map((row) => <tr key={row.id}>
-          <th scope="row">{row.number}</th><td>{row.fullName}<br />{row.email}</td><td>{displayReceived(row.createdAt)}</td><td>{statusLabel(row.method)}</td>
-          <td><StatusBadge status={row.status} /></td><td><StatusBadge status={row.paymentStatus} /></td><td>{dollars.format(row.totalCents / 100)}</td>
-          <td><button type="button" onClick={() => setId(row.id)} aria-label={`View order ${row.number}`}>View</button></td>
-        </tr>)}</tbody>
-      </table></div>}
-      {list.data && <ShopPagination page={page} total={list.data.total} onPage={setPage} />}
+      {invalid ? <p role="alert">Choose an end date on or after the start date.</p> : <>
+        <AdminFeedback loading={list.isPending} error={list.error} retry={() => void list.refetch()} />
+        {data && !list.error && <>
+          {!data.items.length ? <div className={ui.empty} role="status">
+            <Package size={42} strokeWidth={1.35} aria-hidden="true" />
+            <h2>{data.stats.all ? 'No matching orders' : 'No orders yet'}</h2>
+            <p>{data.stats.all ? 'Try a different search or clear your filters.' : 'New orders will appear here when customers check out.'}</p>
+            {active && <button onClick={clear}>Show all orders</button>}
+          </div> : <>
+            <p className={ui.count} role="status">{data.total} {data.total === 1 ? 'order' : 'orders'}</p>
+            <table className={ui.results} aria-label="Orders">
+              <thead><tr>{['Order', 'Customer', 'Date', 'Total', 'Payment', 'Delivery', 'Order status', 'Action'].map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead>
+              <tbody>{data.items.map(row => <tr key={row.id}>
+                <th scope="row">{row.number}</th>
+                <td data-label="Customer"><div>{row.fullName}<small>{row.email}</small></div></td>
+                <td data-label="Date"><time dateTime={row.createdAt}>{displayReceived(row.createdAt)}</time></td>
+                <td data-label="Total"><strong>{money(row.totalCents)}</strong></td>
+                <td data-label="Payment"><Badge value={row.paymentStatus} /></td>
+                <td data-label="Delivery">{row.method === 'PICKUP' ? 'Local pickup' : 'Shipping'}</td>
+                <td data-label="Order status"><Badge value={row.status} /></td>
+                <td><button aria-label={`View Details for ${row.number}`} onClick={() => setParams({ order: row.id })}>View Details<ChevronRight size={15} /></button></td>
+              </tr>)}</tbody>
+            </table>
+            {pages > 1 && <nav className={ui.pager} aria-label="Order pages">
+              <button disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={16} />Previous</button>
+              <span>Page {page} of {pages}</span>
+              <button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next<ChevronRight size={16} /></button>
+            </nav>}
+          </>}
+        </>}
+      </>}
     </section>
-    {id && <AdminFeedback loading={detail.isPending} error={detail.error} retry={() => void detail.refetch()} />}
-    {detail.data && <OrderDetails key={id} order={detail.data} />}
-  </>
+  </div>
 }
