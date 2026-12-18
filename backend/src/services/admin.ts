@@ -2,7 +2,7 @@ import { smsReminder } from './sms-queue.js'
 import { bookingSettings } from '../config/booking.js'
 import { notifyPatient } from './in-app-notifications.js'
 import { prisma } from '../config/database.js'
-import type { AdminResource, AppointmentStatus, CallbackStatus, Prisma } from '../generated/prisma/client.js'
+import { type AdminResource, type AppointmentStatus, type CallbackStatus, type CustomerRequest, Prisma } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/errors.js'
 import type { AppointmentFilters, CallbackFilters, MessageFilters } from '../schemas/admin.js'
 import { clinicDateKey } from './booking-schedule.js'
@@ -13,7 +13,6 @@ const appointmentDetails = {
 } as const
 const schedulePreview = { id: true, clientName: true, startsAt: true, status: true, treatmentName: true } as const
 const messagePreview = { id: true, fullName: true, email: true, subject: true, createdAt: true, isRead: true } as const
-const callbackDetails = { id: true, name: true, email: true, phone: true, createdAt: true, callbackStatus: true } as const
 
 function pageArgs({ page, limit }: { page: number; limit: number }) {
   return { skip: (page - 1) * limit, take: limit }
@@ -78,15 +77,31 @@ export async function adminAppointment(id: string) {
 }
 
 export async function listAdminMessages(filters: MessageFilters) {
-  const where = { isRead: filters.status === undefined ? undefined : filters.status === 'READ' }
-  const [items, total] = await prisma.$transaction([
-    prisma.contactMessage.findMany({
-      where, select: messagePreview, ...pageArgs(filters),
+  const { search, status } = filters
+  const match = { contains: search?.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const }
+  const scope = search ? { OR: [{ fullName: match }, { email: match }, { subject: match }] } : {}
+  const where = { ...scope, isRead: status === undefined ? undefined : status === 'READ' }
+
+  return prisma.$transaction(async tx => {
+    async function counts(filter: Prisma.ContactMessageWhereInput) {
+      const rows = await tx.contactMessage.groupBy({ by: ['isRead'], where: filter, _count: true })
+      const read = rows.find(row => row.isRead)?._count ?? 0
+      const unread = rows.find(row => !row.isRead)?._count ?? 0
+      return { all: read + unread, read, unread }
+    }
+    const stats = await counts({})
+    const tabs = search ? await counts(scope) : stats
+    const total = status === 'READ' ? tabs.read : status === 'UNREAD' ? tabs.unread : tabs.all
+    const rows = await tx.contactMessage.findMany({
+      where, select: { ...messagePreview, message: true }, ...pageArgs(filters),
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    }),
-    prisma.contactMessage.count({ where }),
-  ])
-  return { items, total }
+    })
+    const items = rows.map(({ message, ...item }) => {
+      const text = Array.from(message.replace(/\s+/g, ' ').trim())
+      return { ...item, preview: text.slice(0, 100).join('') + (text.length > 100 ? '…' : '') }
+    })
+    return { items, total, stats, tabs }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
 export async function adminMessage(id: string) {
@@ -96,15 +111,35 @@ export async function adminMessage(id: string) {
 }
 
 export async function listAdminCallbacks(filters: CallbackFilters) {
-  const where = { kind: 'callback' as const, callbackStatus: filters.status }
-  const [items, total] = await prisma.$transaction([
-    prisma.customerRequest.findMany({
-      where, select: callbackDetails, ...pageArgs(filters),
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    }),
-    prisma.customerRequest.count({ where }),
-  ])
-  return { items, total }
+  const { search, status } = filters
+  const { skip, take } = pageArgs(filters)
+  // Submitted numbers retain their original formatting. Compare digits without changing stored values.
+  const digits = search && /^[+\d(). -]+$/.test(search) ? search.replace(/\D/g, '') : ''
+  const phone = digits ? Prisma.sql`OR strpos(regexp_replace(phone, '[^0-9]', '', 'g'), ${digits}) > 0` : Prisma.empty
+  const matches = search ? Prisma.sql`(
+    strpos(lower(name), lower(${search})) > 0 OR strpos(lower(email), lower(${search})) > 0 ${phone}
+  )` : Prisma.sql`TRUE`
+  const selected = status ? Prisma.sql`AND callback_status = ${status}::"CallbackStatus"` : Prisma.empty
+  type Row = Pick<CustomerRequest, 'id' | 'name' | 'email' | 'phone' | 'createdAt'> & { callbackStatus: CallbackStatus }
+
+  return prisma.$transaction(async tx => {
+    const counts = await tx.$queryRaw<{ status: CallbackStatus; count: number; matching: number }[]>`
+      SELECT callback_status AS status, count(*)::int AS count, count(*) FILTER (WHERE ${matches})::int AS matching
+      FROM customer_requests WHERE kind = 'callback' GROUP BY callback_status`
+    const stats = { all: 0, PENDING: 0, IN_PROGRESS: 0, COMPLETED: 0 }
+    const tabs = { ...stats }
+    for (const row of counts) {
+      stats[row.status] = row.count
+      stats.all += row.count
+      tabs[row.status] = row.matching
+      tabs.all += row.matching
+    }
+    const items = await tx.$queryRaw<Row[]>`
+      SELECT id, name, email, phone, created_at AS "createdAt", callback_status AS "callbackStatus"
+      FROM customer_requests WHERE kind = 'callback' AND ${matches} ${selected}
+      ORDER BY created_at DESC, id DESC LIMIT ${take} OFFSET ${skip}`
+    return { items, total: tabs[status ?? 'all'], stats, tabs }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
 function audit(tx: Prisma.TransactionClient, resource: AdminResource, recordId: string, adminId: string, previousStatus: string, nextStatus: string) {
