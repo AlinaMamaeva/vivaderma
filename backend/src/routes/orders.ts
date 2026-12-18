@@ -30,8 +30,8 @@ checkoutRouter.get('/guest-orders/:id', checkoutLimit, async (req, res) => {
 
 customerOrdersRouter.use(requireAuth)
 customerOrdersRouter.get('/', async (req, res) => {
-  const { page, limit } = z.strictObject(orderPage).parse(req.query)
-  res.json(await listCustomerOrders(res.locals.user.id, page, limit))
+  const { page, limit, group } = z.strictObject({ ...orderPage, group: z.enum(['active', 'past']).optional() }).parse(req.query)
+  res.json(await listCustomerOrders(res.locals.user.id, page, limit, group))
 })
 customerOrdersRouter.get('/:id', async (req, res) => {
   res.json(await customerOrder(shopId.parse(req.params.id), res.locals.user.id))

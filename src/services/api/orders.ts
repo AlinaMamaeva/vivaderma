@@ -67,6 +67,16 @@ export async function getAdminOrder(id: string, signal: AbortSignal) {
 export async function setOrderStatus(id: string, data: { status: OrderStatus; reason: string; carrier?: string; tracking?: string }) {
   await apiClient.patch(admin + '/' + id + '/status', data)
 }
-export async function getMyOrders(page: number, signal: AbortSignal) {
-  return (await apiClient.get<{ items: OrderSummary[]; total: number }>('/orders', { params: { page, limit: 12 }, signal })).data
+export type CustomerOrder = Omit<OrderSummary, 'items'> & {
+  items: (Line & { product: { images: import('./shop').ProductImage[] } })[]
+}
+export type CustomerDetails = CustomerOrder & Pick<AdminOrder, 'subtotalCents' | 'shippingCents' | 'taxCents' | 'address' | 'pickupInstructions'>
+
+export async function getMyOrder(id: string, signal: AbortSignal) {
+  return (await apiClient.get<CustomerDetails>('/orders/' + encodeURIComponent(id), { signal })).data
+}
+export const ordersPageSize = 5
+
+export async function getMyOrders(page: number, signal: AbortSignal, group?: 'active' | 'past') {
+  return (await apiClient.get<{ items: CustomerOrder[]; total: number }>('/orders', { params: { page, limit: ordersPageSize, group }, signal })).data
 }

@@ -325,17 +325,34 @@ export async function listAdminOrders(input: OrderFilters) {
   return { items, total, stats: { all, awaitingPayment, fulfillment, completed } }
 }
 
-export async function listCustomerOrders(userId: string, page: number, limit: number) {
-  const where = { userId }
+const customerFields = {
+  ...summaryFields,
+  items: { ...summaryFields.items, select: {
+    ...summaryFields.items.select,
+    product: { select: { images: {
+      where: { product: { status: 'ACTIVE' } },
+      orderBy: [{ position: 'asc' }, { id: 'asc' }], take: 1, select: { id: true, updatedAt: true },
+    } } },
+  } },
+} satisfies Prisma.OrderSelect
+
+export async function listCustomerOrders(userId: string, page: number, limit: number, group?: 'active' | 'past') {
+  const past: Prisma.OrderWhereInput = {
+    OR: [{ status: { in: ['COMPLETED', 'CANCELLED', 'EXPIRED'] } }, { paymentStatus: 'REFUNDED' }],
+  }
+  const where = { userId, ...(group === 'past' ? past : group === 'active' ? { NOT: past } : {}) }
   const [items, total] = await prisma.$transaction([
-    prisma.order.findMany({ where, select: summaryFields, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit }),
+    prisma.order.findMany({ where, select: customerFields, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit }),
     prisma.order.count({ where }),
   ])
   return { items, total }
 }
 
 export async function customerOrder(id: string, userId: string) {
-  const result = await prisma.order.findFirst({ where: { id, userId }, select: summaryFields })
+  const result = await prisma.order.findFirst({ where: { id, userId }, select: {
+    ...customerFields, subtotalCents: true, shippingCents: true, taxCents: true, pickupInstructions: true,
+    address: { select: { street: true, apartment: true, city: true, state: true, zip: true } },
+  } })
   if (!result) throw missingOrder()
   return result
 }
