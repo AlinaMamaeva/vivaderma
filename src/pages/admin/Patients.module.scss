@@ -198,3 +198,20 @@
 
   .profileHeader > button { width: 100%; justify-content: center; }
 }
+
+.paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid #eee9e2;
+  color: #6a6054;
+  font-size: .87rem;
+
+  @media (max-width: 560px) {
+    flex-direction: column;
+    padding-inline: .75rem;
+  }
+}

@@ -57,6 +57,7 @@ export interface AdminCallback {
 }
 
 export interface AdminOverview {
+  asOf: string
   timeZone: string
   stats: {
     todayAppointments: number
@@ -64,7 +65,11 @@ export interface AdminOverview {
     registeredPatients: number
     unreadMessages: number
     pendingCallbacks: number
+    unreadPatientMessages: number
+    ordersToFulfill: number
+    activeProducts: number
+    lowStockProducts: number
   }
-  schedule: Pick<AdminAppointment, 'id' | 'clientName' | 'startsAt' | 'status' | 'treatment'>[]
-  messages: AdminMessage[]
+  schedule: Pick<AdminAppointment, 'clientName' | 'startsAt' | 'status' | 'treatment'>[]
+  messages: Omit<AdminMessage, 'id' | 'email'>[]
 }

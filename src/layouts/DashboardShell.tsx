@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
+  ArrowLeft, ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
 } from 'lucide-react'
 import { Link, matchPath, Outlet, useLocation } from 'react-router'
 import { NotificationBell } from '../components/NotificationBell'
@@ -96,7 +96,18 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
         </div>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </header>
-      <main className={styles.content}><Outlet /></main>
+      <main className={styles.content}>
+        {!patient && <BackToDashboard />}
+        <Outlet />
+      </main>
     </div>
   </div>
+}
+
+function BackToDashboard() {
+  const { state } = useLocation()
+  if (state?.from !== '/admin') return null
+  return <Link className={styles.backToDashboard} to="/admin">
+    <ArrowLeft size={16} aria-hidden /> Back to Dashboard
+  </Link>
 }

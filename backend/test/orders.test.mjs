@@ -143,6 +143,8 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     assert.equal(safe.address, undefined)
     await expect('/orders/' + order.id, 404, { cookie: a })
     const adminOrder = '/admin/orders/' + order.id
+    const fulfillment = () => json('/admin/orders?status=FULFILLMENT&search=' + order.number, 200, { cookie: admin })
+    assert.equal((await fulfillment()).total, 0)
     const detail = await json(adminOrder, 200, { cookie: admin })
     assert.equal(detail.email, guestEmail)
     assert.equal(detail.address.street, shippingAddress.street)
@@ -164,6 +166,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     await expect(adminOrder + '/test-payment', 204, edit(admin))
     assert.equal((await json(warehouse, 200, { cookie: admin })).stock, 1)
     assert.equal((await cart(guest)).count, 0)
+    assert.equal((await fulfillment()).total, 1)
     await expect(adminOrder + '/status', 409, edit(admin, { status: 'READY_FOR_PICKUP', reason: 'Wrong fulfillment method' }, 'PATCH'))
     await expect(adminOrder + '/status', 204, edit(admin, { status: 'PROCESSING', reason: 'Fictional fulfillment' }, 'PATCH'))
     await expect(adminOrder + '/status', 400, edit(admin, { status: 'SHIPPED', reason: 'Missing tracking' }, 'PATCH'))
@@ -179,6 +182,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     assert.equal(completed.history.length, 5)
     assert.equal(completed.tracking, 'TEST-01')
     assert.ok(completed.history.slice(1).every((entry) => entry.adminId === adminId))
+    assert.equal((await fulfillment()).total, 0)
     assert.equal((await json('/admin/orders?search=' + order.number + '&status=COMPLETED&method=SHIPPING&payment=PAID&limit=1', 200, { cookie: admin })).total, 1)
 
     await add(a, race.id, 1)

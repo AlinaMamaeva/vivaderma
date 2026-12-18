@@ -86,10 +86,10 @@ function MessageDialog({ id, close }: { id: string; close: () => void }) {
 
 export function AdminMessages() {
   const [page, setPage] = useState(1)
-  const [status, setStatus] = useState<ReadStatus | ''>('')
+  const [params, setParams] = useSearchParams()
+  const [status, setStatus] = useState<ReadStatus | ''>(params.get('status') === 'UNREAD' ? 'UNREAD' : '')
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
-  const [params, setParams] = useSearchParams()
   const openId = params.get('message')
   const inbox = useRef<HTMLElement>(null)
   const filters = { page, limit, status: status || undefined, search: search || undefined }

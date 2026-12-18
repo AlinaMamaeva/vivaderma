@@ -5,6 +5,11 @@ import { clinicDateKey, daySchedule, initialSchedule } from './booking-schedule.
 
 const id = '10000000-0000-4000-8000-000000000010'
 
+export async function clinicTimeZone(db: Prisma.TransactionClient) {
+  const saved = await db.clinicSchedule.findUnique({ where: { id }, select: { timeZone: true } })
+  return saved?.timeZone ?? initialSchedule.timeZone
+}
+
 export async function ensureClinicSchedule() {
   const existing = await prisma.clinicSchedule.findUnique({ where: { id }, select: { id: true } })
   if (existing) return

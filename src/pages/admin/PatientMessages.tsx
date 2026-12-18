@@ -65,7 +65,8 @@ function InboxList({ actor, selected, patientId, findingPatient }: {
 }) {
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
-  const [unread, setUnread] = useState(false)
+  const [params] = useSearchParams()
+  const [unread, setUnread] = useState(params.get('unread') === 'true')
   const [page, setPage] = useState(1)
   const conversations = useQuery({
     queryKey: [...messagesKey, actor.id, 'list', page, search, unread],

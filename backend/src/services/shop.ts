@@ -15,7 +15,7 @@ const cardFields = {
   category, stock: true, images: { orderBy: [...imageOrder], select: imageFields, take: 1 },
 } satisfies Prisma.ProductSelect
 const displayOrder = [{ displayOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }] as const
-const stockFilters: Record<NonNullable<AdminShopFilters['stock']>, Prisma.ProductWhereInput> = {
+export const stockFilters: Record<NonNullable<AdminShopFilters['stock']>, Prisma.ProductWhereInput> = {
   in: { stock: { gt: 0 } },
   low: { stock: { gt: 0, lte: prisma.product.fields.lowStockThreshold } },
   out: { stock: 0 },
