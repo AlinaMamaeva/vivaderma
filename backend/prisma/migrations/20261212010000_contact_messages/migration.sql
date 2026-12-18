@@ -10,3 +10,4 @@ CREATE TABLE "contact_messages" (
 
     CONSTRAINT "contact_messages_pkey" PRIMARY KEY ("id")
 );
+

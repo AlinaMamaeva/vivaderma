@@ -160,3 +160,4 @@ ALTER TABLE "sms_jobs" ADD CONSTRAINT "sms_jobs_user_id_fkey" FOREIGN KEY ("user
 
 -- AddForeignKey
 ALTER TABLE "sms_attempts" ADD CONSTRAINT "sms_attempts_job_id_fkey" FOREIGN KEY ("job_id") REFERENCES "sms_jobs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
