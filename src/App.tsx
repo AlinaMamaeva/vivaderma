@@ -87,7 +87,7 @@ export function App() {
       <Route element={<ProtectedRoute role="PATIENT" />}>
         <Route path="/account" element={<PatientLayout />}>
           <Route index element={<RouteContent><PatientOverview /></RouteContent>} />
-          <Route path="orders" element={<RouteContent><MyOrders /></RouteContent>} />
+          <Route path="orders/:orderId?" element={<RouteContent><MyOrders /></RouteContent>} />
           <Route path="messages" element={<RouteContent><MyMessages /></RouteContent>} />
           <Route path="security" element={<RouteContent><AccountSecurity /></RouteContent>} />
           <Route path="notifications" element={<RouteContent><Notifications /></RouteContent>} />
