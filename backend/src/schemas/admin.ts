@@ -15,11 +15,11 @@ export const appointmentFilters = z.strictObject({
   to: z.iso.date().optional(),
 }).refine(({ from, to }) => !from || !to || from <= to, { message: 'Invalid date range.', path: ['to'] })
 export const messageFilters = z.strictObject({
-  ...pagination,
+  ...pagination, search,
   status: z.enum(['READ', 'UNREAD']).optional(),
 })
 export const callbackFilters = z.strictObject({
-  ...pagination,
+  ...pagination, search,
   status: z.enum(CallbackStatus).optional(),
 })
 

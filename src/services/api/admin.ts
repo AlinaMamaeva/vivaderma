@@ -14,16 +14,22 @@ export async function getAdminAppointment(id: string, signal: AbortSignal) {
   return (await apiClient.get<{ appointment: AdminAppointment; timeZone: string }>(`/admin/appointments/${id}`, { signal })).data
 }
 
+type MessageCounts = { all: number; read: number; unread: number }
+type MessageInbox = AdminPageResult<AdminMessage & { preview: string }> & { stats: MessageCounts; tabs: MessageCounts }
+
 export async function getAdminMessages(params: AdminFilters<ReadStatus>, signal: AbortSignal) {
-  return (await apiClient.get<AdminPageResult<AdminMessage>>('/admin/messages', { params, signal })).data
+  return (await apiClient.get<MessageInbox>('/admin/messages', { params, signal })).data
 }
 
 export async function getAdminMessage(id: string, signal: AbortSignal) {
-  return (await apiClient.get<AdminMessage & { message: string }>(`/admin/messages/${id}`, { signal })).data
+  return (await apiClient.get<AdminMessage & { message: string }>(`/admin/messages/${encodeURIComponent(id)}`, { signal })).data
 }
 
+type CallbackCounts = Record<CallbackStatus | 'all', number>
+type CallbackInbox = AdminPageResult<AdminCallback> & { stats: CallbackCounts; tabs: CallbackCounts }
+
 export async function getAdminCallbacks(params: AdminFilters<CallbackStatus>, signal: AbortSignal) {
-  return (await apiClient.get<AdminPageResult<AdminCallback>>('/admin/callbacks', { params, signal })).data
+  return (await apiClient.get<CallbackInbox>('/admin/callbacks', { params, signal })).data
 }
 
 export async function setAppointmentStatus({ id, status }: { id: string; status: AppointmentStatus }) {
