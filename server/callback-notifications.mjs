@@ -103,7 +103,7 @@ export function createCallbackNotifications(db, env = process.env, fetchRequest 
         } catch {
           const retryDelay = 30_000 * 2 ** (attempts - 1)
           reschedule.run(Date.now() + retryDelay, id, channel.name, attempts)
-          console.warn(`Callback ${id}: ${channel.name} notification failed (attempt ${attempts}/${maxAttempts})`)
+          console.warn('Callback notification failed.')
         }
       }))
     } finally {

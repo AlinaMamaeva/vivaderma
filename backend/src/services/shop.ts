@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../config/database.js'
 import { Prisma } from '../generated/prisma/client.js'
@@ -215,7 +216,7 @@ async function discardFile(key: string) {
   try {
     await productImageStorage.remove(key)
   } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) console.warn('Could not clean up a product image.')
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) diagnostic('storage', 'PRODUCT_CLEANUP_FAILED', 'warn')
   }
 }
 
@@ -242,7 +243,7 @@ export async function storeProductImage(productId: string, bytes: Buffer, adminI
     try {
       if (!(await prisma.productImage.findUnique({ where: { imageKey }, select: { id: true } }))) await discardFile(imageKey)
     } catch {
-      console.warn('Could not reconcile a product image upload.')
+      diagnostic('storage', 'PRODUCT_UPLOAD_FAILED', 'warn')
     }
     throw error
   }

@@ -8,8 +8,7 @@ export async function saveContactMessage(input: ContactInput) {
       data: input,
       select: { id: true },
     })
-  } catch (error) {
-    console.error('Failed to save contact message:', error instanceof Error ? error.name : 'Unknown error')
+  } catch {
     throw new HttpError(500, 'CONTACT_SAVE_FAILED', 'We could not save your message. Please try again.')
   }
 }

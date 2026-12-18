@@ -13,8 +13,7 @@ export async function createCallback(input: CallbackInput) {
       },
       select: { id: true },
     })
-  } catch (error) {
-    console.error('Failed to save callback:', error instanceof Error ? error.name : 'Unknown error')
+  } catch {
     throw new HttpError(500, 'CALLBACK_SAVE_FAILED', 'We could not save your request. Please try again.')
   }
 }

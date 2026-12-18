@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { DatabaseSync } from 'node:sqlite'
 import { resolve } from 'node:path'
 import { z } from 'zod'
@@ -59,7 +60,7 @@ async function importSnapshot(path: string) {
       const stored = await tx.customerRequest.findUniqueOrThrow({ where: { id: data.id } })
       if (stored.kind !== data.kind || stored.name !== data.name || stored.email !== data.email
         || stored.phone !== data.phone || stored.createdAt.getTime() !== createdAt.getTime()) {
-        throw new Error(`PostgreSQL request conflicts with SQLite request ${data.id}.`)
+        throw new Error('PostgreSQL request conflicts with SQLite request.')
       }
     }
 
@@ -87,7 +88,7 @@ try {
   if (error instanceof z.ZodError) {
     console.error('SQLite import failed: source rows did not match the expected schema.')
   } else if (error instanceof Error && error.message.startsWith('PostgreSQL request conflicts')) {
-    console.error(error.message)
+    diagnostic('process', 'IMPORT_CONFLICT', 'error')
   } else {
     console.error('SQLite import failed. Check the source path, PostgreSQL connection, and applied migrations.')
   }

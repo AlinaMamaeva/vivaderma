@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { prisma } from '../config/database.js'
 import type { NotificationChannel } from '../generated/prisma/client.js'
 import { notificationSenders } from './notification-senders.js'
@@ -31,6 +32,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
     if (!job) return
 
     const where = { requestId: job.requestId, channel: channel.name, attempts: job.attempts }
+    const fields = { context: {}, channel: channel.name, attempt: job.attempts }
     let accepted = false
     try {
       const details = await prisma.customerRequest.findUniqueOrThrow({
@@ -41,7 +43,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
       accepted = response.ok
       await response.body?.cancel().catch(() => {})
     } catch {
-      console.warn(`Callback ${job.requestId}: ${channel.name} provider request failed.`)
+      diagnostic('provider', 'CALLBACK_SEND_FAILED', 'warn', fields)
     }
 
     if (accepted) {
@@ -53,13 +55,14 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
     await prisma.callbackNotification.updateMany({
       where, data: { nextAttemptAt: new Date(Date.now() + retryDelay) },
     })
-    console.warn(`Callback ${job.requestId}: ${channel.name} notification failed (attempt ${job.attempts}/${maxAttempts}).`)
+    const exhausted = job.attempts >= maxAttempts
+    diagnostic('provider', exhausted ? 'CALLBACK_EXHAUSTED' : 'CALLBACK_RETRY', exhausted ? 'error' : 'warn', fields)
   }
 
   function processPending() {
     active ??= Promise.allSettled(channels.map(deliver)).then((results) => {
       if (results.some((result) => result.status === 'rejected')) {
-        console.error('Callback notification worker could not process the queue.')
+        diagnostic('worker', 'CALLBACK_QUEUE_FAILED', 'error')
       }
     }).finally(() => { active = undefined })
     return active
@@ -71,7 +74,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
       const expected: NotificationChannel[] = ['email', 'sms']
       for (const name of expected) {
         if (!channels.some((channel) => channel.name === name)) {
-          console.info(`Callback ${name} notifications will remain queued until configured.`)
+          diagnostic('provider', 'CALLBACK_UNCONFIGURED', 'info', { channel: name })
         }
       }
       if (!channels.length || timer) return

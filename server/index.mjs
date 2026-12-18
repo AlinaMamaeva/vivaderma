@@ -82,8 +82,8 @@ const server = createServer(async (req, res) => {
   const id = randomUUID()
   try {
     insertRequest.run(id, kind, name, email, phone, new Date().toISOString())
-  } catch (error) {
-    console.error('Failed to save request:', error.code)
+  } catch {
+    console.error('Failed to save request.')
     return reply(res, 500, { error: 'We could not save your request. Please try again.' })
   }
   reply(res, 201, { id })
