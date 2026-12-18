@@ -14,7 +14,7 @@ Use Node.js 24 and install dependencies from the project root with `npm ci`.
    If you already have a local PostgreSQL instance, create a development database and point `DATABASE_URL` to it. Apply the database schema with `npm run db:migrate`.
 3. Run `npm run db:migrate` if you have not already applied the schema. In one terminal, start the new API with `npm run backend:dev`. This generates Prisma Client, builds the API, and starts it at `http://127.0.0.1:3002`. Rerun the command after editing the backend.
 4. In another terminal, run `npm run dev` and open the URL Vite prints. By default, Vite forwards all `/api` requests to Express on port 3002. For a direct connection, copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL`. Add the exact frontend origin to `CORS_ORIGINS` in `backend/.env` if you use a different frontend port or hostname, and restart the API.
-5. The Contact callback form uses Express and PostgreSQL. Configure the optional email and SMS provider settings in `backend/.env` to drain the notification queue. The booking page uses the Express scheduling API.
+5. The Contact callback form uses Express and PostgreSQL. Callback alerts are off by default. Follow [Callback delivery security](CALLBACK_DELIVERY_SECURITY.md) before enabling either channel. The booking page uses the Express scheduling API.
 
 ## Verify the setup
 
@@ -42,7 +42,7 @@ npm run db:import-sqlite
 
 The importer reads `data/vivaderma.sqlite` without writing to it. For a different source, use `npm run db:import-sqlite -- /path/to/legacy.sqlite`. It preserves IDs, historical appointment rows, and existing notification attempt and acceptance timestamps. Re-running it adds missing rows without overwriting PostgreSQL notification progress. It does not create notification jobs for historical requests that had none.
 
-Copy any active Resend and Twilio settings from the legacy server environment to `backend/.env` when ready to resume real notifications. Requests with queued notifications may be sent once those channels are enabled. Start only the Express API after cutover. Retain the SQLite file and legacy code until the target database and notification configuration have been verified. Use `npm run api` as an alias for the new backend. The legacy server is available via `npm run api:legacy` for rollback if the frontend proxy is also pointed back at port 3001.
+Start only the Express API after cutover with `npm run api`. Retain the SQLite file securely until verification. Imported unsent alerts are quarantined. The legacy SQLite callback service supports intake only. Never restart an older delivery worker against the migrated database. See [activation and rollback](CALLBACK_DELIVERY_SECURITY.md).
 
 ## Test appointment booking
 
