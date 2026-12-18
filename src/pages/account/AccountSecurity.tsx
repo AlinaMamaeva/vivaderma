@@ -66,7 +66,7 @@ function PasswordField({ label, name, current = false, invalid = false, describe
 type Section = 'email' | 'identity' | 'sessions' | 'password'
 
 function SecurityForAccount({ user }: { user: AuthUser }) {
-  const { refresh } = useAuth()
+  const { endSession } = useAuth()
   const id = user.id
   const patient = user.role === 'PATIENT'
   const security = useQuery({ queryKey: [...accountSecurityKey, id], queryFn: ({ signal }) => getSecurity(id, signal) })
@@ -119,7 +119,7 @@ function SecurityForAccount({ user }: { user: AuthUser }) {
       return
     }
     setMismatch(false)
-    void run('password', async () => { await changePassword(id, String(data.get('current')), password); form.reset(); refresh() })
+    void run('password', async () => { await changePassword(id, String(data.get('current')), password); form.reset(); endSession() })
   }
 
   return <div className={styles.page}>
@@ -176,12 +176,12 @@ function SecurityForAccount({ user }: { user: AuthUser }) {
             </div>
             <button className={styles.secondary} type="button" disabled={!!busy} onClick={() => void run('sessions', async () => {
               await removeSession(id, session.id)
-              if (session.current) refresh()
+              if (session.current) endSession()
               else await security.refetch()
             }, 'Session revoked.')}>Revoke session</button>
           </li>)}</ul> : <p>No active sessions to display.</p>}
           <button className={styles.secondary + ' ' + styles.destructive} type="button" disabled={!!busy} onClick={() => {
-            if (window.confirm('Sign out from all devices, including this one?')) void run('sessions', async () => { await removeSession(id); refresh() })
+            if (window.confirm('Sign out from all devices, including this one?')) void run('sessions', async () => { await removeSession(id); endSession() })
           }}>Sign Out From All Devices</button>
         </>}
         {notice('sessions')}

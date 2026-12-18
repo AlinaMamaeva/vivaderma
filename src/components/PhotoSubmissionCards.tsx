@@ -1,3 +1,4 @@
+import { PrivateImage } from './PrivateImage'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { clinicalDate } from './ClinicalRecordContent'
@@ -26,14 +27,6 @@ export function ConfirmPhotoAction({ title, message, label, cancel, confirm }: {
   </dialog>
 }
 
-function SubmissionImage({ photo, patientId, eager }: { photo: PhotoSubmission; patientId?: string; eager?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  return failed ? <p role="status">Photo could not be loaded.</p> : <img
-    src={photoSubmissionUrl(photo.id, patientId)} crossOrigin="use-credentials" referrerPolicy="no-referrer"
-    loading={eager ? 'eager' : 'lazy'} alt={`Submitted skin progress photo · ${photoAngles[photo.angle]}`}
-    onError={() => setFailed(true)} />
-}
-
 function SubmissionPreview({ photo, patientId, close }: { photo: PhotoSubmission; patientId?: string; close: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null)
   const dialog = useModalDialog(true, closeButton)
@@ -45,7 +38,7 @@ function SubmissionPreview({ photo, patientId, close }: { photo: PhotoSubmission
         <X size={20} aria-hidden="true" />
       </button>
     </header>
-    <div className={styles.comparisonImage}><SubmissionImage photo={photo} patientId={patientId} eager /></div>
+    <div className={styles.comparisonImage}><PrivateImage src={photoSubmissionUrl(photo.id, patientId)} alt={`Submitted skin progress photo · ${photoAngles[photo.angle]}`} /></div>
   </dialog>
 }
 
@@ -57,10 +50,10 @@ export function PhotoSubmissionCards({ items, patientId, controls }: {
   return <>
     <ul className={styles.grid} aria-label={patientId ? 'Patient submitted photos' : 'Submission history'}>
       {items.map((photo) => <li className={styles.tile} key={photo.id}>
-        <button className={styles.imageButton} type="button" aria-label={`Open submitted photo · ${photoAngles[photo.angle]} · ${clinicalDate(photo.createdAt)}`}
-          onClick={() => setPreviewId(photo.id)}>
-          <SubmissionImage photo={photo} patientId={patientId} />
-        </button>
+        <PrivateImage src={photoSubmissionUrl(photo.id, patientId)}
+          alt={`Submitted skin progress photo · ${photoAngles[photo.angle]}`}
+          label={`Open submitted photo · ${photoAngles[photo.angle]} · ${clinicalDate(photo.createdAt)}`}
+          open={() => setPreviewId(photo.id)} />
         <div className={styles.cardContent}>
           <div className={styles.badges}>
             <span data-label={photo.status} className={styles.badge}>{submissionStatuses[photo.status]}</span>

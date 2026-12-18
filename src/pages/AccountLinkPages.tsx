@@ -57,7 +57,7 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
   const { token, clear } = useAccountToken()
-  const { refresh } = useAuth()
+  const { endSession } = useAuth()
   const [state, setState] = useState({ pending: false, success: false, error: '' })
   const validFormat = token !== null && /^[a-zA-Z0-9_-]{43}$/.test(token)
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -77,7 +77,7 @@ export function ResetPasswordPage() {
     try {
       await resetPassword(token, password)
       clear()
-      refresh()
+      endSession()
       setState({ pending: false, success: true, error: '' })
     } catch (error) {
       const invalidLink = isAxiosError<ApiErrorResponse>(error) && error.response?.data?.error?.code === 'ACCOUNT_LINK_INVALID'
