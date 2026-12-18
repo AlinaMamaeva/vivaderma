@@ -106,7 +106,7 @@ test('H1: API and constraint logs reject canaries, measure raw conversion exposu
   for (const [sink, text] of [['API', logs], ['PostgreSQL', databaseLogs]]) {
     assert.ok(!sensitive.some(value => text.includes(value)), sink + ' exposed a protected value')
   }
-  assert.equal(protectedValues.length, 4)
+  assert.equal(protectedValues.length, 5)
   assert.equal(responses.length, 6)
   assert.equal(new Set(responses.map(row => row.id)).size, responses.length)
   assert.ok(databaseLogs.includes('23505') && databaseLogs.includes('23503') && !/DETAIL:|STATEMENT:|parameters:/.test(databaseLogs))
@@ -123,8 +123,8 @@ test('H1: API and constraint logs reject canaries, measure raw conversion exposu
     assert.ok(records.some(row => row.correlationId === id && (row.code === code || (code === 'INTERNAL_ERROR' && row.code === 'P2003'))))
   }
   assert.ok(records.find(row => row.code === 'CALLBACK_SEND_FAILED')?.correlationId ===
-    records.find(row => row.code === 'CALLBACK_RETRY')?.correlationId)
-  for (const code of ['P2003', 'CALLBACK_SEND_FAILED', 'CALLBACK_RETRY', 'CALLBACK_QUEUE_FAILED', 'RESPONSE_INTERRUPTED', 'INTERNAL_ERROR']) {
+    records.find(row => row.code === 'CALLBACK_AMBIGUOUS')?.correlationId)
+  for (const code of ['P2003', 'CALLBACK_SEND_FAILED', 'CALLBACK_AMBIGUOUS', 'CALLBACK_RETRY', 'CALLBACK_QUEUE_FAILED', 'RESPONSE_INTERRUPTED', 'INTERNAL_ERROR']) {
     assert.ok(records.some(row => row.code === code), 'missing diagnostic ' + code)
   }
 })

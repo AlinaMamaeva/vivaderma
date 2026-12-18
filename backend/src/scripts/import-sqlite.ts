@@ -71,6 +71,7 @@ async function importSnapshot(path: string) {
           channel: row.channel,
           attempts: row.attempts,
           nextAttemptAt: new Date(row.next_attempt_at),
+          deliveryState: row.accepted_at === null ? 'QUARANTINED' : 'ACCEPTED',
           acceptedAt: row.accepted_at === null ? null : new Date(row.accepted_at),
         },
         skipDuplicates: true,

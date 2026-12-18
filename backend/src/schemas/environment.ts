@@ -73,3 +73,31 @@ export const environmentSchema = z.object({
   TREATMENT_IMAGE_DIR: z.string().trim().min(1).optional(),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
 })
+
+// Parse each channel independently at enqueue and dispatch. Invalid optional
+// delivery settings must not prevent public intake or disable the other channel.
+const activation = z.iso.datetime().refine(value => !/\.\d{4,}Z$/.test(value)).transform(value => Date.parse(value)).refine(Number.isFinite)
+const mailbox = z.string().max(254).regex(/^[^\r\n]+$/).trim().pipe(z.email())
+  .transform(value => value.replace(/@.+$/, domain => domain.toLowerCase()))
+const phone = z.string().max(32).regex(/^ *\+[1-9]\d*(?:[ -]\d+)* *$/)
+  .transform(value => value.replace(/[ -]/g, '')).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/))
+
+export const callbackEmailSettings = z.object({
+  CALLBACK_EMAIL_APPROVED: z.literal('true'),
+  CALLBACK_EMAIL_ACTIVE_FROM: activation,
+  CALLBACK_EMAIL_APPROVED_RECIPIENT: mailbox,
+  VIVADERMA_CALLBACK_EMAIL: mailbox,
+  VIVADERMA_EMAIL_FROM: mailbox,
+  RESEND_API_KEY: z.string().regex(/^re_[A-Za-z0-9_-]{20,128}$/),
+}).refine(v => v.CALLBACK_EMAIL_APPROVED_RECIPIENT === v.VIVADERMA_CALLBACK_EMAIL)
+
+export const callbackSmsSettings = z.object({
+  CALLBACK_SMS_APPROVED: z.literal('true'),
+  CALLBACK_SMS_ACTIVE_FROM: activation,
+  CALLBACK_SMS_APPROVED_RECIPIENT: phone,
+  VIVADERMA_CALLBACK_PHONE: phone,
+  TWILIO_SMS_FROM: phone,
+  TWILIO_ACCOUNT_SID: z.string().regex(/^AC[\da-f]{32}$/i),
+  TWILIO_AUTH_TOKEN: z.string().regex(/^[\da-f]{32}$/i),
+}).refine(v => v.CALLBACK_SMS_APPROVED_RECIPIENT === v.VIVADERMA_CALLBACK_PHONE &&
+  v.TWILIO_SMS_FROM !== v.VIVADERMA_CALLBACK_PHONE)

@@ -1,67 +1,100 @@
 import { diagnostic } from '../logging.js'
 import { prisma } from '../config/database.js'
 import type { NotificationChannel } from '../generated/prisma/client.js'
-import { notificationSenders } from './notification-senders.js'
+import { callbackBinding, callbackMaxAgeMs, sendCallback, type ClaimedAlert } from './notification-senders.js'
 
 const maxAttempts = 6
 const leaseMs = 60_000
 const pollMs = 5_000
+const channels = ['email', 'sms'] as const
 
 export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
-  const channels = notificationSenders(env, fetchRequest)
   let active: Promise<void> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
 
-  async function deliver(channel: ReturnType<typeof notificationSenders>[number]) {
+  async function deliver(channel: NotificationChannel) {
     const now = new Date()
-    const leaseUntil = new Date(now.getTime() + leaseMs)
-    const [job] = await prisma.$queryRaw<{ requestId: string; attempts: number }[]>`
+    const binding = callbackBinding(channel, env)
+    // A crashed sender might have reached the provider. Never reclaim its job.
+    const orphaned = await prisma.callbackNotification.updateMany({
+      where: { channel, deliveryState: 'SENDING', nextAttemptAt: { lte: now } },
+      data: { deliveryState: 'AMBIGUOUS' },
+    })
+    if (orphaned.count) diagnostic('provider', 'CALLBACK_AMBIGUOUS', 'error', { channel })
+
+    // Sweep even when disabled, including jobs still waiting for their retry.
+    const expired = await prisma.callbackNotification.updateMany({
+      where: { channel, deliveryState: 'PENDING', ...(binding ? {
+        OR: [
+          { policyHash: { not: binding } }, { attempts: { gte: maxAttempts } },
+          { request: { createdAt: { lte: new Date(+now - callbackMaxAgeMs) } } },
+        ],
+      } : {}) },
+      data: { deliveryState: 'QUARANTINED' },
+    })
+    if (expired.count) diagnostic('provider', 'CALLBACK_QUARANTINED', 'warn', { channel })
+    if (!binding) return
+
+    // Commit the exclusive SENDING transition before any external I/O.
+    const [job] = await prisma.$queryRaw<ClaimedAlert[]>`
       WITH eligible AS (
-        SELECT request_id, channel FROM callback_notifications
-        WHERE channel = ${channel.name}::"NotificationChannel"
-          AND accepted_at IS NULL AND attempts < ${maxAttempts} AND next_attempt_at <= ${now}
-        ORDER BY next_attempt_at, request_id
-        LIMIT 1 FOR UPDATE SKIP LOCKED
+        SELECT n.delivery_key, r.created_at
+        FROM callback_notifications n JOIN customer_requests r ON r.id = n.request_id
+        WHERE n.channel = ${channel}::"NotificationChannel" AND n.delivery_state = 'PENDING'
+          AND n.policy_hash = ${binding} AND n.accepted_at IS NULL AND n.attempts < ${maxAttempts}
+          AND n.next_attempt_at <= ${now} AND r.kind = 'callback'
+        ORDER BY n.next_attempt_at, n.request_id
+        LIMIT 1 FOR UPDATE OF n SKIP LOCKED
       )
-      UPDATE callback_notifications AS n
-      SET attempts = n.attempts + 1, next_attempt_at = ${leaseUntil}
-      FROM eligible
-      WHERE n.request_id = eligible.request_id AND n.channel = eligible.channel
-      RETURNING n.request_id AS "requestId", n.attempts
+      UPDATE callback_notifications n
+      SET delivery_state = 'SENDING', attempts = n.attempts + 1, next_attempt_at = ${new Date(+now + leaseMs)}
+      FROM eligible WHERE n.delivery_key = eligible.delivery_key
+      RETURNING n.delivery_key AS "deliveryKey", n.policy_hash AS "policyHash", n.channel,
+        n.attempts, n.next_attempt_at AS "leaseUntil", eligible.created_at AS "createdAt"
     `
     if (!job) return
-
-    const where = { requestId: job.requestId, channel: channel.name, attempts: job.attempts }
-    const fields = { context: {}, channel: channel.name, attempt: job.attempts }
-    let accepted = false
+    const fields = { context: {}, channel, attempt: job.attempts }
+    const where = { deliveryKey: job.deliveryKey, attempts: job.attempts, deliveryState: 'SENDING' as const }
+    let status: number | undefined
     try {
-      const details = await prisma.customerRequest.findUniqueOrThrow({
-        where: { id: job.requestId },
-        select: { name: true, email: true, phone: true },
-      })
-      const response = await channel.send(job.requestId, details)
-      accepted = response.ok
+      const response = await sendCallback(job, env, fetchRequest)
+      if (!response) {
+        await prisma.callbackNotification.updateMany({ where, data: { deliveryState: 'QUARANTINED' } })
+        diagnostic('provider', 'CALLBACK_QUARANTINED', 'warn', fields)
+        return
+      }
+      status = response.status
       await response.body?.cancel().catch(() => {})
     } catch {
       diagnostic('provider', 'CALLBACK_SEND_FAILED', 'warn', fields)
     }
 
-    if (accepted) {
-      await prisma.callbackNotification.updateMany({ where, data: { acceptedAt: new Date() } })
+    if (status && status >= 200 && status < 300) {
+      const result = await prisma.callbackNotification.updateMany({
+        where, data: { deliveryState: 'ACCEPTED', acceptedAt: new Date() },
+      })
+      if (result.count) diagnostic('provider', 'CALLBACK_ACCEPTED', 'info', fields)
       return
     }
-
-    const retryDelay = 30_000 * 2 ** (job.attempts - 1)
-    await prisma.callbackNotification.updateMany({
-      where, data: { nextAttemptAt: new Date(Date.now() + retryDelay) },
-    })
-    const exhausted = job.attempts >= maxAttempts
-    diagnostic('provider', exhausted ? 'CALLBACK_EXHAUSTED' : 'CALLBACK_RETRY', exhausted ? 'error' : 'warn', fields)
+    // Only a definitive rate-limit rejection is safe for automatic resubmission.
+    if (status === 429 && job.attempts < maxAttempts) {
+      const nextAttemptAt = new Date(Date.now() + 30_000 * 2 ** (job.attempts - 1))
+      const eligible = callbackBinding(channel, env) === binding && +nextAttemptAt < +job.createdAt + callbackMaxAgeMs
+      await prisma.callbackNotification.updateMany({
+        where, data: { nextAttemptAt, deliveryState: eligible ? 'PENDING' : 'QUARANTINED' },
+      })
+      diagnostic('provider', eligible ? 'CALLBACK_RETRY' : 'CALLBACK_QUARANTINED', 'warn', fields)
+      return
+    }
+    const rejected = status && status >= 400 && status < 500 && status !== 408 && status !== 409
+    await prisma.callbackNotification.updateMany({ where, data: { deliveryState: rejected ? 'FAILED' : 'AMBIGUOUS' } })
+    diagnostic('provider', !rejected ? 'CALLBACK_AMBIGUOUS' : status === 429 ? 'CALLBACK_EXHAUSTED' : 'CALLBACK_REJECTED',
+      'error', fields)
   }
 
   function processPending() {
-    active ??= Promise.allSettled(channels.map(deliver)).then((results) => {
-      if (results.some((result) => result.status === 'rejected')) {
+    active ??= Promise.allSettled(channels.map(deliver)).then(results => {
+      if (results.some(result => result.status === 'rejected')) {
         diagnostic('worker', 'CALLBACK_QUEUE_FAILED', 'error')
       }
     }).finally(() => { active = undefined })
@@ -71,13 +104,10 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
   return {
     processPending,
     start() {
-      const expected: NotificationChannel[] = ['email', 'sms']
-      for (const name of expected) {
-        if (!channels.some((channel) => channel.name === name)) {
-          diagnostic('provider', 'CALLBACK_UNCONFIGURED', 'info', { channel: name })
-        }
+      if (timer) return
+      for (const channel of channels) {
+        if (!callbackBinding(channel, env)) diagnostic('provider', 'CALLBACK_UNCONFIGURED', 'info', { channel })
       }
-      if (!channels.length || timer) return
       void processPending()
       timer = setInterval(() => { void processPending() }, pollMs)
       timer.unref()

@@ -37,6 +37,7 @@
     "backend:test:sms": "node --test backend/test/sms.test.mjs",
     "backend:test:writing": "node --test backend/test/writing.test.mjs",
     "dev:account-link": "node backend/dist/scripts/mock-account-link.js",
+    "backend:test:callback-security": "node --test backend/test/callback-security.test.mjs",
     "backend:test:secure-logging": "node --test backend/test/secure-logging.test.mjs",
     "backend:test:account-security": "node --test backend/test/account-security.test.mjs"
   },

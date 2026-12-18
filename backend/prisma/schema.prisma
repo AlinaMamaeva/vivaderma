@@ -32,7 +32,20 @@ model CustomerRequest {
   @@map("customer_requests")
 }
 
+enum CallbackDeliveryState {
+  QUARANTINED
+  PENDING
+  SENDING
+  ACCEPTED
+  AMBIGUOUS
+  FAILED
+  DISCARDED
+}
+
 model CallbackNotification {
+  deliveryState CallbackDeliveryState @default(QUARANTINED) @map("delivery_state")
+  policyHash    String?               @map("policy_hash") @db.Char(64)
+  deliveryKey   String?               @unique @map("delivery_key") @db.Uuid
   requestId     String              @map("request_id") @db.Uuid
   channel       NotificationChannel
   attempts      Int                 @default(0)
@@ -42,6 +55,7 @@ model CallbackNotification {
 
   @@id([requestId, channel])
   @@index([channel, acceptedAt, nextAttemptAt])
+  @@index([deliveryState, channel, nextAttemptAt], map: "callback_delivery_due")
   @@map("callback_notifications")
 }
 

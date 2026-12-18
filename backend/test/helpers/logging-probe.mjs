@@ -86,11 +86,21 @@ async function runProbe() {
         assert.ok(sqlstate === '22P02')
       }
     } finally { await client.end() }
-    const job = await createCallback({ name: marker, email, phone })
+    const delivery = {
+      CALLBACK_EMAIL_APPROVED: 'true', CALLBACK_EMAIL_ACTIVE_FROM: new Date(Date.now() - 60000).toISOString(),
+      CALLBACK_EMAIL_APPROVED_RECIPIENT: email, RESEND_API_KEY: 're_' + marker,
+      VIVADERMA_EMAIL_FROM: 'sender@example.test', VIVADERMA_CALLBACK_EMAIL: email,
+    }
+    const job = await createCallback({ name: marker, email, phone }, delivery)
     process.send({ protectedValue: job.id })
-    const worker = createCallbackWorker({
-      RESEND_API_KEY: marker, VIVADERMA_EMAIL_FROM: email, VIVADERMA_CALLBACK_EMAIL: email,
-    }, async () => { throw injected })
+    let calls = 0
+    const worker = createCallbackWorker(delivery, async () => {
+      if (++calls === 1) throw injected
+      return new Response(null, { status: 429 })
+    })
+    await worker.processPending()
+    const second = await createCallback({ name: marker, email, phone }, delivery)
+    process.send({ protectedValue: second.id })
     await worker.processPending()
     const query = prisma.$queryRaw
     prisma.$queryRaw = async () => { throw injected }
