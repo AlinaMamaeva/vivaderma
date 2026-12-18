@@ -1,4 +1,4 @@
-import { diagnostic } from '../logging.js'
+import { photoKey } from '../storage/private.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { prisma } from '../config/database.js'
 import type { Prisma } from '../generated/prisma/client.js'
@@ -50,40 +50,29 @@ export async function submitPhoto(userId: string, data: PhotoSubmissionInput, by
   const clean = await sanitizePhoto(bytes)
   const imageHash = createHash('sha256').update(clean).digest('hex')
   const id = randomUUID()
-  const storageKey = id + '.webp'
-  await patientPhotoStorage.put(storageKey, clean)
-  try {
-    const result = await prisma.$transaction(async (tx) => {
-      const patient = await tx.patientProfile.findFirst({ where: verifiedProfile(userId), select: { id: true } })
-      if (!patient) throw new HttpError(403, 'IDENTITY_VERIFICATION_REQUIRED', 'Verify your email and confirm your identity with the clinic before submitting photos.')
-      const identity = { patientProfileId: patient.id, submittedById: userId, imageHash }
-      const inserted = await tx.patientPhotoSubmission.createMany({
-        data: { ...identity, ...data, id, storageKey }, skipDuplicates: true,
-      })
-      if (!inserted.count) {
-        const existing = await tx.patientPhotoSubmission.findUniqueOrThrow({
-          where: { patientProfileId_submittedById_imageHash: identity }, select: { id: true },
-        })
-        return { id: existing.id, duplicate: true }
-      }
-      const admins = await tx.user.findMany({ where: { role: 'ADMIN', staff: { active: true, role: { in: ['OWNER', 'CLINICIAN'] } } }, select: { id: true } })
-      await enqueueNotifications(tx, admins.map((admin) => admin.id), {
-        type: 'PATIENT_PHOTO_SUBMITTED', eventKey: 'photo-submitted:' + id, resourceId: patient.id,
-      })
-      return { id, duplicate: false }
+  const storageKey = photoKey(clean)
+  // Publish last. Never unlink a final object on an ambiguous commit.
+  return prisma.$transaction(async (tx) => {
+    const patient = await tx.patientProfile.findFirst({ where: verifiedProfile(userId), select: { id: true } })
+    if (!patient) throw new HttpError(403, 'IDENTITY_VERIFICATION_REQUIRED', 'Verify your email and confirm your identity with the clinic before submitting photos.')
+    const identity = { patientProfileId: patient.id, submittedById: userId, imageHash }
+    const inserted = await tx.patientPhotoSubmission.createMany({
+      data: { ...identity, ...data, id, storageKey }, skipDuplicates: true,
     })
-    if (result.duplicate) await patientPhotoStorage.remove(storageKey)
-    return result
-  } catch (error) {
-    // Preserve the image if a transaction committed before the connection failed.
-    try {
-      const stored = await prisma.patientPhotoSubmission.findUnique({ where: { id }, select: { id: true } })
-      if (!stored) await patientPhotoStorage.remove(storageKey)
-    } catch {
-      diagnostic('storage', 'SUBMISSION_UPLOAD_FAILED', 'warn')
+    if (!inserted.count) {
+      const existing = await tx.patientPhotoSubmission.findUniqueOrThrow({
+        where: { patientProfileId_submittedById_imageHash: identity }, select: { id: true, storageKey: true },
+      })
+      await patientPhotoStorage.get(existing.storageKey, imageHash)
+      return { id: existing.id, duplicate: true }
     }
-    throw error
-  }
+    const admins = await tx.user.findMany({ where: { role: 'ADMIN', staff: { active: true, role: { in: ['OWNER', 'CLINICIAN'] } } }, select: { id: true } })
+    await enqueueNotifications(tx, admins.map((admin) => admin.id), {
+      type: 'PATIENT_PHOTO_SUBMITTED', eventKey: 'photo-submitted:' + id, resourceId: patient.id,
+    })
+    await patientPhotoStorage.put(storageKey, clean)
+    return { id, duplicate: false }
+  })
 }
 
 export async function markPhotoReviewed(patientProfileId: string, adminId: string, id: string) {
@@ -129,12 +118,12 @@ export async function addSubmissionToTimeline(patientProfileId: string, adminId:
 
 export function ownSubmissionContent(userId: string, id: string) {
   return prisma.patientPhotoSubmission.findFirst({
-    where: { id, ...owner(userId) }, select: { storageKey: true },
+    where: { id, ...owner(userId) }, select: { storageKey: true, imageHash: true },
   }).then(storedBytes)
 }
 
 export function adminSubmissionContent(patientProfileId: string, id: string) {
   return prisma.patientPhotoSubmission.findFirst({
-    where: { id, patientProfileId }, select: { storageKey: true },
+    where: { id, patientProfileId }, select: { storageKey: true, imageHash: true },
   }).then(storedBytes)
 }

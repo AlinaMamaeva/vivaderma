@@ -1,3 +1,5 @@
+import { HttpError } from '../middleware/errors.js'
+import { localPrivateStore, maxPhotoBytes } from './private.js'
 import { constants } from 'node:fs'
 import { mkdir, open, realpath, unlink, writeFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
@@ -9,7 +11,7 @@ export interface PatientPhotoStorage {
   remove(key: string): Promise<void>
 }
 
-export const maxPhotoBytes = 8 * 1024 * 1024
+export { maxPhotoBytes } from './private.js'
 
 function within(root: string, target: string) {
   const difference = relative(root, target)
@@ -68,6 +70,15 @@ export function createLocalImageStorage(folder: string, ...separateFrom: string[
 const publicFolder = environment.TREATMENT_IMAGE_DIR ?? 'data/treatment-images'
 const privateFolder = environment.PATIENT_PHOTO_DIR ?? 'data/patient-photos'
 const productFolder = environment.PRODUCT_IMAGE_DIR ?? 'data/product-images'
-export const patientPhotoStorage = createLocalImageStorage(privateFolder, publicFolder, productFolder)
+const privateStore = localPrivateStore(privateFolder, publicFolder, productFolder)
+const writeMode = process.env.PRIVATE_PHOTO_WRITES ?? 'paused'
+if (!['paused', 'integrity-v1'].includes(writeMode)) throw new Error('Invalid private photo write policy.')
+export const patientPhotoStorage = {
+  ...privateStore,
+  async put(key: string, bytes: Buffer) {
+    if (writeMode !== 'integrity-v1') throw new HttpError(503, 'PHOTO_WRITES_PAUSED', 'Photo uploads are temporarily unavailable.')
+    await privateStore.put(key, bytes)
+  },
+}
 export const treatmentImageStorage = createLocalImageStorage(publicFolder, privateFolder, productFolder)
 export const productImageStorage = createLocalImageStorage(productFolder, privateFolder, publicFolder)

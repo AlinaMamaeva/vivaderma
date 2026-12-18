@@ -18,6 +18,7 @@ test('private uploads validate images and enforce publication, associations, and
   Object.assign(process.env, {
     DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL,
     PATIENT_PHOTO_DIR: directory,
+    PRIVATE_PHOTO_WRITES: 'integrity-v1',
     AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
     AUTH_COOKIE_SECURE: 'true',
     CORS_ORIGINS: origin,
@@ -61,10 +62,10 @@ test('private uploads validate images and enforce publication, associations, and
     backend = undefined
   }
 
-  function request(path, { method = 'GET', data, cookie, requestOrigin = origin } = {}) {
+  function request(path, { method = 'GET', data, cookie, requestOrigin = origin, signal } = {}) {
     const multipart = data instanceof FormData
     return staffFetch(base + path, {
-      method, headers: {
+      method, signal, headers: {
         Origin: requestOrigin,
         ...(cookie ? { Cookie: cookie } : {}),
         ...(data && !multipart ? { 'Content-Type': 'application/json' } : {}),
@@ -155,6 +156,8 @@ test('private uploads validate images and enforce publication, associations, and
       saved.push((await response.json()).id)
     }
     const [id] = saved
+    const retry = await upload(form(jpeg, { visitRecordId: ownVisit.id }))
+    assert.equal((await retry.json()).id, id)
     const adminContent = adminPath + '/' + id + '/content'
     const content = '/account/photos/' + id + '/content'
     const listed = await (await request(adminPath, { cookie: admin })).json()
@@ -190,7 +193,7 @@ test('private uploads validate images and enforce publication, associations, and
     assert.equal(metadata.exif, undefined)
     assert.equal(metadata.xmp, undefined)
     for (const file of await readdir(directory)) {
-      assert.match(file, /^[a-f0-9-]{36}\.webp$/)
+      assert.match(file, /^[A-Za-z0-9_-]{64}$/)
       assert.equal((await stat(join(directory, file))).mode & 0o777, 0o600)
     }
     const audit = await prisma.adminStatusChange.findMany({ where: { adminId, resource: 'PATIENT_PHOTO' } })
@@ -254,6 +257,12 @@ test('private uploads validate images and enforce publication, associations, and
     assert.equal((await request('/account/photos/' + promoted.timelinePhotoId + '/content', { cookie: other })).status, 404)
     assert.equal((await readdir(directory)).length, 4)
 
+    if (process.env.H4_CONTAINER) {
+      const { verifyRecovery } = await import('./helpers/private-recovery.mjs')
+      await verifyRecovery({ prisma, directory, request, stop, admin, adminId, owner, other,
+        adminContent, content, id, upload, form, png, emails, password, draft: saved[1],
+        adminRecord, ownImage, sharedId: promoted.timelinePhotoId, submissionId })
+    }
   } finally {
     try {
       await stop()

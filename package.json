@@ -37,6 +37,8 @@
     "backend:test:sms": "node --test backend/test/sms.test.mjs",
     "backend:test:writing": "node --test backend/test/writing.test.mjs",
     "dev:account-link": "node backend/dist/scripts/mock-account-link.js",
+    "backend:test:private-storage": "node --test backend/test/private-storage.test.mjs",
+    "backend:private-storage": "node backend/scripts/private-storage.mjs",
     "backend:test:staff-security": "node --test backend/test/staff-security.test.mjs",
     "backend:test:callback-security": "node --test backend/test/callback-security.test.mjs",
     "backend:test:secure-logging": "node --test backend/test/secure-logging.test.mjs",
