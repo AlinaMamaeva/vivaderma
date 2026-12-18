@@ -1,3 +1,4 @@
+import { authorize } from '../middleware/staff.js'
 import { Router, json, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/database.js'
@@ -54,7 +55,8 @@ accountSecurityRouter.post('/verify-email', ...write, tokenLimit, async (req, re
 })
 accountSecurityRouter.post('/password', ...write, passwordLimit, async (req, res) => {
   const input = z.strictObject({ current: accountPassword.pipe(z.string().min(1)), password }).parse(req.body)
-  await changeAccountPassword(res.locals.user.id, input.current, input.password)
+  if (res.locals.user.role === 'ADMIN') await authorize(res, 'password', 'PASSWORD', 'STAFF', res.locals.user.id)
+  await changeAccountPassword(res.locals.user.id, input.current, input.password, res.locals.sessionId)
   res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
 })
 accountSecurityRouter.delete('/sessions', requireTrustedOrigin, async (_req, res) => {
@@ -89,14 +91,14 @@ adminInvitationRouter.get('/:patientId/invitations', async (req, res) => {
 })
 adminInvitationRouter.post('/:patientId/invitations', ...write, invitationLimit, async (req, res) => {
   const input = z.strictObject({ resend: z.boolean().default(false), language }).parse(req.body)
-  res.status(201).json(await sendInvitation(z.uuid().parse(req.params.patientId), res.locals.user.id, input.resend, input.language))
+  res.status(201).json(await sendInvitation(z.uuid().parse(req.params.patientId), res.locals.user.id, input.resend, input.language, res.locals.sessionId))
 })
 adminInvitationRouter.delete('/:patientId/invitations/:id', requireTrustedOrigin, linkLimit, async (req, res) => {
-  await revokeInvitation(z.uuid().parse(req.params.patientId), z.uuid().parse(req.params.id), res.locals.user.id)
+  await revokeInvitation(z.uuid().parse(req.params.patientId), z.uuid().parse(req.params.id), res.locals.user.id, res.locals.sessionId)
   res.sendStatus(204)
 })
 adminInvitationRouter.post('/:patientId/invitations/:id/link', ...write, linkLimit, async (req, res) => {
   const { code } = z.strictObject({ code: z.string().regex(/^\d{8}$/), confirmedIdentity: z.literal(true) }).parse(req.body)
-  await approveInvitationLink(z.uuid().parse(req.params.patientId), z.uuid().parse(req.params.id), code, res.locals.user.id)
+  await approveInvitationLink(z.uuid().parse(req.params.patientId), z.uuid().parse(req.params.id), code, res.locals.user.id, res.locals.sessionId)
   res.sendStatus(204)
 })

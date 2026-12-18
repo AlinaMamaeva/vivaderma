@@ -15,6 +15,8 @@ export function getSessionToken(header: string | undefined) {
 export const requireAuth: RequestHandler<{}, unknown, unknown, unknown, AuthLocals> = async (req, res, next) => {
   const session = await sessionFromToken(getSessionToken(req.headers.cookie))
   if (!session) throw new HttpError(401, 'AUTH_REQUIRED', 'Please sign in to continue.')
+  const actor = req.get('X-Step-Actor')
+  if (actor && actor !== session.user.id) throw new HttpError(409, 'PRIVATE_IDENTITY_CHANGED', 'The active account changed.')
   res.locals.user = session.user
   res.locals.sessionId = session.id
   next()

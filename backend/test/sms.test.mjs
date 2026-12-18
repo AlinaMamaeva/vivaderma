@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -39,7 +40,7 @@ test('SMS consent, scheduling, delivery isolation and signed callbacks', { timeo
   async function request(path, expected, options = {}) {
     const { method = 'GET', actor, data, originHeader = origin, identity = actor?.id, signature } = options
     const encoded = data instanceof URLSearchParams
-    const res = await fetch(base + path, { method, headers: {
+    const res = await staffFetch(base + path, { method, headers: {
       Origin: originHeader, ...(actor && { Cookie: actor.cookie }), ...(identity && { 'X-Private-Identity': identity }),
       ...(data && { 'Content-Type': encoded ? 'application/x-www-form-urlencoded' : 'application/json' }),
       ...(signature && { 'X-Twilio-Signature': signature }),

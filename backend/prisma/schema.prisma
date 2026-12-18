@@ -151,6 +151,7 @@ enum UserRole {
 }
 
 model User {
+  staff StaffAccess?
   id           String        @id @default(uuid()) @db.Uuid
   fullName     String        @map("full_name") @db.VarChar(120)
   email        String        @unique @db.VarChar(254)
@@ -186,6 +187,11 @@ model User {
 }
 
 model AuthSession {
+  mfaAt DateTime? @db.Timestamptz(3)
+  activityAt DateTime? @db.Timestamptz(3)
+  staffVersion Int?
+  verifiedFor String?
+  verifiedUntil DateTime? @db.Timestamptz(3)
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1083,4 +1089,42 @@ model AccountEmailJob {
   leaseId String? @map("lease_id") @db.Uuid
   @@index([status, dueAt])
   @@map("account_email_jobs")
+}
+
+enum StaffRole {
+  OWNER
+  CLINICIAN
+  RECEPTIONIST
+  SHOP_MANAGER
+}
+
+model StaffAccess {
+  userId String @id @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role StaffRole
+  active Boolean @default(true)
+  secret String?
+  lastStep Int @default(-1)
+  recovery String[] @default([])
+  grantHash String?
+  grantUntil DateTime? @db.Timestamptz(3)
+  pendingSecret String?
+  challengeHash String? @unique
+  challengeUntil DateTime? @db.Timestamptz(3)
+  challengeVersion Int?
+  failures Int @default(0)
+  lockedUntil DateTime? @db.Timestamptz(3)
+}
+
+model AccessEvent {
+  id String @id @default(uuid()) @db.Uuid
+  actor String? @db.Uuid
+  action String
+  resource String
+  target String? @db.Uuid
+  outcome String
+  correlation String @default(uuid()) @db.Uuid
+  at DateTime @default(now()) @db.Timestamptz(3)
+  @@index([actor, at])
+  @@index([target, at])
 }

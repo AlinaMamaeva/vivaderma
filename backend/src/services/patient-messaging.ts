@@ -1,3 +1,4 @@
+import { requireStep } from './staff.js'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { authSigningKey } from '../config/auth.js'
 import { prisma } from '../config/database.js'
@@ -62,8 +63,9 @@ export function issueMessagingChallenge(userId: string) {
   })
 }
 
-export function verifyMessagingAccount(patientId: string, adminId: string, code: string) {
+export function verifyMessagingAccount(patientId: string, adminId: string, code: string, sessionId: string) {
   return prisma.$transaction(async (tx) => {
+    await requireStep(tx, adminId, sessionId, 'identity')
     const patient = await lockPatient(tx, patientId)
     const userId = patient.userId
     if (!userId || patient.user?.role !== 'PATIENT' || !patient.user.emailVerifiedAt || (patient.conversation && patient.conversation.patientUserId !== userId)) throw unavailable()
@@ -233,7 +235,7 @@ export function sendMessage(actor: Actor, id: string, input: { content: string; 
     const message = await tx.message.create({ data: { ...key, senderRole: actor.role, content: input.content }, select: { id: true } })
     await tx.conversation.update({ where: { id }, data: { updatedAt: new Date() }, select: { id: true } })
     const recipients = actor.role === 'ADMIN' ? [userId]
-      : (await tx.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })).map(({ id }) => id)
+      : (await tx.user.findMany({ where: { role: 'ADMIN', staff: { active: true, role: { in: ['OWNER', 'CLINICIAN'] } } }, select: { id: true } })).map(({ id }) => id)
     await enqueueNotifications(tx, recipients, { type: 'PATIENT_MESSAGE', eventKey: 'message:' + message.id, resourceId: id })
     if (actor.role === 'ADMIN') await audit(tx, 'PATIENT_MESSAGE', message.id, actor.id, 'SENT')
     return message

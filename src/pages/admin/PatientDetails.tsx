@@ -81,7 +81,7 @@ function MessagePatient({ patientId }: { patientId: string }) {
   const path = patient.conversationId ? `/admin/patient-messages/${patient.conversationId}` : `/admin/patient-messages?patient=${patientId}`
   return <>
     {!patient.eligible && <p>Messaging is unavailable until {patient.hasAccount ? 'the linked account is securely verified' : 'a patient account is securely linked and verified'}.</p>}
-    {patient.hasAccount && <Link to={path}>{patient.eligible ? 'Message Patient' : 'Verify messaging account'}</Link>}
+    {patient.hasAccount && (patient.eligible || user?.staffRole === 'OWNER') && <Link to={path}>{patient.eligible ? 'Message Patient' : 'Verify messaging account'}</Link>}
   </>
 }
 
@@ -145,11 +145,13 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
 }
 
 export function AdminPatientDetails() {
+  const owner = useAuth().user?.staffRole === 'OWNER'
+  const available = sections.filter(item => owner || item.path !== 'account-linking')
   const { id = '', section = '' } = useParams()
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()
   const base = `/admin/patients/${id}`
-  const active = sections.find(({ path }) => path === section)
+  const active = available.find(({ path }) => path === section)
   const query = useQuery({
     queryKey: ['admin', 'patient', id],
     queryFn: ({ signal }) => getAdminPatient(id, signal),
@@ -185,11 +187,11 @@ export function AdminPatientDetails() {
             <PatientAccountBadge registered={profile.hasAccount} />
           </div>
         </div>
-        <button type="button" className={shared.secondary} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" /> Edit Profile</button>
+        {owner && <button type="button" className={shared.secondary} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" /> Edit Profile</button>}
       </header>
       <section className={`${shared.card} ${workspace.detailBody}`}>
         <nav className={`${workspace.profileTabs} ${shared.tabs}`} aria-label="Patient sections">
-          {sections.map(({ label, path }) => <NavLink key={label} to={path ? `${base}/${path}` : base} end>{label}</NavLink>)}
+          {available.map(({ label, path }) => <NavLink key={label} to={path ? `${base}/${path}` : base} end>{label}</NavLink>)}
         </nav>
         <div className={workspace.detailSection}>
           {section !== 'treatment-history' && section !== 'skincare-plan' && section !== 'photos' && <h2>{active.label}</h2>}
@@ -203,7 +205,7 @@ export function AdminPatientDetails() {
                         : <MessagePatient patientId={id} />}
         </div>
       </section>
-      {params.get('edit') === '1' && <EditProfile key={id} profile={profile} onClose={() => setEditing(false)} />}
+      {owner && params.get('edit') === '1' && <EditProfile key={id} profile={profile} onClose={() => setEditing(false)} />}
     </>}
   </div>
 }

@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -28,7 +29,7 @@ test('cart ownership, merge, revalidation and audited concurrent inventory', asy
   const productsPath = '/admin/shop/products'
 
   async function request(path, status, { method = 'GET', body, cookie, requestOrigin = origin, expected } = {}) {
-    const res = await fetch(base + path, {
+    const res = await staffFetch(base + path, {
       method, body: body ? JSON.stringify(body) : undefined,
       headers: { Origin: requestOrigin, ...(expected ? { 'X-Cart-Identity': expected } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     })

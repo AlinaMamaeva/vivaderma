@@ -16,6 +16,7 @@ const inbox = '/admin/patient-messages'
 export const messagingUnavailable = 'Messaging is unavailable until the linked account is verified.'
 
 function PatientMessagingSetup({ patientId, actor }: { patientId: string; actor: MessagingIdentity }) {
+  const owner = useAuth().user?.staffRole === 'OWNER'
   const client = useQueryClient()
   const navigate = useNavigate()
   const query = useQuery({
@@ -40,7 +41,7 @@ function PatientMessagingSetup({ patientId, actor }: { patientId: string; actor:
       <h2>{patient.fullName}</h2>
       <Link className={messaging.profileLink} to={`/admin/patients/${patientId}`}>View Patient Profile</Link>
       {!patient.eligible && <p>{patient.hasAccount ? messagingUnavailable : 'Messaging is unavailable until a patient account is securely linked and verified.'}</p>}
-      {patient.hasAccount && !patient.eligible && <form className={history.visitForm} onSubmit={(event) => {
+      {owner && patient.hasAccount && !patient.eligible && <form className={history.visitForm} onSubmit={(event) => {
         event.preventDefault()
         if (!verify.isPending) verify.mutate(String(new FormData(event.currentTarget).get('code')))
       }}>

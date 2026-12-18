@@ -1,3 +1,4 @@
+import { requireStep } from './staff.js'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../config/database.js'
 import type { Prisma } from '../generated/prisma/client.js'
@@ -68,12 +69,13 @@ export async function resetAccountPassword(token: string, password: string) {
   })
 }
 
-export async function changeAccountPassword(userId: string, current: string, password: string) {
+export async function changeAccountPassword(userId: string, current: string, password: string, sessionId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, passwordHash: true } })
   if (!await bcrypt.compare(current, user.passwordHash)) throw new HttpError(401, 'INVALID_PASSWORD', 'The current password is incorrect.')
   const hash = await hashPassword(password)
   await prisma.$transaction(async (tx) => {
     await lockAccount(tx, userId)
+    if (await tx.user.count({ where: { id: userId, role: 'ADMIN' } })) await requireStep(tx, userId, sessionId, 'password')
     if (!await tx.user.count({ where: { id: userId, passwordHash: user.passwordHash } })) {
       throw new HttpError(409, 'PASSWORD_CHANGED', 'The password was already changed. Sign in again.')
     }

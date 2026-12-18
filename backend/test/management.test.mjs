@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -35,7 +36,7 @@ test('catalog, clinic schedule, appointments and public images', async () => {
 
   const request = (path, { method = 'GET', body, cookie, requestOrigin = origin } = {}) => {
     const multipart = body instanceof FormData
-    return fetch(base + path, {
+    return staffFetch(base + path, {
       method, body: body ? multipart ? body : JSON.stringify(body) : undefined,
       headers: { Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}), ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}) },
     })

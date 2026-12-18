@@ -1,3 +1,4 @@
+import { staffFetch } from './staff-client.mjs'
 import assert from 'node:assert/strict'
 import { writeSync } from 'node:fs'
 import { fork } from 'node:child_process'
@@ -98,7 +99,8 @@ async function run() {
     assert.ok(original.every(j => j.deliveryState === 'QUARANTINED' && !j.policyHash))
     const admin = { email: 'admin-' + marker + '@example.test', password: marker }
     await db.user.create({ data: { email: admin.email, role: 'ADMIN', fullName: 'Synthetic Admin', passwordHash: await hashPassword(marker) } })
-    const login = await post('/auth/login', admin)
+    const login = await staffFetch(base + '/auth/login', { method: 'POST',
+      headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(admin) }, localFetch)
     assert.equal(login.status, 200)
     const cookie = login.headers.get('set-cookie').split(';')[0]
     const list = await (await localFetch(base + '/admin/callbacks', { headers: { cookie } })).json()

@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -33,7 +34,7 @@ test('authentication, session revocation, CSRF, and role permissions', async () 
   const admin = { name: 'Synthetic Administrator', email: `admin-${identifier}@example.test`, password: randomBytes(20).toString('hex') }
 
   function post(path, payload, cookie, requestOrigin = origin) {
-    return fetch(base + '/api/auth/' + path, {
+    return staffFetch(base + '/api/auth/' + path, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -45,7 +46,7 @@ test('authentication, session revocation, CSRF, and role permissions', async () 
   }
 
   function get(path, cookie) {
-    return fetch(base + path, { headers: cookie ? { Cookie: cookie } : {} })
+    return staffFetch(base + path, { headers: cookie ? { Cookie: cookie } : {} })
   }
 
   function seed(email = admin.email, allowedToFail = false) {

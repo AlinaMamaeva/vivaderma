@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -40,7 +41,7 @@ test('verified private conversations, durable alerts, ownership and isolation', 
   }
   async function request(path, expected, { method = 'GET', data, cookie, requestOrigin = origin, identity } = {}) {
     const multipart = data instanceof FormData
-    const response = await fetch(base + path, {
+    const response = await staffFetch(base + path, {
       method,
       headers: {
         Origin: requestOrigin, ...(cookie && { Cookie: cookie }), ...(data && !multipart && { 'Content-Type': 'application/json' }),

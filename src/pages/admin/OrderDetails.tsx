@@ -56,7 +56,10 @@ const labels = {
   COMPLETED: 'Complete order', CANCELLED: 'Cancel unpaid order',
 }
 
+import { useAuth } from '../../context/AuthContext'
+
 export function OrderDetails({ order }: { order: AdminOrder }) {
+  const restricted = useAuth().user?.staffRole === 'SHOP_MANAGER'
   const client = useQueryClient()
   const [confirm, setConfirm] = useState<OrderStatus>()
   const next = nextStatus(order)
@@ -95,7 +98,7 @@ export function OrderDetails({ order }: { order: AdminOrder }) {
             <div><dt>Total</dt><dd>{money(order.totalCents)}</dd></div>
           </dl>
         </section>
-        {order.payment ? <OrderPayment status={order.paymentStatus} orderId={order.id} number={order.number} payment={order.payment} /> :
+        {restricted ? null : order.payment ? <OrderPayment status={order.paymentStatus} orderId={order.id} number={order.number} payment={order.payment} /> :
           <section className={ui.panel}><h2>Payment history</h2><p>No Stripe payment or refund records.</p></section>}
       </div>
       <div className={ui.stack}>

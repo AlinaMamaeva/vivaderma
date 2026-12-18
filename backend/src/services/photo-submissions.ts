@@ -66,7 +66,7 @@ export async function submitPhoto(userId: string, data: PhotoSubmissionInput, by
         })
         return { id: existing.id, duplicate: true }
       }
-      const admins = await tx.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })
+      const admins = await tx.user.findMany({ where: { role: 'ADMIN', staff: { active: true, role: { in: ['OWNER', 'CLINICIAN'] } } }, select: { id: true } })
       await enqueueNotifications(tx, admins.map((admin) => admin.id), {
         type: 'PATIENT_PHOTO_SUBMITTED', eventKey: 'photo-submitted:' + id, resourceId: patient.id,
       })

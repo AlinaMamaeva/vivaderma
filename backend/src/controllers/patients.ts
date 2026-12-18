@@ -3,7 +3,7 @@ import { adminHistoryQuery, adminProfileInput, clinicProfileInput, patientHistor
 import { createClinicProfile, findPatientProfiles, getPatientOverview, getPatientProfile, listProfileAppointments, updateAdminProfile, updateOwnProfile } from '../services/patients.js'
 import type { AuthUser } from '../services/auth.js'
 
-type AccountResponse = Response<unknown, { user: AuthUser }>
+type AccountResponse = Response<unknown, { user: AuthUser; sessionId: string }>
 
 export async function getAdminProfiles(req: Request, res: Response) {
   res.json(await findPatientProfiles(patientListQuery.parse(req.query)))
@@ -22,7 +22,7 @@ export async function getAdminPatientOverview(req: Request, res: Response) {
 }
 
 export async function patchAdminProfile(req: Request, res: AccountResponse) {
-  res.json(await updateAdminProfile(profileId.parse(req.params.id), adminProfileInput.parse(req.body), res.locals.user.id))
+  res.json(await updateAdminProfile(profileId.parse(req.params.id), adminProfileInput.parse(req.body), res.locals.user.id, res.locals.sessionId))
 }
 
 export async function getAdminPatientAppointments(req: Request, res: Response) {

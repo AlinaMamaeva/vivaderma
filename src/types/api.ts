@@ -74,6 +74,7 @@ export interface AppointmentResponse {
 export type UserRole = 'ADMIN' | 'PATIENT'
 
 export interface AuthUser {
+  staffRole?: 'OWNER' | 'RECEPTIONIST' | 'CLINICIAN' | 'SHOP_MANAGER'
   id: string
   fullName: string
   email: string

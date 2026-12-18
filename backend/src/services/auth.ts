@@ -1,4 +1,5 @@
 import { accountEmailMode, enqueueAccountEmail } from './account-email.js'
+import { openFactor } from './staff-crypto.js'
 import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
@@ -15,7 +16,8 @@ export type AuthUser = Prisma.UserGetPayload<{ select: typeof publicUser }>
 type AccountCredentials = AuthUser & { sessionVersion: number }
 const credentialUser = { ...publicUser, sessionVersion: true } as const
 const cost = 12
-const tokenClaims = z.object({ sub: z.uuid(), jti: z.uuid() })
+const staffAudience = 'vivaderma-staff-mfa-v1'
+const tokenClaims = z.object({ aud: z.string(), sub: z.uuid(), jti: z.uuid() })
 let dummyHash: Promise<string> | undefined
 
 export function hashPassword(password: string) {
@@ -60,23 +62,28 @@ export async function authenticate(input: z.infer<typeof loginSchema>): Promise<
 }
 
 export async function issueSession(userId: string, sessionVersion: number) {
-  const key = authSigningKey()
+  authSigningKey()
   const expiration = Math.floor(Date.now() / 1000) + authSettings.lifetimeSeconds
   const session = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`
-    if (!await tx.user.count({ where: { id: userId, sessionVersion } })) {
+    if (!await tx.user.count({ where: { id: userId, sessionVersion, role: 'PATIENT' } })) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Sign in with your current password.')
     }
     return tx.authSession.create({ data: { userId, expiresAt: new Date(expiration * 1000) }, select: { id: true } })
   })
 
+  return signSession(userId, session.id, expiration)
+}
+
+export function signSession(userId: string, sessionId: string, expiration: number, staff = false) {
+  const key = authSigningKey()
   return new SignJWT({})
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(userId)
-    .setJti(session.id)
+    .setJti(sessionId)
     .setIssuedAt()
     .setIssuer(authSettings.issuer)
-    .setAudience(authSettings.audience)
+    .setAudience(staff ? staffAudience : authSettings.audience)
     .setExpirationTime(expiration)
     .sign(key)
 }
@@ -90,7 +97,7 @@ export async function sessionFromToken(token: string | undefined) {
       algorithms: ['HS256'],
       typ: 'JWT',
       issuer: authSettings.issuer,
-      audience: authSettings.audience,
+      audience: [authSettings.audience, staffAudience],
       requiredClaims: ['exp', 'iat', 'sub', 'jti'],
     })
     claims = tokenClaims.parse(payload)
@@ -98,10 +105,18 @@ export async function sessionFromToken(token: string | undefined) {
     return null
   }
 
-  return prisma.authSession.findFirst({
+  const row = await prisma.authSession.findFirst({
     where: { id: claims.jti, userId: claims.sub, expiresAt: { gt: new Date() } },
-    select: { id: true, user: { select: publicUser } },
+    select: { id: true, staffVersion: true, mfaAt: true, activityAt: true, createdAt: true,
+      user: { select: { ...publicUser, sessionVersion: true, staff: { select: { role: true, active: true, secret: true } } } } },
   })
+  if (!row) return null
+  const { staff, sessionVersion, ...user } = row.user
+  if (user.role === 'PATIENT') return row.mfaAt || claims.aud !== authSettings.audience ? null : { id: row.id, user }
+  if (claims.aud !== staffAudience || !staff?.active || !staff.secret || row.staffVersion !== sessionVersion || !row.mfaAt || !row.activityAt ||
+    Date.now() - +row.activityAt >= 900000 || Date.now() - +row.createdAt >= 28800000) return null
+  openFactor(user.id, staff.secret)
+  return { id: row.id, user: { ...user, staffRole: staff.role } }
 }
 
 export async function revokeSession(id: string) {

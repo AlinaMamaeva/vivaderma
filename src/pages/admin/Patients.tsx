@@ -21,7 +21,10 @@ const metrics = [
   { label: 'Without Account', key: 'withoutAccount', icon: UserRound },
 ] as const
 
+import { useAuth } from '../../context/AuthContext'
+
 function PatientTable({ items, timeZone }: { items: PatientListRow[]; timeZone: string }) {
+  const owner = useAuth().user?.staffRole === 'OWNER'
   const formatDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone })
   return <table className={`${shared.table} ${styles.table}`} aria-label="Patients" role="table">
     <thead role="rowgroup"><tr role="row">
@@ -49,8 +52,10 @@ function PatientTable({ items, timeZone }: { items: PatientListRow[]; timeZone: 
         <td className={styles.actionCell} role="cell">
           <AdminActionMenu label={`Actions for ${patient.fullName}`} items={[
             { label: 'View profile', to: path },
-            { label: 'Edit profile', to: path + '?edit=1' },
-            { label: 'Account linking', to: path + '/account-linking' },
+            ...(owner ? [
+              { label: 'Edit profile', to: path + '?edit=1' },
+              { label: 'Account linking', to: path + '/account-linking' },
+            ] : []),
           ]} />
         </td>
       </tr>

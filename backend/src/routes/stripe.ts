@@ -89,5 +89,5 @@ const refundRequest = z.strictObject({
   requestKey: z.uuid(),
 })
 adminStripeRouter.post('/orders/:id/refunds', ...update, async (req, res) => {
-  res.status(202).json(await requestStripeRefund(shopId.parse(req.params.id), res.locals.user.id, refundRequest.parse(req.body)))
+  res.status(202).json(await requestStripeRefund(shopId.parse(req.params.id), res.locals.user.id, refundRequest.parse(req.body), res.locals.sessionId))
 })

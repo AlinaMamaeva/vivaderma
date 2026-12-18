@@ -47,6 +47,7 @@ export function AuthPage({ mode, stay, onMode }: { mode: 'login' | 'register'; s
     <main className={styles.page}>
       <section className={styles.card} aria-labelledby="auth-heading">
         <h1 id="auth-heading">{registering ? 'Create an account' : 'Sign in'}</h1>
+        {location.search === '?expired=1' && <p role="status">Your session expired. Sign in again to continue.</p>}
         <form onSubmit={submit} aria-busy={sending} className={styles.form}>
           <fieldset disabled={sending}>
             {registering && (

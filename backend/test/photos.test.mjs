@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -62,7 +63,7 @@ test('private uploads validate images and enforce publication, associations, and
 
   function request(path, { method = 'GET', data, cookie, requestOrigin = origin } = {}) {
     const multipart = data instanceof FormData
-    return fetch(base + path, {
+    return staffFetch(base + path, {
       method, headers: {
         Origin: requestOrigin,
         ...(cookie ? { Cookie: cookie } : {}),
