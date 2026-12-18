@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { prisma } from '../config/database.js'
 import { expireReservations } from '../services/orders.js'
 
@@ -10,7 +11,7 @@ try {
   } while (batch === 250)
   console.log(`Expired ${total} orders.`)
 } catch {
-  console.error('Could not expire order reservations.')
+  diagnostic('process', 'EXPIRATION_FAILED', 'error')
   process.exitCode = 1
 } finally {
   await prisma.$disconnect()

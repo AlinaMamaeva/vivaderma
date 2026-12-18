@@ -1,3 +1,5 @@
+import './process-errors.js'
+import { diagnostic } from './logging.js'
 import { processAccountEmails } from './services/account-email.js'
 import { processSmsQueue } from './services/sms-queue.js'
 import { app } from './app.js'
@@ -13,9 +15,9 @@ let expirationRun: Promise<void> | undefined
 function tickExpiration() {
   if (expirationRun) return
   expirationRun = maintainPayments().then(({ failures }) => {
-    if (failures) console.error('Some Stripe records require another reconciliation attempt.')
+    if (failures) diagnostic('worker', 'PAYMENT_RETRY', 'error')
   }).catch(() => {
-    console.error('Order reservation cleanup failed.')
+    diagnostic('worker', 'RESERVATION_CLEANUP_FAILED', 'error')
   }).finally(() => { expirationRun = undefined })
 }
 const reservationTimer = setInterval(tickExpiration, 60_000)
@@ -25,7 +27,7 @@ let notificationRun: Promise<void> | undefined
 function tickNotifications() {
   if (notificationRun) return
   notificationRun = dispatchNotifications().then(() => undefined).catch(() => {
-    console.error('In-app notification dispatch needs retry.')
+    diagnostic('worker', 'NOTIFICATION_DISPATCH_FAILED', 'error')
   }).finally(() => { notificationRun = undefined })
 }
 const notificationTimer = setInterval(tickNotifications, 10_000)
@@ -34,7 +36,7 @@ notificationTimer.unref()
 let smsRun: Promise<void> | undefined
 function tickSms() {
   if (environment.SMS_WORKER_ENABLED !== 'true' || smsRun) return
-  smsRun = processSmsQueue().catch(() => { console.error('SMS queue needs attention.') })
+  smsRun = processSmsQueue().catch(() => { diagnostic('worker', 'SMS_QUEUE_FAILED', 'error') })
     .finally(() => { smsRun = undefined })
 }
 const smsTimer = setInterval(tickSms, 10_000)
@@ -44,7 +46,7 @@ let accountEmailRun: Promise<void> | undefined
 function tickAccountEmail() {
   if (accountEmailRun) return
   accountEmailRun = processAccountEmails().catch(() => {
-    console.error('Account email queue needs attention.')
+    diagnostic('worker', 'ACCOUNT_EMAIL_QUEUE_FAILED', 'error')
   }).finally(() => { accountEmailRun = undefined })
 }
 const accountEmailTimer = setInterval(tickAccountEmail, 10_000)
@@ -52,7 +54,7 @@ accountEmailTimer.unref()
 
 const worker = createCallbackWorker()
 const server = app.listen(environment.BACKEND_PORT, environment.BACKEND_HOST, () => {
-  console.log(`Viva Derma backend listening at http://${environment.BACKEND_HOST}:${environment.BACKEND_PORT}`)
+  diagnostic('process', 'SERVER_STARTED', 'info')
   worker.start()
   tickExpiration()
   tickNotifications()
@@ -67,6 +69,7 @@ function shutdown() {
   clearInterval(accountEmailTimer)
   server.close(() => {
     Promise.all([worker.stop(), expirationRun, notificationRun, smsRun, accountEmailRun]).then(() => prisma.$disconnect()).catch(() => {
+      diagnostic('process', 'SHUTDOWN_FAILED', 'error')
       process.exitCode = 1
     })
   })

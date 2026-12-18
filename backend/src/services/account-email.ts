@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { sendResendEmail } from './notification-senders.js'
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { environment as env } from '../config/environment.js'
@@ -102,6 +103,10 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
       status = response.ok ? 'SENT' : response.status === 429 || response.status === 409 || response.status >= 500 ? 'PENDING' : 'FAILED'
       await response.body?.cancel()
     } catch { status = 'PENDING' }
+    if (status !== 'SENT') {
+      diagnostic('provider', 'ACCOUNT_EMAIL_FAILED', status === 'FAILED' || job.attempts >= 5 ? 'error' : 'warn',
+        { channel: 'email', attempt: job.attempts })
+    }
     await prisma.accountEmailJob.updateMany({ where, data: {
       status: status === 'PENDING' && job.attempts >= 5 ? 'FAILED' : status, leaseId: null,
       dueAt: new Date(Date.now() + 60000 * 2 ** (job.attempts - 1)),

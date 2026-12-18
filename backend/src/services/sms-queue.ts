@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { prisma } from '../config/database.js'
 import type { Prisma, SmsEvent, SmsJob, SmsStatus } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/errors.js'
@@ -137,6 +138,7 @@ export async function processSmsQueue(limit = 10, send = smsProvider) {
         if (optedOutByProvider(error)) await suppressPhone(tx, pref.phone)
         const failure = status === 429 ? 'RATE_LIMIT' : typeof status === 'number' && status >= 400 && status < 500 ? 'REJECTED' : 'AMBIGUOUS'
         const retry = failure === 'RATE_LIMIT' && attempt.number < maxAutomaticAttempts
+        diagnostic('provider', 'SMS_SEND_FAILED', retry ? 'warn' : 'error', { channel: 'sms', attempt: attempt.number })
         await tx.smsAttempt.update({ where: { id: attempt.id }, data: { status: 'FAILED', failure } })
         await tx.smsJob.update({ where: { id: job.id }, data: { status: retry ? 'PENDING' : 'FAILED', failure,
           attempts: attempt.number, ...(retry && { dueAt: new Date(Date.now() + 60000 * 2 ** (attempt.number - 1)) }) } })

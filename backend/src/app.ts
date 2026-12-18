@@ -1,3 +1,4 @@
+import { requestCorrelation } from './logging.js'
 import cors from 'cors'
 import express from 'express'
 import { environment } from './config/environment.js'
@@ -7,6 +8,7 @@ import { apiRouter } from './routes/index.js'
 export const app = express()
 
 app.disable('x-powered-by')
+app.use(requestCorrelation)
 app.use(cors({
   origin: environment.CORS_ORIGINS,
   credentials: true,

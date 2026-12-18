@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { prisma } from '../config/database.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { registerSchema } from '../schemas/auth.js'
@@ -36,8 +37,8 @@ async function seedAdmin() {
 
 try {
   await seedAdmin()
-} catch (error) {
-  console.error('Administrator seed failed:', error instanceof Error ? error.name : 'Unknown error')
+} catch {
+  diagnostic('process', 'ADMIN_SEED_FAILED', 'error')
   process.exitCode = 1
 } finally {
   await prisma.$disconnect()

@@ -31,7 +31,6 @@ stripeRouter.post('/webhook', raw({ type: 'application/json', limit: '512kb' }),
   try {
     await handleStripeEvent(event)
   } catch {
-    console.error('Stripe event processing requires retry.')
     throw new HttpError(503, 'STRIPE_RETRY', 'Stripe event processing is temporarily unavailable.')
   }
   res.status(200).json({ received: true })

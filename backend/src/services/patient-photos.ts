@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { randomUUID } from 'node:crypto'
 import { notifyPatient } from './in-app-notifications.js'
 import { prisma } from '../config/database.js'
@@ -74,7 +75,7 @@ export async function uploadPhoto(patientProfileId: string, adminId: string, dat
       const stored = await prisma.patientPhoto.findUnique({ where: { id }, select: { id: true } })
       if (!stored) await patientPhotoStorage.remove(storageKey)
     } catch {
-      console.warn('Could not reconcile a private photo upload.')
+      diagnostic('storage', 'PATIENT_UPLOAD_FAILED', 'warn')
     }
     throw error
   }

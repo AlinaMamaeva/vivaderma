@@ -1,3 +1,4 @@
+import { diagnostic } from '../logging.js'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../config/database.js'
 import { Prisma } from '../generated/prisma/client.js'
@@ -109,11 +110,11 @@ export async function replaceTreatmentImage(id: string, bytes: Buffer, adminId: 
       const referenced = await prisma.treatment.findUnique({ where: { imageKey }, select: { id: true } })
       if (!referenced) await treatmentImageStorage.remove(imageKey)
     } catch {
-      console.warn('Could not reconcile a treatment image upload.')
+      diagnostic('storage', 'TREATMENT_UPLOAD_FAILED', 'warn')
     }
     throw error
   }
-  if (previous) await treatmentImageStorage.remove(previous).catch(() => console.warn('Could not remove a replaced treatment image.'))
+  if (previous) await treatmentImageStorage.remove(previous).catch(() => diagnostic('storage', 'TREATMENT_CLEANUP_FAILED', 'warn'))
 }
 
 export async function readTreatmentImage(id: string, admin: boolean) {
