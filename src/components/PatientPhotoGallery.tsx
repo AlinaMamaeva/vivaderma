@@ -1,3 +1,4 @@
+import { PrivateImage } from './PrivateImage'
 import { useId, useRef, useState } from 'react'
 import { CalendarDays, Images, ScanLine, SlidersHorizontal, X } from 'lucide-react'
 import { useModalDialog } from '../hooks/useModalDialog'
@@ -10,14 +11,6 @@ import styles from './PatientPhotos.module.scss'
 
 function photoLabel(photo: PatientPhoto) {
   return `${photoTypes[photo.type]} · ${photoAngles[photo.angle]} · ${clinicalDate(photo.photoDate)}`
-}
-
-function PhotoImage({ photo, patientId, large = false }: { photo: PatientPhoto; patientId?: string; large?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  return failed ? <p role="status">Photo could not be loaded.</p> : (
-    <img src={privatePhotoUrl(photo.id, patientId)} loading={large ? 'eager' : 'lazy'}
-      crossOrigin="use-credentials" referrerPolicy="no-referrer" alt={photoLabel(photo)} onError={() => setFailed(true)} />
-  )
 }
 
 function chronological(a: PatientPhoto, b: PatientPhoto) {
@@ -52,7 +45,7 @@ function PhotoDialog({ photos, patientId, close }: { photos: PatientPhoto[]; pat
     <div className={photos.length === 2 ? styles.comparison : styles.single}>
       {comparisonOrder(photos).map((photo) => <figure key={photo.id}>
         <h3>{photoTypes[photo.type]}</h3>
-        <div className={styles.comparisonImage}><PhotoImage photo={photo} patientId={patientId} large /></div>
+        <div className={styles.comparisonImage}><PrivateImage src={privatePhotoUrl(photo.id, patientId)} alt={photoLabel(photo)} /></div>
         <figcaption>
           <PhotoMetadata photo={photo} />
           {photo.description && <p className={styles.description}>{photo.description}</p>}
@@ -125,9 +118,8 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
       {filtered.map((photo) => {
         const chosen = choices.some(({ id }) => id === photo.id)
         return <li key={photo.id} className={styles.tile} data-selected={chosen}>
-          <button className={styles.imageButton} type="button" onClick={() => setPreview([photo.id])} aria-label={`Open photo: ${photoLabel(photo)}`}>
-            <PhotoImage photo={photo} patientId={patientId} />
-          </button>
+          <PrivateImage src={privatePhotoUrl(photo.id, patientId)} alt={photoLabel(photo)}
+            open={() => setPreview([photo.id])} label={`Open photo: ${photoLabel(photo)}`} />
           <div className={styles.cardContent}>
             <div className={styles.badges}>
               <span className={styles.badge} data-label={photo.type}>{photoTypes[photo.type]}</span>

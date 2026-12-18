@@ -8,8 +8,8 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.response.use(undefined, async error => {
   const code = error.response?.data?.error?.code
-  if (code === 'AUTH_REQUIRED' && location.pathname.startsWith('/admin') && error.config?.url !== '/auth/me') {
-    window.dispatchEvent(new Event('staff-expired'))
+  if ((code === 'AUTH_REQUIRED' || code === 'PRIVATE_IDENTITY_CHANGED') && error.config?.url !== '/auth/me') {
+    window.dispatchEvent(new Event('session-check'))
   }
   const actor = error.response?.headers?.['x-step-actor']
   if (!actor || error.response?.status !== 403 || error.config.staffRetried ||

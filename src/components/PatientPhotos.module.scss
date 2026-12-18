@@ -258,3 +258,32 @@
 .messageLink { color: #5e5548; padding: 0.4rem 0.2rem; text-underline-offset: 0.2em; }
 
 .submissionFields { min-width: 0; padding: 0; margin: 0; border: 0; }
+
+.privateImage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  color: #67564a;
+  font-size: 0.875rem;
+}
+
+.tile > .privateImage { height: auto; aspect-ratio: 4 / 3; background: #f3efea; }
+
+.photoFailure {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+
+  button {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid #a8957e;
+    border-radius: 0.5rem;
+    background: white;
+    color: inherit;
+    cursor: pointer;
+  }
+}

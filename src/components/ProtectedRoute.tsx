@@ -17,5 +17,6 @@ export function ProtectedRoute({ role }: { role: UserRole }) {
   }
   if (!user) return <Navigate to="/login" replace />
   if (user.role !== role) return <Navigate to={dashboardPath(user.role)} replace />
-  return <Outlet />
+  // Do not carry a dialog, comparison or form across a verified viewer change.
+  return <Outlet key={JSON.stringify([user.id, user.role, user.staffRole, user.emailVerifiedAt])} />
 }

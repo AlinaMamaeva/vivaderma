@@ -28,26 +28,14 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   useEffect(() => {
     if (patient) return
     let last = 0
-    const expire = () => location.replace('/login?expired=1')
     const activity = (event: Event) => {
       if (!event.isTrusted || document.hidden || Date.now() - last < 30000) return
       last = Date.now()
       void apiClient.post('/auth/staff/activity').catch(() => {})
     }
-    const check = () => {
-      void apiClient.get('/auth/me').then(({ data }) => {
-        if (data.user.id !== user?.id || data.user.staffRole !== role) expire()
-      }).catch(error => { if ([401, 403, 503].includes(error.response?.status)) expire() })
-    }
-    const poll = setInterval(check, 30000)
-    window.addEventListener('focus', check)
-    window.addEventListener('staff-expired', expire)
     window.addEventListener('pointerdown', activity)
     window.addEventListener('keydown', activity)
     return () => {
-      clearInterval(poll)
-      window.removeEventListener('focus', check)
-      window.removeEventListener('staff-expired', expire)
       window.removeEventListener('pointerdown', activity)
       window.removeEventListener('keydown', activity)
     }
