@@ -11,8 +11,8 @@ import type { AuthUser } from '../services/auth.js'
 
 type AdminResponse = Response<unknown, { user: AuthUser }>
 
-export async function getOverview(_req: Request, res: Response) {
-  res.json(await adminOverview())
+export async function getOverview(_req: Request, res: AdminResponse) {
+  res.json(await adminOverview(res.locals.user.id))
 }
 
 export async function getAppointments(req: Request, res: Response) {

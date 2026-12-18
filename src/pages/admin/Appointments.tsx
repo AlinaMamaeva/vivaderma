@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, CircleCheck, CircleX, Clock3, Search } from 'lucide-react'
@@ -67,12 +68,15 @@ function AppointmentTable({ items, timeZone, onSelect }: {
 }
 
 export function AdminAppointments() {
+  const [params] = useSearchParams()
+  const date = params.get('date') ?? ''
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : ''
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<AppointmentStatus | ''>('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const [status, setStatus] = useState<AppointmentStatus | ''>(params.get('status') === 'PENDING' ? 'PENDING' : '')
+  const [from, setFrom] = useState(day)
+  const [to, setTo] = useState(day)
   const [selection, setSelection] = useState<DrawerSelection>()
   const [toast, setToast] = useState<{ message: string }>()
   const filters = { page, limit: rowsPerPage, search: search || undefined, status: status || undefined, from: from || undefined, to: to || undefined }

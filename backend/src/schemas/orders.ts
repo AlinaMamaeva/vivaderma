@@ -34,7 +34,7 @@ export const orderPage = {
   page: z.coerce.number().int().min(1).max(100000).default(1), limit: z.coerce.number().int().min(1).max(48).default(12),
 }
 export const orderFilters = z.strictObject({
-  ...orderPage, search: text(120).optional(), status: z.enum(statuses).optional(), method: method.optional(),
+  ...orderPage, search: text(120).optional(), status: z.union([z.enum(statuses), z.literal('FULFILLMENT')]).optional(), method: method.optional(),
   payment: z.enum(['UNPAID', 'PAID', 'FAILED', 'REFUNDED']).optional(), from: z.iso.date().optional(), to: z.iso.date().optional(),
 }).refine(({ from, to }) => !from || !to || from <= to, 'Invalid date range')
 export const orderTransition = z.strictObject({

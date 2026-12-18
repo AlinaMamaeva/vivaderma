@@ -77,6 +77,9 @@ test('admin access and audited appointment, message, and callback changes', asyn
     }
 
     const initial = await read('/admin/dashboard')
+    assert.equal(new Date(initial.asOf).toISOString(), initial.asOf)
+    assert.ok(initial.timeZone)
+    assert.doesNotThrow(() => new Intl.DateTimeFormat('en-US', { timeZone: initial.timeZone }))
     const { days } = await read('/appointments/availability?treatmentId=customized')
     const day = days.find(({ slots }) => slots.filter(({ available }) => available).length >= 4)
     assert.ok(day)
@@ -90,7 +93,14 @@ test('admin access and audited appointment, message, and callback changes', asyn
     assert.equal(overview.stats.pendingAppointments, initial.stats.pendingAppointments + 2)
     assert.equal(overview.stats.unreadMessages, initial.stats.unreadMessages + 1)
     assert.equal(overview.stats.pendingCallbacks, initial.stats.pendingCallbacks + 1)
-    assert.ok(overview.messages.some(({ id }) => id === message.id))
+    assert.ok(overview.messages.some(item => item.fullName === 'Synthetic Message' && item.subject === 'General Inquiry'))
+    assert.equal(overview.stats.todayAppointments, overview.schedule.length)
+    assert.ok(overview.messages.length <= 5)
+    assert.doesNotMatch(JSON.stringify(overview), /"(id|email|phone|content|message|patientProfileId|adminId)":/)
+    assert.equal(overview.stats.unreadPatientMessages, 0)
+    assert.equal(overview.stats.ordersToFulfill, await prisma.order.count({
+      where: { paymentStatus: 'PAID', status: { in: ['CONFIRMED', 'PROCESSING', 'READY_FOR_PICKUP', 'SHIPPED'] } },
+    }))
 
     const list = await read('/admin/appointments?status=PENDING&limit=1&search=' + tag)
     assert.equal(list.items.length, 1)

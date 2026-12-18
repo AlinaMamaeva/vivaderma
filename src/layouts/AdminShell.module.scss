@@ -261,3 +261,20 @@
 @media (min-width: 48rem) and (max-height: 46rem) {
   .shell[data-area='patient'][data-collapsed='true'] .sidebar { position: static; }
 }
+
+.backToDashboard,
+.backToDashboard:visited {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-bottom: 1rem;
+  padding: .55rem .85rem;
+  border: 1px solid #ded5ca;
+  border-radius: 1.25rem;
+  background: white;
+  color: #604f40;
+  font: 550 .875rem/1.4 var(--font-sans, sans-serif);
+  text-decoration: none;
+
+  &:hover { background: #efeae4; border-color: #c5b6a5; }
+}

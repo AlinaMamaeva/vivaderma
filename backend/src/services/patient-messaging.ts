@@ -108,14 +108,27 @@ function unreadBy(actor: Actor): Prisma.MessageWhereInput {
   return { senderRole: { not: actor.role }, receipts: { none: { userId: actor.id } } }
 }
 
+const eligibleConversations = Prisma.sql`
+  FROM patient_conversations c
+  JOIN patient_profiles p ON p.id = c.patient_profile_id AND p.user_id = c.patient_user_id
+  JOIN users u ON u.id = p.user_id AND u.role = 'PATIENT'
+  JOIN messaging_verifications v ON v.patient_profile_id = p.id AND v.linked_user_id = u.id AND v.verified_at IS NOT NULL`
+
+export async function unreadPatientMessageCount(tx: Prisma.TransactionClient, adminId: string) {
+  const [row] = await tx.$queryRaw<{ total: number }[]>`
+    SELECT count(*)::int AS total ${eligibleConversations}
+    JOIN patient_messages m ON m.conversation_id = c.id
+    WHERE m.sender_role = 'PATIENT' AND NOT EXISTS (
+      SELECT 1 FROM message_read_receipts r WHERE r.message_id = m.id AND r.user_id = ${adminId}::uuid
+    )`
+  return row.total
+}
+
 export function listConversations(actor: Actor, page: number, limit: number, search?: string, unreadOnly = false) {
   return prisma.$transaction(async (tx) => {
     // Apply account pinning before counts and pagination.
     const eligibleJoin = Prisma.sql`
-      FROM patient_conversations c
-      JOIN patient_profiles p ON p.id = c.patient_profile_id AND p.user_id = c.patient_user_id
-      JOIN users u ON u.id = p.user_id AND u.role = 'PATIENT'
-      JOIN messaging_verifications v ON v.patient_profile_id = p.id AND v.linked_user_id = u.id AND v.verified_at IS NOT NULL
+      ${eligibleConversations}
       WHERE u.full_name ILIKE ${'%' + (search ?? '') + '%'}
       ${unreadOnly ? Prisma.sql`AND EXISTS (
         SELECT 1 FROM patient_messages m

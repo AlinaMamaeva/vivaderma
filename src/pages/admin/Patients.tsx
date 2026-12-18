@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Search, UserRound, UserRoundCheck, Users } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { getAdminPatients } from '../../services/api/patients'
 import type { PatientAccountFilter, PatientDirectoryStats, PatientListRow } from '../../types/patients'
-import { AdminFeedback, Pagination, rowsPerPage } from './AdminUi'
+import { ShopPagination } from '../../components/ShopPagination'
+import { AdminFeedback, rowsPerPage } from './AdminUi'
 import { AdminActionMenu, InitialsAvatar, PatientAccountBadge, WorkspaceMetrics } from './AdminWorkspace'
 import shared from './AdminWorkspace.module.scss'
 import styles from './Patients.module.scss'
@@ -61,7 +62,9 @@ export function AdminPatients() {
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [account, setAccount] = useState<PatientAccountFilter | ''>('')
+  const [params] = useSearchParams()
+  const [account, setAccount] = useState<PatientAccountFilter | ''>(params.get('account') === 'registered' ? 'registered' : '')
+  const offset = (page - 1) * rowsPerPage
   const filters = { page, limit: rowsPerPage, search: search || undefined, account: account || undefined }
   const query = useQuery({
     queryKey: ['admin', 'patients', filters],
@@ -123,7 +126,11 @@ export function AdminPatients() {
             <h2>{filtered ? 'No matching patients' : 'No patients yet'}</h2>
             {filtered && <button type="button" className={shared.secondary} onClick={clear}>Clear filters</button>}
           </div>}
-        {data.total > rowsPerPage && <div className={shared.pagination}><Pagination page={page} total={data.total} onPage={setPage} /></div>}
+        {data.total > rowsPerPage && <div className={styles.paging}>
+          <span role="status">Showing {offset + 1}–{offset + data.items.length} of {data.total} patients</span>
+          <ShopPagination numbered iconOnly label="Patient pages" pageSize={rowsPerPage}
+            page={page} total={data.total} onPage={setPage} />
+        </div>}
       </>}
     </section>
   </div>

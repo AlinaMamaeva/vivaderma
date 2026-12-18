@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ChevronRight, Clock3, Phone, PhoneIncoming, Search, X } from 'lucide-react'
@@ -90,7 +91,8 @@ function RequestDialog({ item, close }: { item: AdminCallback; close: () => void
 
 export function AdminCallbacks() {
   const [page, setPage] = useState(1)
-  const [status, setStatus] = useState<Filter>('all')
+  const [params] = useSearchParams()
+  const [status, setStatus] = useState<Filter>(params.get('status') === 'PENDING' ? 'PENDING' : 'all')
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState<AdminCallback | null>(null)

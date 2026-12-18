@@ -18,7 +18,9 @@ const metrics = [
 export function AdminOrders() {
   const [params, setParams] = useSearchParams()
   const id = params.get('order')
-  const [filters, setFilters] = useState(initial)
+  const [filters, setFilters] = useState(() => params.get('status') === 'FULFILLMENT'
+    ? { ...initial, status: 'FULFILLMENT' }
+    : params.get('payment') === 'PAID' ? { ...initial, payment: 'PAID' } : initial)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const invalid = !!filters.to && filters.from > filters.to
@@ -72,8 +74,8 @@ export function AdminOrders() {
     </div>)}</dl>
     <section className={ui.panel} aria-label="Order management">
       <div className={ui.tabs} role="group" aria-label="Order status">
-        {['', ...orderStatuses].map(status => <button key={status} aria-pressed={filters.status === status}
-          onClick={() => apply({ status })}>{status ? statusLabel(status) : 'All orders'}</button>)}
+        {['', 'FULFILLMENT', ...orderStatuses].map(status => <button key={status} aria-pressed={filters.status === status}
+          onClick={() => apply({ status })}>{status === 'FULFILLMENT' ? 'Orders to Fulfill' : status ? statusLabel(status) : 'All orders'}</button>)}
       </div>
       <form className={ui.filters} role="search" onSubmit={event => { event.preventDefault(); apply({}) }}>
         <label className={ui.search}>Search orders

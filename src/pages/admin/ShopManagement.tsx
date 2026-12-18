@@ -1,7 +1,7 @@
 import { AssistedTextarea } from '../../components/WritingAssistant'
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useBlocker } from 'react-router'
+import { Link, useBlocker, useSearchParams } from 'react-router'
 import { isAxiosError } from 'axios'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArrowLeft, ArrowRight, ExternalLink, Box, CircleCheck, Package, PackageOpen, Pencil, Plus, Search, Tags, TriangleAlert, ChevronDown, ImagePlus, ImageUp, Star, Trash2, X, type LucideIcon } from 'lucide-react'
@@ -718,7 +718,12 @@ function Catalog({ categories, inventory, select, add, requestDelete }: {
   categories: ProductCategory[]; inventory: boolean; select: (id: string) => void; add: () => void
   requestDelete: (product: DeleteTarget, trigger: HTMLButtonElement) => void
 }) {
-  const [filters, setFilters] = useState(emptyFilters)
+  const [paramsFromUrl] = useSearchParams()
+  const [filters, setFilters] = useState(() => ({
+    ...emptyFilters,
+    status: paramsFromUrl.get('status') === 'ACTIVE' ? 'ACTIVE' : '',
+    stock: paramsFromUrl.get('stock') === 'low' ? 'low' : '',
+  }))
   const params = { ...filters, search: filters.search.trim() || undefined, categoryId: filters.categoryId || undefined,
     status: filters.status || undefined, stock: filters.stock || undefined }
   const list = useQuery({ queryKey: [...adminShopKey, 'list', params], queryFn: ({ signal }) => getAdminProducts(params, signal) })
@@ -812,7 +817,8 @@ export function AdminShop() {
   const deleteTrigger = useRef<HTMLButtonElement>(null)
   const [tab, setTab] = useState<typeof tabs[number]>('Products')
   const [publication, setPublication] = useState<Publication>()
-  const [selected, setSelected] = useState<string>()
+  const [params] = useSearchParams()
+  const [selected, setSelected] = useState<string | undefined>(params.get('action') === 'add' ? '' : undefined)
   const [notice, setNotice] = useState('')
   const noticeRef = useRef<HTMLParagraphElement>(null)
   const editorHeading = useRef<HTMLDivElement>(null)

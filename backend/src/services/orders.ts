@@ -307,11 +307,16 @@ export async function adminOrder(id: string) {
   return order
 }
 
+const fulfillmentStatuses: OrderStatus[] = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'READY_FOR_PICKUP']
+
+export const ordersToFulfill = { paymentStatus: 'PAID', status: { in: fulfillmentStatuses } } satisfies Prisma.OrderWhereInput
+
 export async function listAdminOrders(input: OrderFilters) {
   const { page, limit, search, status, payment, method, from, to } = input
   const contains = search ? { contains: search, mode: 'insensitive' as const } : undefined
   const where = {
-    status, paymentStatus: payment, method,
+    status: status === 'FULFILLMENT' ? undefined : status, paymentStatus: payment, method,
+    AND: status === 'FULFILLMENT' ? ordersToFulfill : undefined,
     OR: contains ? [{ number: contains }, { fullName: contains }, { email: contains }] : undefined,
     createdAt: { gte: from ? new Date(from) : undefined, lt: to ? new Date(Date.parse(to) + 86_400_000) : undefined },
   }
@@ -319,7 +324,7 @@ export async function listAdminOrders(input: OrderFilters) {
     prisma.order.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: { ...summaryFields, items: false, fullName: true, email: true } }),
     prisma.order.count({ where }), prisma.order.count(), prisma.order.count({ where: { status: 'PENDING_PAYMENT' } }),
-    prisma.order.count({ where: { status: { in: ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'READY_FOR_PICKUP'] } } }),
+    prisma.order.count({ where: ordersToFulfill }),
     prisma.order.count({ where: { status: 'COMPLETED' } }),
   ], { isolationLevel: 'RepeatableRead' })
   return { items, total, stats: { all, awaitingPayment, fulfillment, completed } }

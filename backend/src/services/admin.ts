@@ -1,3 +1,7 @@
+import { clinicTimeZone } from './clinic-schedule.js'
+import { unreadPatientMessageCount } from './patient-messaging.js'
+import { ordersToFulfill } from './orders.js'
+import { stockFilters } from './shop.js'
 import { smsReminder } from './sms-queue.js'
 import { bookingSettings } from '../config/booking.js'
 import { notifyPatient } from './in-app-notifications.js'
@@ -11,32 +15,42 @@ const appointmentDetails = {
   id: true, clientName: true, email: true, phone: true, startsAt: true, endsAt: true,
   status: true, treatmentName: true, treatmentPriceCents: true, treatmentDuration: true,
 } as const
-const schedulePreview = { id: true, clientName: true, startsAt: true, status: true, treatmentName: true } as const
+const schedulePreview = { clientName: true, startsAt: true, status: true, treatmentName: true } as const
 const messagePreview = { id: true, fullName: true, email: true, subject: true, createdAt: true, isRead: true } as const
 
 function pageArgs({ page, limit }: { page: number; limit: number }) {
   return { skip: (page - 1) * limit, take: limit }
 }
 
-export async function adminOverview() {
-  const date = new Date(clinicDateKey(new Date()) + 'T00:00:00.000Z')
-  const today = { appointmentDate: date, status: { not: 'CANCELLED' } } satisfies Prisma.AppointmentWhereInput
-  const [todayAppointments, pendingAppointments, registeredPatients, unreadMessages, pendingCallbacks, schedule, messages] =
-    await prisma.$transaction([
-      prisma.appointment.count({ where: today }),
-      prisma.appointment.count({ where: { status: 'PENDING' } }),
-      prisma.user.count({ where: { role: 'PATIENT' } }),
-      prisma.contactMessage.count({ where: { isRead: false } }),
-      prisma.customerRequest.count({ where: { kind: 'callback', callbackStatus: 'PENDING' } }),
-      prisma.appointment.findMany({ where: today, select: schedulePreview, orderBy: { startsAt: 'asc' } }),
-      prisma.contactMessage.findMany({ select: messagePreview, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 5 }),
-    ])
-  return {
-    timeZone: bookingSettings.timeZone,
-    stats: { todayAppointments, pendingAppointments, registeredPatients, unreadMessages, pendingCallbacks },
-    schedule: schedule.map(({ treatmentName, ...item }) => ({ ...item, treatment: { name: treatmentName } })),
-    messages,
-  }
+export function adminOverview(adminId: string) {
+  return prisma.$transaction(async tx => {
+    const timeZone = await clinicTimeZone(tx)
+    const asOf = new Date()
+    const appointmentDate = new Date(clinicDateKey(asOf, timeZone) + 'T00:00:00Z')
+    const schedule = await tx.appointment.findMany({
+      where: { appointmentDate, status: { not: 'CANCELLED' } },
+      select: schedulePreview, orderBy: { startsAt: 'asc' },
+    })
+    const messages = await tx.contactMessage.findMany({
+      select: { fullName: true, subject: true, createdAt: true, isRead: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 5,
+    })
+    const stats = {
+      todayAppointments: schedule.length,
+      pendingAppointments: await tx.appointment.count({ where: { status: 'PENDING' } }),
+      registeredPatients: await tx.patientProfile.count({ where: { retiredAt: null, userId: { not: null } } }),
+      unreadMessages: await tx.contactMessage.count({ where: { isRead: false } }),
+      pendingCallbacks: await tx.customerRequest.count({ where: { kind: 'callback', callbackStatus: 'PENDING' } }),
+      unreadPatientMessages: await unreadPatientMessageCount(tx, adminId),
+      ordersToFulfill: await tx.order.count({ where: ordersToFulfill }),
+      activeProducts: await tx.product.count({ where: { status: 'ACTIVE' } }),
+      lowStockProducts: await tx.product.count({ where: stockFilters.low }),
+    }
+    return {
+      timeZone, asOf, stats, messages,
+      schedule: schedule.map(({ treatmentName, ...item }) => ({ ...item, treatment: { name: treatmentName } })),
+    }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
 function serializeAppointment({ treatmentName, ...item }: Prisma.AppointmentGetPayload<{ select: typeof appointmentDetails }>) {
