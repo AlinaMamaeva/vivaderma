@@ -35,3 +35,4 @@ CREATE INDEX "callback_notifications_channel_accepted_at_next_attempt_at_idx" ON
 
 -- AddForeignKey
 ALTER TABLE "callback_notifications" ADD CONSTRAINT "callback_notifications_request_id_fkey" FOREIGN KEY ("request_id") REFERENCES "customer_requests"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
