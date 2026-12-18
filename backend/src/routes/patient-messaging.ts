@@ -1,3 +1,4 @@
+import { gate } from '../middleware/staff.js'
 import { Router, json, type RequestHandler } from 'express'
 import { authRateLimit, requireAuth, requireTrustedOrigin } from '../middleware/auth.js'
 import { limitRecordingWork, readRecording } from '../middleware/voice-upload.js'
@@ -22,7 +23,7 @@ const verificationLimit = authRateLimit(20, 10 * 60_000)
 
 adminMessagingRouter.use(identity)
 accountMessagingRouter.use(identity)
-inAppNotificationsRouter.use(requireAuth, identity)
+inAppNotificationsRouter.use(requireAuth, gate, identity)
 
 adminMessagingRouter.get('/patients', async (req, res) => {
   const { page, limit, search } = messagingSearch.parse(req.query)
@@ -33,7 +34,7 @@ adminMessagingRouter.get('/patients/:patientId', async (req, res) => {
 })
 adminMessagingRouter.post('/patients/:patientId/verify', ...write, verificationLimit, async (req, res) => {
   const { code } = messagingCodeInput.parse(req.body)
-  res.json(await verifyMessagingAccount(messageUuid.parse(req.params.patientId), res.locals.user.id, code))
+  res.json(await verifyMessagingAccount(messageUuid.parse(req.params.patientId), res.locals.user.id, code, res.locals.sessionId))
 })
 adminMessagingRouter.post('/patients/:patientId/conversation', ...write, async (req, res) => {
   res.status(201).json(await startConversation(messageUuid.parse(req.params.patientId), res.locals.user.id))

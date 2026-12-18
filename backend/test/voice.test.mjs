@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -52,7 +53,7 @@ test('admin dictation validates audio, gates providers and saves only explicit m
   const patientEmail = `voice-patient-${randomUUID()}@example.test`
   async function request(path, expected, { cookie, data, requestOrigin = origin, identity } = {}) {
     const multipart = data instanceof FormData
-    const res = await fetch(base + path, {
+    const res = await staffFetch(base + path, {
       method: data === undefined ? 'GET' : 'POST',
       headers: {
         Origin: requestOrigin, ...(cookie && { Cookie: cookie }),

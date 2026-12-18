@@ -12,6 +12,27 @@ import settingsStyles from './AccountSettings.module.scss'
 
 const styles = { ...baseStyles, ...settingsStyles }
 
+import { apiClient } from '../../services/api/client'
+import { showCodes } from '../../services/api/staff'
+
+function StaffSecurity() {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  return <section className="staff-security"><h2>Two-step verification</h2>
+    <p>Your authenticator is connected. Replacing recovery codes invalidates all previous codes and signs out other sessions.</p>
+    <button type="button" disabled={busy} onClick={async () => {
+      if (busy) return
+      setBusy(true)
+      setMessage('')
+      try {
+        const { data } = await apiClient.post('/auth/staff/codes')
+        await showCodes(data.recoveryCodes)
+        setMessage('New recovery codes saved.')
+      } catch { setMessage('Could not confirm replacement. Check your connection and try again.') }
+      finally { setBusy(false) }
+    }}>{busy ? 'Verifying…' : 'Replace recovery codes'}</button><p role="status">{message}</p></section>
+}
+
 export function AccountSecurity() {
   const { user } = useAuth()
   return user ? <SecurityForAccount key={user.id} user={user} /> : null
@@ -103,6 +124,7 @@ function SecurityForAccount({ user }: { user: AuthUser }) {
 
   return <div className={styles.page}>
     <header className={styles.intro}><h1>Account Security</h1><p>Manage how you verify and protect your account.</p></header>
+    {!patient && <StaffSecurity />}
     <div className={styles.cards}>
       <section className={styles.card}>
         <CardHeading icon={Mail} title="Email Verification" description="Confirm that you have access to your account email address." />

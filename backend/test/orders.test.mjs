@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -43,7 +44,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
   let categoryId
   let adminId
   let previous
-  const request = (path, { method = 'GET', data, cookie, token, requestOrigin = origin } = {}) => fetch(base + path, {
+  const request = (path, { method = 'GET', data, cookie, token, requestOrigin = origin } = {}) => staffFetch(base + path, {
     method,
     headers: { Origin: requestOrigin, ...(data && { 'Content-Type': 'application/json' }), ...(cookie && { Cookie: cookie }),
       ...(token && { 'X-Order-Access': token }) },

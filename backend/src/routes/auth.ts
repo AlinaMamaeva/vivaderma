@@ -4,7 +4,9 @@ import { login, logout, me, register } from '../controllers/auth.js'
 import { authRateLimit, requireAuth, requireAuthConfiguration, requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 
+import { staffRouter } from './staff.js'
 export const authRouter = Router()
+authRouter.use('/staff', staffRouter)
 const credentialLimit = authRateLimit(12, 15 * 60_000)
 const sessionLimit = authRateLimit(120, 60_000)
 

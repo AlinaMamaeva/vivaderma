@@ -1,3 +1,4 @@
+import { requireStep } from './staff.js'
 import { randomUUID } from 'node:crypto'
 import type Stripe from 'stripe'
 import { prisma } from '../config/database.js'
@@ -13,10 +14,11 @@ function refundState(status: string | null) {
   return 'PENDING' as const
 }
 
-export async function requestStripeRefund(orderId: string, adminId: string, input: { cents: number; reason: string; requestKey: string }) {
+export async function requestStripeRefund(orderId: string, adminId: string, input: { cents: number; reason: string; requestKey: string }, sessionId: string) {
   const config = stripeConfiguration()
   if (!config.configured) throw new HttpError(503, 'STRIPE_UNAVAILABLE', 'Stripe refunds are unavailable.')
   const refund = await prisma.$transaction(async (tx) => {
+    await requireStep(tx, adminId, sessionId, 'refund')
     const order = await lockOrder(tx, orderId)
     const payment = await tx.payment.findUnique({ where: { orderId } })
     if (!payment || payment.state !== 'PAID' || !payment.stripeIntentId || payment.live !== config.live || !['PAID', 'REFUNDED'].includes(order.paymentStatus)) {

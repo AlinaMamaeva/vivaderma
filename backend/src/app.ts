@@ -12,6 +12,7 @@ app.use(requestCorrelation)
 app.use(cors({
   origin: environment.CORS_ORIGINS,
   credentials: true,
+  exposedHeaders: ['X-Step-Actor'],
 }))
 app.use('/api', (_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store')

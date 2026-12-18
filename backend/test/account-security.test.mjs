@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -28,7 +29,7 @@ test('account links, in-person linking, one-time recovery and server-side sessio
   const emails = ['patient', 'other', 'admin'].map((role) => role + '-' + randomUUID() + '@example.test')
 
   async function request(path, expected, { actor, data, method = data ? 'POST' : 'GET', from = origin } = {}) {
-    const response = await fetch(base + path, { method, headers: { Origin: from,
+    const response = await staffFetch(base + path, { method, headers: { Origin: from,
       ...(actor && { Cookie: actor.cookie, 'X-Private-Identity': actor.id }),
       ...(data && { 'Content-Type': 'application/json' }),
     }, body: data ? JSON.stringify(data) : undefined })

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
 } from 'lucide-react'
-import { Link, matchPath, Outlet, useLocation } from 'react-router'
+import { apiClient } from '../services/api/client'
+import { Navigate, Link, matchPath, Outlet, useLocation } from 'react-router'
 import { NotificationBell } from '../components/NotificationBell'
 import { useAuth } from '../context/AuthContext'
 import { AdminActionMenu, InitialsAvatar } from '../pages/admin/AdminWorkspace'
@@ -19,6 +20,38 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const navId = area + '-navigation'
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
+  const role = user?.staffRole
+  const destinations = role === 'CLINICIAN' ? ['appointments','patients','patient-messages','notifications']
+    : role === 'RECEPTIONIST' ? ['appointments','messages','callbacks'] : role === 'SHOP_MANAGER' ? ['shop','orders'] : []
+  const allowed = (url: string) => patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2])
+  const visible = groups.map(group => ({ ...group, items: group.items.filter(item => allowed(item.to)) })).filter(group => group.items.length)
+  useEffect(() => {
+    if (patient) return
+    let last = 0
+    const expire = () => location.replace('/login?expired=1')
+    const activity = (event: Event) => {
+      if (!event.isTrusted || document.hidden || Date.now() - last < 30000) return
+      last = Date.now()
+      void apiClient.post('/auth/staff/activity').catch(() => {})
+    }
+    const check = () => {
+      void apiClient.get('/auth/me').then(({ data }) => {
+        if (data.user.id !== user?.id || data.user.staffRole !== role) expire()
+      }).catch(error => { if ([401, 403, 503].includes(error.response?.status)) expire() })
+    }
+    const poll = setInterval(check, 30000)
+    window.addEventListener('focus', check)
+    window.addEventListener('staff-expired', expire)
+    window.addEventListener('pointerdown', activity)
+    window.addEventListener('keydown', activity)
+    return () => {
+      clearInterval(poll)
+      window.removeEventListener('focus', check)
+      window.removeEventListener('staff-expired', expire)
+      window.removeEventListener('pointerdown', activity)
+      window.removeEventListener('keydown', activity)
+    }
+  }, [patient, user?.id, role])
   const viewingNotifications = Boolean(matchPath(home + '/notifications', pathname))
   const activeDestination = viewingNotifications ? undefined : groups
     .flatMap(({ items }) => items)
@@ -60,7 +93,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
           ref={mobileToggle} aria-label={`Toggle ${area} navigation`} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={21} aria-hidden="true" /></button>
       </div>
       <nav id={navId} aria-label={navLabel} className={styles.navigation}>
-        {groups.map(({ label, items }) => <div key={label} className={styles.group}>
+        {visible.map(({ label, items }) => <div key={label} className={styles.group}>
           <h2>{label}</h2>
           {items.map(({ label: itemLabel, to, icon: Icon }) => {
             const current = to === activeDestination
@@ -85,7 +118,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
         </button>
         <div className={styles.headerActions}>
           <Link to="/" className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</Link>
-          <NotificationBell />
+          {allowed('/admin/notifications') && <NotificationBell />}
           {user && <AdminActionMenu label={roleLabel + ' account'} triggerClassName={styles.accountButton}
             trigger={<><InitialsAvatar name={user.fullName} /><span>{user.fullName}</span><ChevronDown size={16} aria-hidden="true" /></>}
             items={[
@@ -98,7 +131,8 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
       </header>
       <main className={styles.content}>
         {!patient && <BackToDashboard />}
-        <Outlet />
+        {allowed(pathname) ? <Outlet /> : pathname === '/admin' ? <Navigate replace to={'/admin/' + (destinations[0] ?? 'security')} /> :
+          <section role="alert"><h1>Access restricted</h1><p>Your staff role does not include this page.</p><Link to="/admin">Return to your workspace</Link></section>}
       </main>
     </div>
   </div>

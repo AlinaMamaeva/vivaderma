@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -28,7 +29,7 @@ test('admin access and audited appointment, message, and callback changes', asyn
   let adminCookie
 
   function request(path, { method = 'GET', data, cookie, requestOrigin = origin } = {}) {
-    return fetch(base + path, {
+    return staffFetch(base + path, {
       method,
       headers: {
         ...(cookie ? { Cookie: cookie } : {}),

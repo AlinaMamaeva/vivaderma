@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -24,7 +25,7 @@ test('admin writing assistance isolates resources and preserves explicit save wo
   const password = randomBytes(24).toString('hex')
 
   async function request(path, expected, { actor, data, method = data ? 'POST' : 'GET', from = origin, identity = actor?.id } = {}) {
-    const res = await fetch(api + path, { method, headers: {
+    const res = await staffFetch(api + path, { method, headers: {
       Origin: from, ...(actor && { Cookie: actor.cookie }),
       ...(identity && { 'X-Private-Identity': identity }),
       ...(data && { 'Content-Type': 'application/json' }),

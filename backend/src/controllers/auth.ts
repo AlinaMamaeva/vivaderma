@@ -1,3 +1,5 @@
+import { begin, discardChallenge } from '../services/staff.js'
+import { challengeName, challengeCookie } from '../routes/staff.js'
 import type { Request, Response } from 'express'
 import { authSettings } from '../config/auth.js'
 import { getSessionToken } from '../middleware/auth.js'
@@ -8,6 +10,11 @@ import { loginSchema, registerSchema } from '../schemas/auth.js'
 import { authenticate, issueSession, registerPatient, revokeSession, sessionFromToken, type AuthUser } from '../services/auth.js'
 
 async function signInResponse(req: Request, res: Response, account: AuthUser & { sessionVersion: number }, status: number) {
+  const existing = challengeCookie(req.headers.cookie)
+  if (existing) {
+    await discardChallenge(existing)
+    res.clearCookie(challengeName, authSettings.cookieOptions)
+  }
   const { sessionVersion, ...user } = account
   const jwt = await issueSession(user.id, sessionVersion)
   const guestToken = guestCartToken(req)
@@ -31,14 +38,24 @@ export async function register(req: Request, res: Response) {
 }
 
 export async function login(req: Request, res: Response) {
-  const result = loginSchema.safeParse(req.body)
+  const { enrollment, ...input } = req.body ?? {}
+  const result = loginSchema.safeParse(input)
   if (!result.success) {
     throw new HttpError(400, 'INVALID_LOGIN', 'Enter a valid email and password.')
   }
-  await signInResponse(req, res, await authenticate(result.data), 200)
+  const account = await authenticate(result.data)
+  if (account.role === 'ADMIN') {
+    const { challenge, ...data } = await begin(account.id, account.sessionVersion, typeof enrollment === 'string' ? enrollment : undefined)
+    if (challenge) res.cookie(challengeName, challenge, { ...authSettings.cookieOptions, maxAge: 180000 })
+    res.set('Cache-Control', 'no-store').status(202).json(data)
+    return
+  }
+  await signInResponse(req, res, account, 200)
 }
 
 export async function logout(req: Request, res: Response) {
+  await discardChallenge(challengeCookie(req.headers.cookie))
+  res.clearCookie(challengeName, authSettings.cookieOptions)
   const session = await sessionFromToken(getSessionToken(req.headers.cookie))
   if (session) await revokeSession(session.id)
   res.clearCookie(authSettings.cookieName, authSettings.cookieOptions)

@@ -1,3 +1,4 @@
+import { requireStep } from './staff.js'
 import { bookingSettings } from '../config/booking.js'
 import { prisma } from '../config/database.js'
 import type { Prisma } from '../generated/prisma/client.js'
@@ -103,8 +104,9 @@ function recordProfileChange(tx: Prisma.TransactionClient, recordId: string, adm
   })
 }
 
-export function updateAdminProfile(id: string, input: AdminProfileInput, adminId: string) {
+export function updateAdminProfile(id: string, input: AdminProfileInput, adminId: string, sessionId: string) {
   return prisma.$transaction(async (tx) => {
+    await requireStep(tx, adminId, sessionId, 'identity')
     // Serialize admin edits so audit metadata describes the version actually changed.
     await tx.$queryRaw`SELECT id FROM patient_profiles WHERE id = ${id}::uuid FOR UPDATE`
     const current = await tx.patientProfile.findUnique({ where: { id }, select: profileSelect })

@@ -1,0 +1,14 @@
+.staff-check, .staff-security {
+  background: #fffdfb; color: #51433c; border: 1px solid #e1d6cc; border-radius: 20px;
+  padding: clamp(18px, 4vw, 30px); line-height: 1.55; overflow-wrap: anywhere;
+  h2 { font: 500 1.65rem/1.22 Georgia,serif; margin: 0 0 12px; }
+  p { margin: 8px 0; }
+  [role=alert] { color: #8d362c; }
+  img { display:block; max-width: 100%; width: 210px; margin:auto; }
+  code { display:block; padding:4px; font-size: .88rem; }
+  input, button { box-sizing:border-box; width:100%; min-height:44px; margin-top:10px; padding:10px; border:1px solid #c7b3a4; border-radius:12px; font:inherit; background:white; color:inherit; }
+  button { cursor:pointer; }
+  button[type=submit], &.staff-security button { background:#795e50; color:white; }
+  :focus-visible { outline:3px solid #997458; outline-offset:3px; }
+}
+.staff-check { width:min(420px,92vw); max-height:90dvh; margin:auto; box-sizing:border-box; &::backdrop { background:#35291e75; } }

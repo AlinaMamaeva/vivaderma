@@ -1,3 +1,4 @@
+import { staffFetch } from './helpers/staff-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -27,7 +28,7 @@ test('clinical publication privacy, historical versions, and concurrent care pla
   let appointmentId
 
   function request(path, { method = 'GET', data, cookie, requestOrigin = origin } = {}) {
-    return fetch(base + path, {
+    return staffFetch(base + path, {
       method, headers: {
         Origin: requestOrigin,
         ...(cookie ? { Cookie: cookie } : {}),

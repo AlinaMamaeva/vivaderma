@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router'
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getCurrentUser, registerAccount, signIn, signOut } from '../services/api/auth'
@@ -31,6 +32,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 30_000,
   })
 
+  const location = useLocation()
+  useEffect(() => () => { window.dispatchEvent(new Event('staff-close')) }, [location.key])
   const previousIdentity = useRef<string | null>(null)
   useEffect(() => {
     if (session.data === undefined) return
@@ -39,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     previousIdentity.current = identity
     if (previous !== identity) client.removeQueries({ queryKey: cartKey, predicate: ({ queryKey }) => queryKey[1] !== identity })
     if (previous && previous !== identity) {
+      window.dispatchEvent(new Event('staff-close'))
       client.removeQueries({
         predicate: ({ queryKey }) => queryKey[0] === 'admin' || queryKey[0] === 'payment-status' || (['sms', 'writing', 'account-security'].includes(String(queryKey[0])) && queryKey[1] === previous) || queryKey[0] === messagesKey[0] || queryKey[0] === notificationsKey[0] || (queryKey[0] === 'account' && queryKey[1] === previous),
       })

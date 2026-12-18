@@ -1,3 +1,4 @@
+import { requireStep } from './staff.js'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { authSigningKey } from '../config/auth.js'
@@ -58,9 +59,10 @@ export async function findPendingMockInvitations(email: string) {
   return invitations.filter(currentAccountDigest)
 }
 
-export async function sendInvitation(patientId: string, adminId: string, resend: boolean, language: 'en' | 'ru') {
+export async function sendInvitation(patientId: string, adminId: string, resend: boolean, language: 'en' | 'ru', sessionId: string) {
   if (accountEmailMode() === 'disabled') throw new HttpError(503, 'EMAIL_UNAVAILABLE', 'Account email is unavailable.')
   await prisma.$transaction(async (tx) => {
+    await requireStep(tx, adminId, sessionId, 'identity')
     await tx.$queryRaw`SELECT id FROM patient_profiles WHERE id = ${patientId}::uuid FOR UPDATE`
     const patient = await tx.patientProfile.findUnique({ where: { id: patientId }, select: details })
     if (!patient || patient.retiredAt) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient not found.')
@@ -79,8 +81,9 @@ export async function sendInvitation(patientId: string, adminId: string, resend:
   return patientInvitations(patientId)
 }
 
-export async function revokeInvitation(patientId: string, id: string, adminId: string) {
+export async function revokeInvitation(patientId: string, id: string, adminId: string, sessionId: string) {
   await prisma.$transaction(async (tx) => {
+    await requireStep(tx, adminId, sessionId, 'identity')
     await tx.$queryRaw`SELECT id FROM patient_profiles WHERE id = ${patientId}::uuid FOR UPDATE`
     const result = await tx.accountAction.updateMany({
       where: { id, patientId, kind: 'INVITE', state: { in: ['PENDING', 'ACCEPTED'] }, linkedAt: null },
@@ -133,8 +136,9 @@ export async function issueInvitationCode(userId: string, id: string) {
   })
 }
 
-export async function approveInvitationLink(patientId: string, id: string, code: string, adminId: string) {
+export async function approveInvitationLink(patientId: string, id: string, code: string, adminId: string, sessionId: string) {
   await prisma.$transaction(async (tx) => {
+    await requireStep(tx, adminId, sessionId, 'identity')
     const action = await tx.accountAction.findUnique({ where: { id } })
     if (!action?.userId || action.patientId !== patientId || action.kind !== 'INVITE') throw invalidAccountLink()
     const userId = action.userId

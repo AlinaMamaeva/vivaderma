@@ -37,8 +37,17 @@ customerOrdersRouter.get('/:id', async (req, res) => {
   res.json(await customerOrder(shopId.parse(req.params.id), res.locals.user.id))
 })
 
-adminOrdersRouter.get('/orders', async (req, res) => { res.json(await listAdminOrders(orderFilters.parse(req.query))) })
-adminOrdersRouter.get('/orders/:id', async (req, res) => { res.json(await adminOrder(shopId.parse(req.params.id))) })
+adminOrdersRouter.get('/orders', async (req, res) => {
+  const page = await listAdminOrders(orderFilters.parse(req.query))
+  res.json(res.locals.user.staffRole === 'SHOP_MANAGER'
+    ? { ...page, items: page.items.map(item => ({ ...item, payment: null })) } : page)
+})
+adminOrdersRouter.get('/orders/:id', async (req, res) => {
+  const order = await adminOrder(shopId.parse(req.params.id))
+  if (res.locals.user.staffRole !== 'SHOP_MANAGER') return res.json(order)
+  const history = order.history.map(({ id, status, payment, createdAt }) => ({ id, status, payment, createdAt }))
+  return res.json({ ...order, payment: null, history })
+})
 adminOrdersRouter.patch('/orders/:id/status', ...edit, async (req, res) => {
   const id = shopId.parse(req.params.id)
   const input = orderTransition.parse(req.body)

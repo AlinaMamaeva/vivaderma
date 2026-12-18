@@ -207,7 +207,7 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
 
 export function WritingAssistant(props: Omit<ComponentProps<typeof Editor>, 'userId'>) {
   const { user } = useAuth()
-  if (user?.role !== 'ADMIN') return null
+  if (user?.staffRole !== 'OWNER') return null
   return <Editor key={[user.id, props.scope.context, props.scope.patientId, props.scope.id].join(':')} userId={user.id} {...props} />
 }
 
