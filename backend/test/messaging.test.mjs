@@ -15,7 +15,7 @@ test('verified private conversations, durable alerts, ownership and isolation', 
   const origin = 'https://vivaderma.example.test'
   Object.assign(process.env, {
     DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL, CORS_ORIGINS: origin, AUTH_COOKIE_SECURE: 'true',
-    AUTH_JWT_SECRET: randomBytes(32).toString('hex'), PATIENT_PHOTO_DIR: photoDir,
+    AUTH_JWT_SECRET: randomBytes(32).toString('hex'), PATIENT_PHOTO_DIR: photoDir, PRIVATE_PHOTO_WRITES: 'integrity-v1',
   })
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')

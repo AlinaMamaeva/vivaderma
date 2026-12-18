@@ -1,4 +1,6 @@
-import { diagnostic } from '../logging.js'
+import { sessionFromToken } from './auth.js'
+import { permits } from '../middleware/staff.js'
+import { clinicalKey, sameUpload } from '../storage/private.js'
 import { randomUUID } from 'node:crypto'
 import { notifyPatient } from './in-app-notifications.js'
 import { prisma } from '../config/database.js'
@@ -54,32 +56,35 @@ export async function uploadPhoto(patientProfileId: string, adminId: string, dat
   }
   const clean = await sanitizePhoto(bytes)
   const id = randomUUID()
-  const storageKey = randomUUID() + '.webp'
-  await patientPhotoStorage.put(storageKey, clean)
-  try {
-    await prisma.$transaction(async (tx) => {
-      await tx.patientPhoto.create({
-        data: {
-          ...data, id, patientProfileId, adminId, storageKey, photoDate: new Date(data.photoDate + 'T00:00:00.000Z'),
-        },
-        select: { id: true },
-      })
-      await tx.adminStatusChange.create({
-        data: { resource: 'PATIENT_PHOTO', recordId: id, adminId, previousStatus: 'NONE', nextStatus: 'DRAFT' },
-        select: { id: true },
-      })
+  const storageKey = clinicalKey(clean, bytes)
+  // Publish last. Never unlink a final object on an ambiguous commit.
+  return prisma.$transaction(async (tx) => {
+    // Serialize exact retries on this patient. Different dates, views or visits remain distinct.
+    await tx.$queryRaw`SELECT id FROM patient_profiles WHERE id = ${patientProfileId}::uuid FOR UPDATE`
+    const photoDate = new Date(data.photoDate + 'T00:00:00.000Z')
+    const prior = await tx.patientPhoto.findMany({
+      where: { patientProfileId, adminId, photoDate, angle: data.angle, type: data.type,
+        visitRecordId: data.visitRecordId ?? null, description: data.description ?? null, submission: null },
+      select: { id: true, storageKey: true },
     })
-  } catch (error) {
-    // Keep the file if the outcome of the database commit cannot be established.
-    try {
-      const stored = await prisma.patientPhoto.findUnique({ where: { id }, select: { id: true } })
-      if (!stored) await patientPhotoStorage.remove(storageKey)
-    } catch {
-      diagnostic('storage', 'PATIENT_UPLOAD_FAILED', 'warn')
+    const duplicate = prior.find(row => sameUpload(row.storageKey, clean, bytes))
+    if (duplicate) {
+      await patientPhotoStorage.get(duplicate.storageKey)
+      return { id: duplicate.id }
     }
-    throw error
-  }
-  return { id }
+    await tx.patientPhoto.create({
+      data: {
+        ...data, id, patientProfileId, adminId, storageKey, photoDate,
+      },
+      select: { id: true },
+    })
+    await tx.adminStatusChange.create({
+      data: { resource: 'PATIENT_PHOTO', recordId: id, adminId, previousStatus: 'NONE', nextStatus: 'DRAFT' },
+      select: { id: true },
+    })
+    await patientPhotoStorage.put(storageKey, clean)
+    return { id }
+  })
 }
 
 export async function publishPhoto(patientProfileId: string, adminId: string, id: string) {
@@ -104,10 +109,11 @@ export async function publishPhotoDraft(tx: Prisma.TransactionClient, patientPro
   await notifyPatient(tx, patientProfileId, { type: 'PRIVATE_PHOTO_PUBLISHED', eventKey: 'photo-published:' + id, resourceId: id })
 }
 
-export async function storedBytes(photo: { storageKey: string } | null) {
+export async function storedBytes(photo: { storageKey: string; imageHash?: string; submission?: { imageHash: string } | null } | null) {
   if (!photo) throw missing()
   try {
-    return await patientPhotoStorage.get(photo.storageKey)
+    const bytes = await patientPhotoStorage.get(photo.storageKey, photo.imageHash ?? photo.submission?.imageHash)
+    return { bytes, key: photo.storageKey }
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') throw missing()
     throw error
@@ -116,12 +122,32 @@ export async function storedBytes(photo: { storageKey: string } | null) {
 
 export async function adminPhotoContent(patientProfileId: string, id: string) {
   return storedBytes(await prisma.patientPhoto.findFirst({
-    where: { id, patientProfileId }, select: { storageKey: true },
+    where: { id, patientProfileId }, select: { storageKey: true, submission: { select: { imageHash: true } } },
   }))
 }
 
 export async function patientPhotoContent(userId: string, id: string) {
   return storedBytes(await prisma.patientPhoto.findFirst({
-    where: { id, status: 'PUBLISHED', patient: { userId } }, select: { storageKey: true },
+    where: { id, status: 'PUBLISHED', patient: { userId } }, select: { storageKey: true, submission: { select: { imageHash: true } } },
   }))
+}
+
+// Recheck the original session and the exact record-to-object binding after file I/O.
+// No lock spans the network response. Revocation cannot recall a response already admitted.
+export async function confirmDelivery(token: string | undefined, id: string, key: string,
+  submission: boolean, patientProfileId?: string) {
+  const session = await sessionFromToken(token)
+  if (!session) throw new HttpError(401, 'AUTH_REQUIRED', 'Please sign in to continue.')
+  const { user } = session
+  const staff = patientProfileId !== undefined
+  if (staff ? user.role !== 'ADMIN' || !('staffRole' in user) || !user.staffRole || !permits(user.staffRole, 'care')
+    : user.role !== 'PATIENT' || !user.emailVerifiedAt) throw missing()
+  const patient = staff ? { id: patientProfileId } : {
+    userId: user.id, retiredAt: null, messagingVerification: { linkedUserId: user.id, verifiedAt: { not: null } },
+  }
+  const where = { id, storageKey: key, patient }
+  const ok = submission
+    ? await prisma.patientPhotoSubmission.count({ where: { ...where, submittedById: staff ? undefined : user.id } })
+    : await prisma.patientPhoto.count({ where: { ...where, status: staff ? undefined : 'PUBLISHED' } })
+  if (!ok) throw missing()
 }
