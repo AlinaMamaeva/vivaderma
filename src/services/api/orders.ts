@@ -42,7 +42,7 @@ const admin = '/admin/orders'
 const headers = (identity?: string) => ({ 'X-Cart-Identity': identity ?? 'guest' })
 
 export async function getCheckoutOptions(signal: AbortSignal) {
-  return (await apiClient.get<{ shippingEnabled: boolean; pickupEnabled: boolean; development: boolean; stripe?: boolean }>(goods + '/options', { signal })).data
+  return (await apiClient.get<Pick<ShippingSettings, 'shippingEnabled' | 'pickupEnabled' | 'flatRateCents' | 'freeThresholdCents'> & { development: boolean; stripe?: boolean }>(goods + '/options', { signal })).data
 }
 export async function reviewCheckout(data: CheckoutDraft, user?: string) {
   return (await apiClient.post<CheckoutReview>(goods + '/review', data, { headers: headers(user), timeout: 25000 })).data

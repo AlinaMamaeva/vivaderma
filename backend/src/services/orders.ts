@@ -75,7 +75,13 @@ async function quote(db: Prisma.TransactionClient, id: string | null, input: Che
 
 export async function checkoutOptions() {
   const settings = await shippingSettings()
-  return { shippingEnabled: settings.shippingEnabled, pickupEnabled: settings.pickupEnabled, development: developmentCheckout() && !stripeConfiguration().enabled, ...(stripeConfiguration().enabled ? { stripe: true } : {}) }
+  const stripe = stripeConfiguration().enabled
+  return {
+    shippingEnabled: settings.shippingEnabled, pickupEnabled: settings.pickupEnabled,
+    flatRateCents: settings.shippingEnabled ? settings.flatRateCents : null,
+    freeThresholdCents: settings.shippingEnabled ? settings.freeThresholdCents : null,
+    development: developmentCheckout() && !stripe, ...(stripe ? { stripe: true } : {}),
+  }
 }
 
 export async function prepareStripeReview(owner: CartOwner, input: CheckoutDraft) {
