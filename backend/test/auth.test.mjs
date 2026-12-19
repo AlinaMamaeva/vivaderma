@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 test('authentication, session revocation, CSRF, and role permissions', async () => {
@@ -54,7 +55,7 @@ test('authentication, session revocation, CSRF, and role permissions', async () 
   function seed(email = admin.email, allowedToFail = false) {
     const env = { ...process.env, ADMIN_FULL_NAME: admin.name, ADMIN_EMAIL: email, ADMIN_PASSWORD: admin.password }
     try {
-      execFileSync(process.execPath, ['backend/dist/scripts/seed-admin.js'], { env, stdio: 'pipe' })
+      execFileSync(process.execPath, [fileURLToPath(new URL('../dist/scripts/seed-admin.js', import.meta.url))], { env, stdio: 'pipe' })
       return 0
     } catch (error) {
       if (!allowedToFail) throw error

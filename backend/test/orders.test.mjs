@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { promisify } from 'node:util'
 
@@ -227,7 +228,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     await prisma.$disconnect()
     await start()
     const [maintenance, late] = await Promise.all([
-      promisify(execFile)(process.execPath, ['backend/dist/scripts/expire-orders.js'], { env: process.env }),
+      promisify(execFile)(process.execPath, [fileURLToPath(new URL('../dist/scripts/expire-orders.js', import.meta.url))], { env: process.env }),
       request('/admin/orders/' + held.id + '/test-payment', edit(admin)),
     ])
     assert.match(maintenance.stdout, /Expired 1 orders/)

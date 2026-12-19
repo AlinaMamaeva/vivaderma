@@ -130,15 +130,27 @@ test('shared admission, trusted proxies, identities, bounded keys, cleanup and f
   for (let i=0; i<20; i++) assert.equal((await post(i%2?p:q, '/auth/security/reset-password', { token, password: 'Synthetic-reset-password-2026' }, '192.0.2.'+(i+30))).status, 400)
   assert.equal((await post(q, '/auth/security/reset-password', { token, password: 'Synthetic-reset-password-2026' }, '192.0.2.60')).status, 429)
 
-  // Denials cannot extend the window. Recovery and cleanup are tested against
-  // the database clock with explicit isolated timestamps rather than sleeps.
-  const before = sql("select sum(next_at) from rate_limit_buckets where policy='contact'")
+  // Rebase just the direct contact bucket to PostgreSQL's current clock. The
+  // earlier credential and reset tests can legitimately refill this bucket.
+  const contactSlot = createHmac('sha256', Buffer.from(secret, 'hex'))
+    .update('vivaderma-rate-v1\0contact\0v4:127.0.0.1').digest().readUInt16BE()
+  const contactBucket = `policy='contact' AND slot=${contactSlot}`
+  const contactNext = () => sql(`SELECT next_at FROM rate_limit_buckets WHERE ${contactBucket}`)
+  const rebaseContact = offset => sql(`WITH rebased AS (UPDATE rate_limit_buckets SET next_at=(extract(epoch FROM clock_timestamp())*1000)::bigint+${offset} WHERE ${contactBucket} RETURNING next_at) SELECT next_at FROM rebased`)
+  // Five admissions per minute: a 12-second interval and 48-second tolerance.
+  const before = rebaseContact(60_000)
+  assert.match(before, /^\d+$/)
   assert.equal((await post(a, '/contact', {})).status, 429)
-  assert.equal(sql("select sum(next_at) from rate_limit_buckets where policy='contact'"), before)
-  sql("update rate_limit_buckets set next_at=next_at-12000 where policy='contact'")
+  assert.equal(contactNext(), before, 'a denial must not extend the bucket')
+  const recovered = rebaseContact(48_000)
   assert.equal((await post(b, '/contact', {})).status, 400)
+  assert.equal(BigInt(contactNext()), BigInt(recovered) + 12_000n, 'recovery must consume exactly one admission')
+  // Keep the fully exhausted debt relative to the DB clock for the next denial.
+  // A host pause must not make an elapsed refill look like an extra admission.
+  const exhausted = rebaseContact(60_000)
   assert.equal((await post(a, '/contact', {})).status, 429)
-  sql("update rate_limit_buckets set next_at=0 where policy='contact'")
+  assert.equal(contactNext(), exhausted)
+  sql(`update rate_limit_buckets set next_at=0 where ${contactBucket}`)
   assert.equal((await post(b, '/contact', {})).status, 400)
   const limiterModule = resolve('backend/dist/middleware/rate-limit.js')
   const cleanupCode = `const { cleanupRateLimits, consume, networkIdentity, credentialWork, writingWork } = await import(${JSON.stringify(limiterModule)});
