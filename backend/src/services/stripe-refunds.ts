@@ -5,6 +5,7 @@ import { prisma } from '../config/database.js'
 import { stripeClient, stripeConfiguration } from '../config/stripe.js'
 import { HttpError } from '../middleware/errors.js'
 import { lockOrder } from './orders.js'
+import { claimFinancialDispatch, financialDispatchReady, financialDispatchState, flagFinancialReview } from './financial-dispatch.js'
 import { loadPayment, postStripeTaxSale, processStripeSession, recordPaymentEvent, stripeId, type ReconciliationGuard } from './stripe-payments.js'
 
 function refundState(status: string | null) {
@@ -30,6 +31,9 @@ export async function requestStripeRefund(orderId: string, adminId: string, inpu
       if (existing.amountCents !== input.cents || existing.reason !== input.reason) throw new HttpError(409, 'REFUND_KEY_USED', 'Use a new request for changes to the refund.')
       return existing
     }
+    if (await tx.refund.findFirst({ where: { paymentId: payment.id, state: { in: ['REQUESTED', 'PENDING'] } } })) {
+      throw new HttpError(409, 'REFUND_PENDING', 'Resolve the pending refund before requesting another refund.')
+    }
     const amount = await tx.refund.aggregate({
       where: { paymentId: payment.id, state: { in: ['REQUESTED', 'PENDING', 'SUCCEEDED'] } }, _sum: { amountCents: true },
     })
@@ -39,6 +43,7 @@ export async function requestStripeRefund(orderId: string, adminId: string, inpu
       resource: 'REFUND', recordId: refund.id, adminId, previousStatus: 'NONE', nextStatus: 'REQUESTED', changedFields: ['amountCents', 'reason'],
     } })
     await recordPaymentEvent(tx, payment.id, 'refund-request:' + refund.id, 'REFUND_REQUESTED')
+    await tx.paymentEvent.create({ data: { paymentId: payment.id, ...financialDispatchReady('refund:' + refund.id) } })
     return refund
   })
   try { await sendStripeRefund(refund.id) } catch { /* Durable request is recovered by reconciliation. */ }
@@ -55,18 +60,29 @@ export async function sendStripeRefund(id: string, assertHeld?: ReconciliationGu
     return
   }
   const stripe = stripeClient()
-  if (Date.now() - refund.createdAt.getTime() > 23 * 60 * 60 * 1000) {
-    // Do not issue a new debit reversal once Stripe could have pruned its idempotency key.
+  const operation = 'refund:' + id
+  await assertHeld?.()
+  if (!await claimFinancialDispatch(prisma, refund.paymentId, operation)) {
+    // Search for the outcome of the original request, including legacy obligations.
+    let found: Stripe.Refund | undefined
+    let scanned = 0
     await assertHeld?.()
     for await (const remote of stripe.refunds.list({ payment_intent: intentId, limit: 100 })) {
       await assertHeld?.()
+      if (++scanned > 500) throw new Error('Stripe refund discovery exceeded the reconciliation scan limit.')
       if (remote.metadata?.refundId === id) {
-        await processStripeRefund(remote.id, 'refund-recovered', assertHeld)
-        return
+        if (found && found.id !== remote.id) {
+          await flagFinancialReview(refund.paymentId, operation)
+          throw new Error('Multiple Stripe refunds match the same request.')
+        }
+        found = remote
       }
     }
     await assertHeld?.()
-    await prisma.payment.update({ where: { id: refund.paymentId }, data: { needsReview: true } })
+    if (found) await processStripeRefund(found.id, 'refund-recovered', assertHeld)
+    else if (await financialDispatchState(prisma, refund.paymentId, operation) === 'unknown') {
+      await flagFinancialReview(refund.paymentId, operation)
+    }
     return
   }
   await assertHeld?.()
@@ -85,7 +101,16 @@ export async function postStripeTaxReversal(id: string, assertHeld?: Reconciliat
     if (payment) await postStripeTaxSale(payment, assertHeld)
     refund = await prisma.refund.findUniqueOrThrow({ where: { id }, include: { payment: true } })
   }
-  if (!refund.payment.stripeTaxSaleId) throw new Error('Stripe tax sale is unavailable.')
+  if (!refund.payment.stripeTaxSaleId) return // The unresolved sale remains visible in reconciliation.
+  await assertHeld?.()
+  const operation = 'tax-reversal:' + id
+  if (!await claimFinancialDispatch(prisma, refund.paymentId, operation)) {
+    const current = await prisma.refund.findUniqueOrThrow({ where: { id } })
+    if (!current.stripeReversalId && await financialDispatchState(prisma, refund.paymentId, operation) === 'unknown') {
+      await flagFinancialReview(refund.paymentId, operation)
+    }
+    return
+  }
   await assertHeld?.()
   const reversal = await stripeClient().tax.transactions.createReversal({
     original_transaction: refund.payment.stripeTaxSaleId,
@@ -136,6 +161,9 @@ export async function processStripeRefund(refundId: string, sourceKey: string, a
         paymentId: paid.id, requestKey: randomUUID(), stripeRefundId: remote.id, state, amountCents: remote.amount,
         reason: 'Refund recorded in Stripe',
       } })
+    if (state === 'SUCCEEDED' && row?.state !== 'SUCCEEDED') {
+      await tx.paymentEvent.create({ data: { paymentId: paid.id, ...financialDispatchReady('tax-reversal:' + saved.id) } })
+    }
     const sum = await tx.refund.aggregate({ where: { paymentId: paid.id, state: 'SUCCEEDED' }, _sum: { amountCents: true } })
     const refundedCents = sum._sum.amountCents ?? 0
     if (refundedCents > paid.amountCents) throw new Error('Refund total exceeds the payment.')
