@@ -5,10 +5,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { OrderAddress, OrderAddressFields, addressFromForm } from '../components/OrderAddressFields'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../hooks/useCart'
+import { usePaymentActionScope } from '../hooks/usePaymentActionScope'
 import { authErrorMessage } from '../services/api/auth'
 import { cartKey } from '../services/api/cart'
 import { checkoutKey, getCheckoutOptions, reviewCheckout, submitOrder, type CheckoutDraft, type Method } from '../services/api/orders'
-import { getPendingPayment, redirectToStripe, saveGuestOrderCode, startHostedCheckout } from '../services/api/payments'
+import { getPendingPayment, redirectToStripe, startHostedCheckout } from '../services/api/payments'
+import { saveGuestOrderCode } from '../services/guestOrderAccess'
 import { dollars, productImageUrl } from '../services/api/shop'
 import shop from './Shop.module.scss'
 import styles from './Checkout.module.scss'
@@ -17,21 +19,28 @@ const money = (amount: number) => dollars.format(amount / 100)
 
 export function Checkout() {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [])
-  const { user } = useAuth()
-  return <CheckoutForm key={user?.id ?? 'guest'} />
+  const { user, credentialEpoch } = useAuth()
+  return <CheckoutForm key={`${user?.id ?? 'guest'}:${credentialEpoch}`} />
 }
 function CheckoutForm() {
-  const { user, loading, failed } = useAuth()
+  const { user, loading, failed, credentialEpoch, credentialsCurrent } = useAuth()
   const cart = useCart()
   const client = useQueryClient()
   const navigate = useNavigate()
+  const beginAction = usePaymentActionScope()
   const options = useQuery({ queryKey: [...checkoutKey, 'options'], queryFn: ({ signal }) => getCheckoutOptions(signal) })
   const pendingPayment = useQuery({
-    queryKey: ['payment-status', user?.id ?? null, 'pending'],
-    queryFn: ({ signal }) => getPendingPayment(user?.id, signal),
+    queryKey: ['payment-status', user?.id ?? null, 'pending', credentialEpoch],
+    queryFn: async ({ signal }) => {
+      if (!credentialsCurrent()) throw new Error('Session changed.')
+      const result = await getPendingPayment(user?.id, signal)
+      signal.throwIfAborted()
+      if (!credentialsCurrent()) throw new Error('Session changed.')
+      return result
+    },
     enabled: !loading && !failed,
   })
-  const pending = pendingPayment.data
+  const pending = credentialsCurrent() ? pendingPayment.data : undefined
   const [method, setMethod] = useState<Method>()
   const [confirmed, setConfirmed] = useState(false)
   const [draft, setDraft] = useState<CheckoutDraft>()
@@ -46,8 +55,13 @@ function CheckoutForm() {
     },
   })
   const hosted = useMutation({
-    mutationFn: async ({ data, reviewed, key }: { data: CheckoutDraft; reviewed: string; key: string }) => {
+    mutationFn: async ({ data, reviewed, key, stillCurrent }: { data: CheckoutDraft; reviewed: string; key: string; stillCurrent: () => boolean }) => {
+      if (!stillCurrent()) return
       const session = await startHostedCheckout(data, reviewed, key, user?.id)
+      if (!stillCurrent()) {
+        void client.invalidateQueries({ queryKey: ['payment-status', user?.id ?? null, 'pending'] })
+        return
+      }
       saveGuestOrderCode(session.id, session.guestToken)
       if (session.url) redirectToStripe(session.url)
       else navigate('/checkout/payment/' + session.id)
@@ -88,7 +102,7 @@ function CheckoutForm() {
     {pendingPayment.isPending && !failed && <p role="status">Checking for pending orders…</p>}
     {pendingPayment.isError && <p role="alert">We couldn’t check for pending orders. <button onClick={() => void pendingPayment.refetch()}>Try again</button></p>}
     {pending && <p role="status">
-      You have an unpaid order <Link to={`/checkout/payment/${pending.id}`} onClick={() => saveGuestOrderCode(pending.id, pending.guestToken)}>{pending.number}</Link>.
+      You have an unpaid order <Link to={`/checkout/payment/${pending.id}`} onClick={() => { if (credentialsCurrent()) saveGuestOrderCode(pending.id, pending.guestToken) }}>{pending.number}</Link>.
     </p>}
     {options.isPending && <p role="status">Loading delivery options…</p>}
     {options.isError && <p role="alert">Delivery options could not be loaded. <button type="button" onClick={() => void options.refetch()}>Try again</button></p>}
@@ -102,7 +116,7 @@ function CheckoutForm() {
       <p>Reservation expires {new Date(order.data.expiresAt).toLocaleString()}.</p>
       {order.data.guestToken && <details>
         <summary>Guest order access information</summary>
-        <p>Keep your order access code private.</p><p>Order ID <code>{order.data.id}</code></p><p>Access code <code>{order.data.guestToken}</code></p>
+        <p>Keep your order access code private. Guest access is available for 30 days from order creation.</p><p>Order ID <code>{order.data.id}</code></p><p>Access code <code>{order.data.guestToken}</code></p>
       </details>}
       {user?.role === 'PATIENT' && <Link to="/account/orders">My Orders</Link>}
     </section> : pendingPayment.isSuccess && !pending && !cart.isError && !failed && options.isSuccess && options.data && !!cart.data?.items.length && !!(options.data.pickupEnabled || options.data.shippingEnabled) && <div className={styles.layout}>
@@ -190,7 +204,7 @@ function CheckoutForm() {
             idempotency.current ??= crypto.randomUUID()
             try {
               const payload = { data: draft, reviewed: result.reviewed, key: idempotency.current }
-              if (options.data.stripe) await hosted.mutateAsync(payload)
+              if (options.data.stripe) await hosted.mutateAsync({ ...payload, stillCurrent: beginAction() })
               else await order.mutateAsync(payload)
             }
             catch { /* The mutation provides feedback below. */ }

@@ -7,7 +7,7 @@ import { environment } from '../config/environment.js'
 import type { OrderStatus, Prisma } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/errors.js'
 import type { CheckoutDraft, OrderFilters, OrderSubmission, OrderTransition } from '../schemas/orders.js'
-import { cartAvailable, lockCart, whereCartOwner, type CartOwner } from './cart.js'
+import { cartAvailable, guestCartLifetimeMs, lockCart, whereCartOwner, type CartOwner } from './cart.js'
 import { lockProducts, reservedStock, setStock } from './inventory.js'
 import { financialDispatchReady } from './financial-dispatch.js'
 import { developmentCheckout, shippingSettings, taxFor } from './shipping.js'
@@ -17,6 +17,11 @@ function digest(input: string) {
 }
 export function guestAccess(owner: CartOwner, id: string) {
   return 'guestToken' in owner ? createHmac('sha256', owner.guestToken).update('shop-order:' + id).digest('hex') : undefined
+}
+function guestOrderAccessFilter(id: string, token: string): Prisma.OrderWhereInput {
+  // The separately saved bearer code and the cart-derived code share the same
+  // order-scoped lifetime. This does not expire or reconcile the order itself.
+  return { id, guestDigest: digest(token), userId: null, createdAt: { gt: new Date(Date.now() - guestCartLifetimeMs) } }
 }
 const summaryFields = {
   id: true, number: true, status: true, paymentStatus: true, method: true, tracking: true, carrier: true,
@@ -363,7 +368,7 @@ export async function customerOrder(id: string, userId: string) {
   return result
 }
 export async function guestOrder(id: string, token: string) {
-  const result = await prisma.order.findFirst({ where: { id, guestDigest: digest(token), userId: null }, select: summaryFields })
+  const result = await prisma.order.findFirst({ where: guestOrderAccessFilter(id, token), select: summaryFields })
   if (!result) throw missingOrder()
   return result
 }
@@ -388,6 +393,6 @@ export async function authorizePaymentOrder(id: string, owner: CartOwner, token?
     if (order) return
   }
   const guestToken = token ?? guestAccess(owner, id)
-  if (guestToken && await prisma.order.findFirst({ where: { id, userId: null, guestDigest: digest(guestToken) }, select: { id: true } })) return
+  if (guestToken && await prisma.order.findFirst({ where: guestOrderAccessFilter(id, guestToken), select: { id: true } })) return
   throw missingOrder()
 }

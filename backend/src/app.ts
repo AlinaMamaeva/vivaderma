@@ -12,7 +12,17 @@ app.disable('x-powered-by')
 app.set('trust proxy', environment.TRUSTED_PROXY_CIDRS.length ? environment.TRUSTED_PROXY_CIDRS : false)
 app.use(requestCorrelation)
 app.use(observeRequests)
-app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next() })
+app.use((_req, res, next) => {
+  res.set({
+    'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  })
+  next()
+})
 app.use(cors({
   origin: environment.CORS_ORIGINS,
   credentials: true,
