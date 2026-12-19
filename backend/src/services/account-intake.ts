@@ -117,6 +117,7 @@ export async function processAccountIntake(limit = 10) {
     ORDER BY a.expires_at LIMIT 1000 FOR UPDATE OF j SKIP LOCKED
   )`
   if (accountEmailMode() === 'disabled') return
+  let failures = 0
   for (let i = 0; i < Math.min(10, limit); i++) {
     let selected: Intake | undefined
     try {
@@ -137,8 +138,9 @@ export async function processAccountIntake(limit = 10) {
       }, { maxWait: 1000, timeout: 4000 })
       if (!claimed) break
     } catch {
+      failures++
       diagnostic('worker', 'ACCOUNT_EMAIL_QUEUE_FAILED', 'error')
-      if (!selected) return
+      if (!selected) return { failures }
       // Back off an individual failed job instead of starving all newer
       // requests. The original action transaction rolled back. Only this
       // unchanged pending generation can receive the retry update.
@@ -148,4 +150,5 @@ export async function processAccountIntake(limit = 10) {
       }, data: { attempts: { increment: 1 }, dueAt: new Date(Date.now() + 30_000) } })
     }
   }
+  return { failures }
 }

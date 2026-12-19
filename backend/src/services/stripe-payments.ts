@@ -80,16 +80,19 @@ export async function closeStripeReservation(payment: PaymentWithOrder, reason: 
   })
 }
 
-export async function postStripeTaxSale(payment: PaymentWithOrder) {
+export type ReconciliationGuard = () => Promise<void>
+
+export async function postStripeTaxSale(payment: PaymentWithOrder, assertHeld?: ReconciliationGuard) {
   if (payment.stripeTaxSaleId || payment.state !== 'PAID') return
   verifyMode(payment)
+  await assertHeld?.()
   const sale = await stripeClient().tax.transactions.createFromCalculation({
     calculation: payment.stripeTaxId, reference: payment.orderId,
   }, { idempotencyKey: 'vd-tax-sale-' + payment.orderId })
   await prisma.payment.updateMany({ where: { id: payment.id, stripeTaxSaleId: null }, data: { stripeTaxSaleId: sale.id } })
 }
 
-export async function processStripeSession(session: Stripe.Checkout.Session, source: string, paidAt = new Date(), cancel?: { reason: string; adminId?: string }) {
+export async function processStripeSession(session: Stripe.Checkout.Session, source: string, paidAt = new Date(), cancel?: { reason: string; adminId?: string }, assertHeld?: ReconciliationGuard) {
   const orderId = session.metadata?.orderId
   if (!orderId || !/^[0-9a-f-]{36}$/i.test(orderId)) return
   const payment = await loadPayment(orderId)
@@ -103,6 +106,7 @@ export async function processStripeSession(session: Stripe.Checkout.Session, sou
   }
   if (session.status === 'complete' && session.payment_status === 'paid') {
     const intentId = stripeId(session.payment_intent)
+    await assertHeld?.()
     const intent = intentId && await stripeClient().paymentIntents.retrieve(intentId)
     if (!intent || intent.status !== 'succeeded' || intent.metadata?.orderId !== orderId || intent.currency !== 'usd'
       || intent.livemode !== payment.live || intent.amount !== payment.amountCents || intent.amount_received !== payment.amountCents) {
@@ -117,13 +121,14 @@ export async function processStripeSession(session: Stripe.Checkout.Session, sou
     }
     await recordPaymentEvent(prisma, payment.id, 'settled:' + intent.id, 'PAYMENT_CONFIRMED')
     const updated = await loadPayment(orderId)
-    if (updated) await postStripeTaxSale(updated)
+    if (updated) await postStripeTaxSale(updated, assertHeld)
     return
   }
   if (session.status === 'expired' && session.payment_status !== 'paid') {
     // A canonical paid payment is never released, even if an expiration event arrives late.
     const intentId = stripeId(session.payment_intent)
     if (intentId && payment.state !== 'PAID') {
+      await assertHeld?.()
       const intent = await stripeClient().paymentIntents.retrieve(intentId)
       if (['processing', 'succeeded', 'requires_capture'].includes(intent.status)) {
         await markReview(payment, source)
@@ -184,14 +189,16 @@ function createSession(payment: PaymentWithOrder) {
   }, { idempotencyKey: 'vd-checkout-' + order.id })
 }
 
-async function discoverSession(payment: PaymentWithOrder) {
+async function discoverSession(payment: PaymentWithOrder, assertHeld?: ReconciliationGuard) {
   // Only use a complete provider scan after the latest possible session has expired.
   // A failed scan leaves the reservation intact.
   let found: Stripe.Checkout.Session | undefined
+  await assertHeld?.()
   for await (const session of stripeClient().checkout.sessions.list({
     created: { gte: Math.floor(payment.createdAt.getTime() / second) - 300, lte: Math.floor(payment.expiresAt.getTime() / second) + 300 },
     limit: 100,
   })) {
+    await assertHeld?.()
     if (session.metadata?.orderId !== payment.orderId) continue
     if (found && found.id !== session.id) {
       await markReview(payment, 'multiple-sessions')
@@ -199,19 +206,24 @@ async function discoverSession(payment: PaymentWithOrder) {
     }
     found = session
   }
+  // An empty or exhausted provider scan is not permission to release local
+  // stock after the reconciliation session has been lost.
+  await assertHeld?.()
   return found
 }
 
-export async function resumeStripeSession(payment: PaymentWithOrder, allowCreation: boolean) {
+export async function resumeStripeSession(payment: PaymentWithOrder, allowCreation: boolean, assertHeld?: ReconciliationGuard) {
   verifyMode(payment)
   if (payment.state === 'EXPIRED' || payment.state === 'PAID') return null
   let session: Stripe.Checkout.Session | undefined
   if (payment.stripeSessionId) {
+    await assertHeld?.()
     session = await stripeClient().checkout.sessions.retrieve(payment.stripeSessionId)
   } else if (allowCreation && Date.now() + createMargin < payment.expiresAt.getTime() && !payment.needsReview) {
+    await assertHeld?.()
     session = await createSession(payment)
   } else if (Date.now() >= payment.expiresAt.getTime() + 5 * minute) {
-    session = await discoverSession(payment)
+    session = await discoverSession(payment, assertHeld)
     if (!session && !payment.needsReview) await closeStripeReservation(payment, 'Stripe session was not created before the deadline')
   }
   if (session?.status === 'open' && Date.now() > payment.expiresAt.getTime()) {
@@ -219,13 +231,15 @@ export async function resumeStripeSession(payment: PaymentWithOrder, allowCreati
       await markReview(payment, 'expire-mismatch:' + session.id)
       throw new Error('Cannot expire a mismatched Stripe session.')
     }
+    await assertHeld?.()
     try {
       session = await stripeClient().checkout.sessions.expire(session.id, {}, { idempotencyKey: 'vd-expire-' + payment.id })
     } catch {
+      await assertHeld?.()
       session = await stripeClient().checkout.sessions.retrieve(session.id)
     }
   }
-  if (session) await processStripeSession(session, 'reconcile:' + session.id)
+  if (session) await processStripeSession(session, 'reconcile:' + session.id, new Date(), undefined, assertHeld)
   return session?.status === 'open' ? checkoutUrl(session) : null
 }
 

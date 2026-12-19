@@ -6,7 +6,7 @@ import { HttpError } from '../middleware/errors.js'
 import type { PhotoSubmissionInput } from '../schemas/photos.js'
 import { patientPhotoStorage } from '../storage/patient-photos.js'
 import { enqueueNotifications } from './in-app-notifications.js'
-import { publishPhotoDraft, storedBytes } from './patient-photos.js'
+import { publishPhotoDraft, storedBytes, readPhotoReference } from './patient-photos.js'
 import { sanitizePhoto } from './photo-image.js'
 
 const fields = {
@@ -117,13 +117,13 @@ export async function addSubmissionToTimeline(patientProfileId: string, adminId:
 }
 
 export function ownSubmissionContent(userId: string, id: string) {
-  return prisma.patientPhotoSubmission.findFirst({
+  return readPhotoReference(() => prisma.patientPhotoSubmission.findFirst({
     where: { id, ...owner(userId) }, select: { storageKey: true, imageHash: true },
-  }).then(storedBytes)
+  })).then(storedBytes)
 }
 
 export function adminSubmissionContent(patientProfileId: string, id: string) {
-  return prisma.patientPhotoSubmission.findFirst({
+  return readPhotoReference(() => prisma.patientPhotoSubmission.findFirst({
     where: { id, patientProfileId }, select: { storageKey: true, imageHash: true },
-  }).then(storedBytes)
+  })).then(storedBytes)
 }

@@ -1,4 +1,5 @@
 import './process-errors.js'
+import { performance } from 'node:perf_hooks'
 import { cleanupRateLimits, closeRateLimits } from './middleware/rate-limit.js'
 import { diagnostic } from './logging.js'
 import { processAccountIntake } from './services/account-intake.js'
@@ -7,83 +8,75 @@ import { processSmsQueue } from './services/sms-queue.js'
 import { app } from './app.js'
 import { prisma } from './config/database.js'
 import { environment } from './config/environment.js'
-
 import { createCallbackWorker } from './services/callback-notifications.js'
-
 import { dispatchNotifications } from './services/in-app-notifications.js'
 import { maintainPayments } from './services/payment-maintenance.js'
+import { createPeriodicWorker } from './operations/workers.js'
+import { setDraining } from './operations/metrics.js'
+import { closeMonitoringPool } from './operations/queues.js'
+import { closePaymentPool } from './operations/payment-lock.js'
+import { waitForPhotoOperations } from './routes/photos.js'
 
-let rateCleanup: Promise<void> | undefined
-const rateTimer = setInterval(() => {
-  if (rateCleanup) return
-  rateCleanup = cleanupRateLimits().catch(() => diagnostic('worker', 'RATE_LIMIT_UNAVAILABLE', 'error')).finally(() => { rateCleanup = undefined })
-}, 10_000)
-rateTimer.unref()
-
-let expirationRun: Promise<void> | undefined
-function tickExpiration() {
-  if (expirationRun) return
-  expirationRun = maintainPayments().then(({ failures }) => {
-    if (failures) diagnostic('worker', 'PAYMENT_RETRY', 'error')
-  }).catch(() => {
-    diagnostic('worker', 'RESERVATION_CLEANUP_FAILED', 'error')
-  }).finally(() => { expirationRun = undefined })
+const callback = createCallbackWorker()
+const workers = [
+  createPeriodicWorker('payments', 60_000, async () => {
+    const result = await maintainPayments()
+    if (result.failures) diagnostic('worker', 'PAYMENT_RETRY', 'error')
+    return result
+  }, 'RESERVATION_CLEANUP_FAILED'),
+  createPeriodicWorker('notifications', 10_000, async () => { await dispatchNotifications() }, 'NOTIFICATION_DISPATCH_FAILED'),
+  createPeriodicWorker('sms', 10_000, () => processSmsQueue(), 'SMS_QUEUE_FAILED', environment.SMS_WORKER_ENABLED === 'true'),
+]
+const intake = createPeriodicWorker('accountIntake', 10_000, () => processAccountIntake(), 'ACCOUNT_EMAIL_QUEUE_FAILED')
+const delivery = createPeriodicWorker('accountEmail', 10_000, () => processAccountEmails(), 'ACCOUNT_EMAIL_QUEUE_FAILED')
+let accountTimer: ReturnType<typeof setInterval> | undefined
+let accountCycle: Promise<void> | undefined
+function tickAccountEmail(scheduledAt: number) {
+  if (!accountCycle) accountCycle = intake.run(scheduledAt).then(() => delivery.run(scheduledAt)).finally(() => { accountCycle = undefined })
 }
-const reservationTimer = setInterval(tickExpiration, 60_000)
-reservationTimer.unref()
+const limiter = createPeriodicWorker('rateCleanup', 10_000, cleanupRateLimits, 'RATE_LIMIT_UNAVAILABLE')
 
-let notificationRun: Promise<void> | undefined
-function tickNotifications() {
-  if (notificationRun) return
-  notificationRun = dispatchNotifications().then(() => undefined).catch(() => {
-    diagnostic('worker', 'NOTIFICATION_DISPATCH_FAILED', 'error')
-  }).finally(() => { notificationRun = undefined })
-}
-const notificationTimer = setInterval(tickNotifications, 10_000)
-notificationTimer.unref()
-
-let smsRun: Promise<void> | undefined
-function tickSms() {
-  if (environment.SMS_WORKER_ENABLED !== 'true' || smsRun) return
-  smsRun = processSmsQueue().catch(() => { diagnostic('worker', 'SMS_QUEUE_FAILED', 'error') })
-    .finally(() => { smsRun = undefined })
-}
-const smsTimer = setInterval(tickSms, 10_000)
-smsTimer.unref()
-
-let accountEmailRun: Promise<void> | undefined
-function tickAccountEmail() {
-  if (accountEmailRun) return
-  accountEmailRun = processAccountIntake().then(() => processAccountEmails()).catch(() => {
-    diagnostic('worker', 'ACCOUNT_EMAIL_QUEUE_FAILED', 'error')
-  }).finally(() => { accountEmailRun = undefined })
-}
-const accountEmailTimer = setInterval(tickAccountEmail, 10_000)
-accountEmailTimer.unref()
-
-const worker = createCallbackWorker()
+let shuttingDown = false
 const server = app.listen(environment.BACKEND_PORT, environment.BACKEND_HOST, () => {
+  if (shuttingDown) return
   diagnostic('process', 'SERVER_STARTED', 'info')
-  worker.start()
-  tickExpiration()
-  tickNotifications()
-  tickSms()
-  tickAccountEmail()
+  callback.start()
+  for (const worker of workers) worker.start()
+  limiter.start(false)
+  tickAccountEmail(performance.now())
+  let accountDue = performance.now() + 10_000
+  accountTimer = setInterval(() => {
+    const scheduledAt = accountDue
+    accountDue = performance.now() + 10_000
+    tickAccountEmail(scheduledAt)
+  }, 10_000)
+  accountTimer.unref()
 })
-
 function shutdown() {
-  clearInterval(rateTimer)
-  clearInterval(reservationTimer)
-  clearInterval(notificationTimer)
-  clearInterval(smsTimer)
-  clearInterval(accountEmailTimer)
-  server.close(() => {
-    Promise.all([worker.stop(), rateCleanup, expirationRun, notificationRun, smsRun, accountEmailRun]).then(() => Promise.all([closeRateLimits(), prisma.$disconnect()])).catch(() => {
+  if (shuttingDown) return
+  shuttingDown = true
+  setDraining()
+  // Stop accepting timer work immediately, even while active HTTP requests
+  // are draining. Keep DB pools available until all in-flight work settles.
+  clearInterval(accountTimer)
+  const pending = [callback.stop(), limiter.stop(), intake.stop(), delivery.stop(), accountCycle, ...workers.map(worker => worker.stop())]
+  const deadline = setTimeout(() => {
+    diagnostic('process', 'SHUTDOWN_TIMEOUT', 'error')
+    server.closeAllConnections()
+    // Unfinished durable jobs recover by their existing lease/idempotency
+    // rules on the next instance. Do not discard or retry them here.
+    process.exit(1)
+  }, 30_000)
+  const closed = new Promise<void>(resolve => { server.close(() => resolve()) })
+  server.closeIdleConnections()
+  void Promise.allSettled([closed, ...pending, waitForPhotoOperations()]).then(async results => {
+    const pools = await Promise.allSettled([closeRateLimits(), closeMonitoringPool(), closePaymentPool(), prisma.$disconnect()])
+    if ([...results, ...pools].some(result => result.status === 'rejected')) {
       diagnostic('process', 'SHUTDOWN_FAILED', 'error')
       process.exitCode = 1
-    })
+    }
   })
+    .finally(() => { clearTimeout(deadline) })
 }
-
-process.once('SIGINT', shutdown)
-process.once('SIGTERM', shutdown)
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

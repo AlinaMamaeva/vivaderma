@@ -2,13 +2,14 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID, createHash, hkdfSync } from 'node:crypto'
 import { constants, createWriteStream } from 'node:fs'
-import { copyFile, lstat, mkdir, mkdtemp, open, realpath, rm, writeFile } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, mkdtemp, open, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 import { canonical, localPrivateStore, digest, maxPhotoBytes, validKey } from '../dist/storage/private.js'
 import { reconcile } from '../dist/storage/reconcile.js'
+import { createReceiptSigner, verifiedReceipt } from '../dist/operations/backup-receipt.js'
 
 process.umask(0o077)
 const project = fileURLToPath(new URL('../../', import.meta.url))
@@ -73,13 +74,16 @@ async function read(path, limit) {
     return data
   } finally { await file.close() }
 }
-async function cryptoContext() {
+async function readRootKey() {
   const path = process.env.H4_KEY_FILE
   await privatePath(path, false)
   const hex = (await read(path, 65)).toString().trim()
   check(/^[0-9a-f]{64}$/.test(hex) && hex !== process.env.ADMIN_MFA_KEY?.toLowerCase() && hex !== process.env.AUTH_JWT_SECRET?.toLowerCase())
   const rootKey = Buffer.from(hex, 'hex')
   check(!rootKey.equals(Buffer.alloc(32)))
+  return rootKey
+}
+async function cryptoContext(rootKey) {
   const keyId = digest(rootKey)
   const keySet = process.env.H4_KEYSET_ID
   check(/^[a-zA-Z0-9_-]{1,48}$/.test(keySet || ''))
@@ -256,9 +260,52 @@ async function drill(ctx) {
   }
 }
 
+async function receiptFor(rootKey, roots) {
+  const path = process.env.H4_OPERATIONS_RECEIPT_FILE
+  if (!path) return undefined
+  check(isAbsolute(path) && resolve(path) === path && !path.startsWith(project) &&
+    !overlap(path, snapshot) && !overlap(path, process.env.H4_KEY_FILE) && roots.every(root => !overlap(path, root)))
+  if (process.env.H4_RECOVERY_DIR) check(!overlap(path, process.env.H4_RECOVERY_DIR))
+  await privatePath(dirname(path), true)
+  const signer = createReceiptSigner(rootKey)
+  const lockPath = path + '.lock'
+  const lock = await open(lockPath, 'wx', 0o600)
+  let previous
+  try {
+    try { await privatePath(path, false); previous = verifiedReceipt(JSON.parse(await read(path, 2048)), signer.publicKey); check(previous) }
+    catch (error) { if (error.code !== 'ENOENT') throw error }
+    async function write(value) {
+      const temp = path + '.' + randomUUID() + '.tmp'
+      try { await writeFile(temp, JSON.stringify(value), { flag: 'wx', mode: 0o600, flush: true }); await rename(temp, path) }
+      finally { await rm(temp, { force: true }) }
+    }
+    const generation = async ctx => fingerprint([ctx.setId, digest(await read(join(snapshot, 'manifest'), 64 * 1024 ** 2 + 28))])
+    return {
+      async beforeDrill() {
+        check(previous)
+        // Invalidate the last recovery indication before any new attempt.
+        // A failed, corrupt, mismatched, interrupted or unauthenticated drill
+        // cannot leave the latest receipt claiming this attempt succeeded.
+        await write({ version: 1, backup: previous.backup, recovery: null })
+      },
+      async checkGeneration(ctx) { check(await generation(ctx) === previous.backup.generation) },
+      async completed(ctx) {
+        const id = await generation(ctx)
+        if (command === 'backup') await write({ version: 1, backup: signer.attest('backup', id), recovery: null })
+        else {
+          check(previous && previous.backup.generation === id)
+          await write({ version: 1, backup: previous.backup, recovery: signer.attest('recovery', id) })
+        }
+      },
+      async close() { await lock.close(); await rm(lockPath) },
+    }
+  } catch (error) { await lock.close(); await rm(lockPath); throw error }
+}
+
 async function main() {
   const start = performance.now()
   check(process.cwd() + sep === project)
+  if (command === 'receipt-key') { console.log(createReceiptSigner(await readRootKey()).publicKey); return }
   if (command === 'backup' || command === 'check') check(isAbsolute(folder))
   if (command === 'check') {
     const counts = await reconcile(store(folder), refs(container))
@@ -271,7 +318,6 @@ async function main() {
   const active = process.env.H4_ACTIVE_ROOT
   check(isAbsolute(active) && await canonical(active) === active && active !== sep)
   if (command === 'backup') check(await realpath(folder) === active)
-  else await privatePath(snapshot, true)
   const roots = [active, await canonical(resolve(process.env.TREATMENT_IMAGE_DIR || 'data/treatment-images')),
     await canonical(resolve(process.env.PRODUCT_IMAGE_DIR || 'data/product-images'))]
   for (const root of roots) {
@@ -287,10 +333,18 @@ async function main() {
     await lstat(out).then(() => check(false), err => check(err.code === 'ENOENT'))
   }
   await privatePath(dirname(snapshot), true)
-  const ctx = await cryptoContext()
-  if (command === 'backup') await backup(ctx)
-  else if (['drill', 'recover'].includes(command) && container === '-' && folder === '-') await drill(ctx)
-  else throw Error()
+  const rootKey = await readRootKey()
+  const receipt = await receiptFor(rootKey, roots)
+  try {
+    if (command !== 'backup') { await receipt?.beforeDrill(); await privatePath(snapshot, true) }
+    const ctx = await cryptoContext(rootKey)
+    if (command === 'backup') await backup(ctx)
+    else if (['drill', 'recover'].includes(command) && container === '-' && folder === '-') {
+      await receipt?.checkGeneration(ctx)
+      await drill(ctx)
+    } else throw Error()
+    await receipt?.completed(ctx)
+  } finally { await receipt?.close() }
   console.log(JSON.stringify({ operation: command, elapsedMs: Math.round(performance.now() - start) }))
 }
 main().catch(() => { console.error('Private storage operation failed. Stop and investigate securely.'); process.exitCode = 1 })

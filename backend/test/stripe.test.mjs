@@ -17,7 +17,7 @@ test('hosted checkout, verified Stripe events, refunds, recovery and access cont
   })
   configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
-  const { prisma } = await import('../dist/config/database.js')
+  const { prisma, corePoolMetrics } = await import('../dist/config/database.js')
   const { environment } = await import('../dist/config/environment.js')
   const { stripeClient } = await import('../dist/config/stripe.js')
   const { hashPassword } = await import('../dist/services/auth.js')
@@ -292,6 +292,18 @@ test('hosted checkout, verified Stripe events, refunds, recovery and access cont
     await prisma.$disconnect()
     await start()
     assert.equal((await json(paymentFor(recovery.id), 200, { cookie: customer })).order.paymentStatus, 'UNPAID')
+    assert.ok(corePoolMetrics().total > 0, 'reconnected actual application pool is visible')
+    const retrieve = stripe.checkout.sessions.retrieve, retrieveIntent = stripe.paymentIntents.retrieve
+    let nestedCalls=0
+    const terminateLock = async () => { const rows=await prisma.$queryRaw`SELECT pg_terminate_backend(pid) AS terminated FROM pg_locks WHERE locktype='advisory' AND classid=740923 AND objid=1 AND granted`;assert.ok(rows[0]?.terminated) }
+    stripe.checkout.sessions.retrieve=async id=>{const result=await retrieve(id);if(id===sessionFor(recovery.id).id)await terminateLock();return result}
+    stripe.paymentIntents.retrieve=async id=>{nestedCalls++;return retrieveIntent(id)}
+    try { await assert.rejects(maintainPayments());assert.equal(nestedCalls,0);assert.equal((await json(paymentFor(recovery.id),200,{cookie:customer})).order.paymentStatus,'UNPAID') }
+    finally {stripe.checkout.sessions.retrieve=retrieve;stripe.paymentIntents.retrieve=retrieveIntent}
+    const postTax=stripe.tax.transactions.createFromCalculation;let acceptedCalls=0
+    stripe.tax.transactions.createFromCalculation=async(params,options)=>{const result=await postTax(params,options);if(params.reference===recovery.id){acceptedCalls++;await terminateLock()}return result}
+    try { await assert.rejects(maintainPayments());assert.equal(acceptedCalls,1);assert.ok((await prisma.payment.findUniqueOrThrow({where:{orderId:recovery.id}})).stripeTaxSaleId) }
+    finally {stripe.tax.transactions.createFromCalculation=postTax}
     assert.equal((await maintainPayments()).failures, 0)
     assert.equal((await json(paymentFor(recovery.id), 200, { cookie: customer })).order.paymentStatus, 'PAID')
     assert.equal((await json('/orders', 200, { cookie: customer })).total, 3)
