@@ -19,6 +19,9 @@ const adapter = new ObservedPrismaPg({
   max: environment.DATABASE_POOL_MAX,
   connectionTimeoutMillis: 3_000,
   query_timeout: 3_000,
+  // Prisma can dispatch independent relation reads together on one transaction client.
+  // Use pg's supported pipelining instead of its deprecated busy-client queue.
+  pipeline: true,
 }, {
   onPoolError: () => diagnostic('database', 'POOL_ERROR', 'error'),
   onConnectionError: () => diagnostic('database', 'CONNECTION_ERROR', 'error'),
