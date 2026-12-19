@@ -1,5 +1,6 @@
+import { rateLimit, ipIdentity, cartIdentity } from '../middleware/rate-limit.js'
 import { Router, json, type Request, type RequestHandler } from 'express'
-import { authRateLimit, getSessionToken, requireTrustedOrigin } from '../middleware/auth.js'
+import { getSessionToken, requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 import { guestCartToken, issueGuestCartToken } from '../middleware/guest-cart-cookie.js'
 import { sessionFromToken } from '../services/auth.js'
@@ -8,14 +9,13 @@ import { cartAdd, cartUpdate } from '../schemas/cart.js'
 import { shopId } from '../schemas/shop.js'
 
 export const cartRouter = Router()
-const limitWrites = authRateLimit(120, 60_000)
 const parseJson = json({ limit: '2kb' })
 
 cartRouter.use((req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next()
   requireTrustedOrigin(req, res, (error?: unknown) => {
     if (error) return next(error)
-    limitWrites(req, res, next)
+    next()
   })
 })
 
@@ -34,7 +34,8 @@ export const resolveCartOwner: RequestHandler = async (req, res, next) => {
   next()
 }
 
-cartRouter.use(resolveCartOwner)
+cartRouter.use(rateLimit('cartIp', ipIdentity), resolveCartOwner)
+cartRouter.use((req, res, next) => rateLimit(req.method === 'GET' || req.method === 'HEAD' ? 'cartRead' : 'cartWrite', cartIdentity)(req, res, next))
 cartRouter.get('/', async (_req, res) => { res.json(await readCart(res.locals.owner)) })
 cartRouter.post('/items', parseJson, async (req, res) => {
   res.json(await changeCart(res.locals.owner, { kind: 'add', ...cartAdd.parse(req.body) }))

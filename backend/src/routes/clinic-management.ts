@@ -1,3 +1,4 @@
+import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { Router, json } from 'express'
 import { requireTrustedOrigin } from '../middleware/auth.js'
 import { readPhoto } from '../middleware/image-upload.js'
@@ -11,16 +12,16 @@ export const publicCatalogRouter = Router()
 export const adminClinicRouter = Router()
 const edit = [requireTrustedOrigin, json({ limit: '384kb' })]
 
-publicCatalogRouter.get('/clinic/hours', async (_req, res) => {
+publicCatalogRouter.get('/clinic/hours', rateLimit('catalog', ipIdentity), async (_req, res) => {
   await ensureClinicSchedule()
   const { weekly, timeZone } = await readClinicSchedule()
   res.json({ weekly, timeZone })
 })
 
-publicCatalogRouter.get('/treatments', async (req, res) => {
+publicCatalogRouter.get('/treatments', rateLimit('catalog', ipIdentity), async (req, res) => {
   res.json(await listPublishedTreatments(catalogFilter.parse(req.query).program))
 })
-publicCatalogRouter.get('/treatments/:id/image', async (req, res) => {
+publicCatalogRouter.get('/treatments/:id/image', rateLimit('publicImages', ipIdentity), async (req, res) => {
   res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(await readTreatmentImage(treatmentKey.parse(req.params.id), false))
 })
 
@@ -36,7 +37,7 @@ adminClinicRouter.put('/treatments/:id', ...edit, async (req, res) => {
 adminClinicRouter.get('/treatments/:id/image', async (req, res) => {
   res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(await readTreatmentImage(treatmentKey.parse(req.params.id), true))
 })
-adminClinicRouter.put('/treatments/:id/image', requireTrustedOrigin, readPhoto, async (req, res) => {
+adminClinicRouter.put('/treatments/:id/image', requireTrustedOrigin, rateLimit('adminImageUpload'), readPhoto, async (req, res) => {
   if (!req.file) throw new HttpError(400, 'IMAGE_REQUIRED', 'Choose an image to upload.')
   await replaceTreatmentImage(treatmentKey.parse(req.params.id), req.file.buffer, res.locals.user.id)
   res.status(204).end()

@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -25,6 +25,7 @@ test('private uploads validate images and enforce publication, associations, and
     RESEND_API_KEY: '',
     TWILIO_AUTH_TOKEN: '',
   })
+  configureMockAccountEmail(origin)
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
   const probe = createServer()
@@ -64,7 +65,7 @@ test('private uploads validate images and enforce publication, associations, and
 
   function request(path, { method = 'GET', data, cookie, requestOrigin = origin, signal } = {}) {
     const multipart = data instanceof FormData
-    return staffFetch(base + path, {
+    return fixtureFetch(base + path, {
       method, signal, headers: {
         Origin: requestOrigin,
         ...(cookie ? { Cookie: cookie } : {}),
@@ -127,6 +128,8 @@ test('private uploads validate images and enforce publication, associations, and
     }
     const submit = (cookie = owner, data = submissionForm(), requestOrigin = origin) =>
       request(ownSubmissions, { method: 'POST', data, cookie, requestOrigin })
+    // Explicit legacy unverified patient fixture preserves H4 denial coverage.
+    await prisma.user.update({ where: { email: emails[1] }, data: { emailVerifiedAt: null } })
     const unverified = await submit()
     assert.equal(unverified.status, 403)
     assert.equal((await unverified.json()).error.code, 'EMAIL_VERIFICATION_REQUIRED')

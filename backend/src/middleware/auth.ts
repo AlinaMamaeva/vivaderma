@@ -42,24 +42,3 @@ export const requireAuthConfiguration: RequestHandler = (_req, _res, next) => {
   authSigningKey()
   next()
 }
-
-export function authRateLimit(maxRequests: number, windowMs: number): RequestHandler {
-  const requests = new Map<string, number>()
-  let resetAt = 0
-
-  return (req, res, next) => {
-    const now = Date.now()
-    if (now >= resetAt) {
-      requests.clear()
-      resetAt = now + windowMs
-    }
-    const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown'
-    const count = requests.get(ip) ?? 0
-    if (count >= maxRequests || (count === 0 && requests.size >= 10_000)) {
-      res.setHeader('Retry-After', Math.ceil((resetAt - now) / 1000))
-      return next(new HttpError(429, 'AUTH_RATE_LIMIT', 'Too many attempts. Please try again later.'))
-    }
-    requests.set(ip, count + 1)
-    next()
-  }
-}

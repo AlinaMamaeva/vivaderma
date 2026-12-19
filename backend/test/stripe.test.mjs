@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -15,6 +15,7 @@ test('hosted checkout, verified Stripe events, refunds, recovery and access cont
     STRIPE_WEBHOOK_SECRET: signing, STRIPE_TAX_ENABLED: 'true', STRIPE_PRODUCT_TAX_CODE: 'txcd_99999999',
     STRIPE_FRONTEND_URL: origin,
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { environment } = await import('../dist/config/environment.js')
@@ -113,7 +114,7 @@ test('hosted checkout, verified Stripe events, refunds, recovery and access cont
   let category
   let previousSettings
   const guestCartIds = []
-  const request = (path, { method = 'GET', body, cookie, headers } = {}) => staffFetch(base + path, {
+  const request = (path, { method = 'GET', body, cookie, headers } = {}) => fixtureFetch(base + path, {
     method, body: body ? typeof body === 'string' ? body : JSON.stringify(body) : undefined,
     headers: { Origin: origin, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers },
   })

@@ -1,11 +1,11 @@
 import { diagnostic } from '../logging.js'
 import { prisma } from '../config/database.js'
 import { Prisma } from '../generated/prisma/client.js'
-import { registerSchema } from '../schemas/auth.js'
+import { adminSeedSchema } from '../schemas/auth.js'
 import { hashPassword } from '../services/auth.js'
 
 async function seedAdmin() {
-  const result = registerSchema.safeParse({
+  const result = adminSeedSchema.safeParse({
     fullName: process.env.ADMIN_FULL_NAME,
     email: process.env.ADMIN_EMAIL,
     password: process.env.ADMIN_PASSWORD,

@@ -5,9 +5,10 @@ import { ApiHealthCheck } from './components/ApiHealthCheck'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { AuthProvider } from './context/AuthContext'
 import { App } from './App'
+import { retryQuery } from './services/api/client'
 import './styles/global.scss'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryQuery(3) } } })
 const router = createBrowserRouter([{
   path: '*',
   element: <AuthProvider><App /></AuthProvider>,

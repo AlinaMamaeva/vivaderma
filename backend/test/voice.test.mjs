@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -40,6 +40,7 @@ test('admin dictation validates audio, gates providers and saves only explicit m
     AUTH_COOKIE_SECURE: 'true', AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
     VOICE_PROVIDER: 'disabled', VOICE_EXTERNAL_APPROVED: 'false', VOICE_MAX_SECONDS: '1',
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { environment } = await import('../dist/config/environment.js')
@@ -53,7 +54,7 @@ test('admin dictation validates audio, gates providers and saves only explicit m
   const patientEmail = `voice-patient-${randomUUID()}@example.test`
   async function request(path, expected, { cookie, data, requestOrigin = origin, identity } = {}) {
     const multipart = data instanceof FormData
-    const res = await staffFetch(base + path, {
+    const res = await fixtureFetch(base + path, {
       method: data === undefined ? 'GET' : 'POST',
       headers: {
         Origin: requestOrigin, ...(cookie && { Cookie: cookie }),

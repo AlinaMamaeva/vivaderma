@@ -1,4 +1,15 @@
-import axios from 'axios'
+import axios, { isAxiosError } from 'axios'
+
+// Rate-limit responses already include a server retry hint. Automatic
+// query retries would compete for the same depleted budget.
+export function isRateLimitError(error: unknown) {
+  return isAxiosError(error) && (error.response?.status === 429 ||
+    ['RATE_LIMIT_UNAVAILABLE', 'WORK_BUSY', 'EMAIL_BUSY'].includes(error.response?.data?.error?.code))
+}
+
+export function retryQuery(maxRetries: number) {
+  return (attempt: number, error: Error) => attempt < maxRetries && !isRateLimitError(error)
+}
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',

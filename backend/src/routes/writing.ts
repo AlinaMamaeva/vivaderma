@@ -1,8 +1,9 @@
+import { rateLimit, writingWork } from '../middleware/rate-limit.js'
 import { Router, json, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/database.js'
 import { environment } from '../config/environment.js'
-import { requireTrustedOrigin, authRateLimit } from '../middleware/auth.js'
+import { requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 import { assertMessagingConversation } from '../services/patient-messaging.js'
 import { writingInput, writingOverview, writeSuggestion, type WritingInput } from '../services/writing.js'
@@ -53,7 +54,7 @@ writingRouter.patch('/settings', requireTrustedOrigin, json({ limit: '1kb' }), a
   })
   res.json(await writingOverview())
 })
-writingRouter.post('/suggestions', requireTrustedOrigin, authRateLimit(12, 60_000), json({ limit: '32kb' }), async (req, res) => {
+writingRouter.post('/suggestions', requireTrustedOrigin, rateLimit('writing'), json({ limit: '32kb' }), writingWork(async (req, res) => {
   const input = writingInput.parse(req.body)
   await authorize(input, res.locals.user.id)
   const cancellation = new AbortController()
@@ -71,4 +72,4 @@ writingRouter.post('/suggestions', requireTrustedOrigin, authRateLimit(12, 60_00
   } finally {
     res.off('close', cancel)
   }
-})
+}))

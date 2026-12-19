@@ -120,7 +120,7 @@ test('H1: API and constraint logs reject canaries, measure raw conversion exposu
     assert.ok(/^[a-f0-9-]{36}$/.test(record.correlationId))
   }
   for (const { id, code } of responses) {
-    assert.ok(records.some(row => row.correlationId === id && (row.code === code || (code === 'INTERNAL_ERROR' && row.code === 'P2003'))))
+    assert.ok(records.some(row => row.correlationId === id && (row.code === code || (code === 'INTERNAL_ERROR' && ['P2002', 'P2003'].includes(row.code)))))
   }
   assert.ok(records.find(row => row.code === 'CALLBACK_SEND_FAILED')?.correlationId ===
     records.find(row => row.code === 'CALLBACK_AMBIGUOUS')?.correlationId)

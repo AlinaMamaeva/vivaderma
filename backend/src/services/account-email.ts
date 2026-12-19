@@ -19,14 +19,19 @@ export function accountEmailMode() {
   return 'disabled'
 }
 
+const linkless = (kind: AccountActionKind) => kind === 'PASSWORD_CHANGED' || kind === 'ACCOUNT_ACCESS'
+
 export const digestAction = (token: string) => createHash('sha256').update(token).digest('hex')
-export function deriveAccountToken(id: string, kind: AccountActionKind) {
+export function deriveAccountToken(id: string, kind: AccountActionKind, email?: string) {
   if (!env.ACCOUNT_EMAIL_SECRET) throw new HttpError(503, 'EMAIL_UNAVAILABLE', 'Account email is unavailable.')
-  return createHmac('sha256', Buffer.from(env.ACCOUNT_EMAIL_SECRET, 'hex')).update('vivaderma:account-email:' + kind + ':' + id).digest('base64url')
+  // Preserve the exact derivation of historical VERIFY/RESET/INVITE links.
+  // A new signup proof also cryptographically binds the normalized address.
+  const binding = kind === 'REGISTER' ? 'register-v1:' + id + ':' + (email ?? '') : kind + ':' + id
+  return createHmac('sha256', Buffer.from(env.ACCOUNT_EMAIL_SECRET, 'hex')).update('vivaderma:account-email:' + binding).digest('base64url')
 }
 
-export function currentAccountDigest(action: Pick<AccountAction, 'id' | 'kind' | 'digest'>) {
-  return !!env.ACCOUNT_EMAIL_SECRET && !!action.digest && action.digest === digestAction(deriveAccountToken(action.id, action.kind))
+export function currentAccountDigest(action: Pick<AccountAction, 'id' | 'kind' | 'digest' | 'email'>) {
+  return !!env.ACCOUNT_EMAIL_SECRET && !!action.digest && action.digest === digestAction(deriveAccountToken(action.id, action.kind, action.email))
 }
 
 export async function enqueueAccountEmail(tx: Prisma.TransactionClient, input: {
@@ -35,10 +40,10 @@ export async function enqueueAccountEmail(tx: Prisma.TransactionClient, input: {
   const id = randomUUID()
   const { kind } = input
   const minutes = kind === 'VERIFY' ? env.ACCOUNT_VERIFY_MINUTES : kind === 'RESET' ? env.ACCOUNT_RESET_MINUTES
-    : kind === 'INVITE' ? 60 * env.ACCOUNT_INVITE_HOURS : 360
+    : kind === 'INVITE' ? 60 * env.ACCOUNT_INVITE_HOURS : (kind === 'REGISTER' || kind === 'ACCOUNT_ACCESS') ? 30 : 360
   return tx.accountAction.create({ data: {
     ...input, id, expiresAt: new Date(Date.now() + minutes * 60000),
-    digest: kind === 'PASSWORD_CHANGED' ? null : digestAction(deriveAccountToken(id, kind)),
+    digest: linkless(kind) ? null : digestAction(deriveAccountToken(id, kind, input.email)),
     delivery: { create: {} },
   } })
 }
@@ -48,18 +53,22 @@ export function accountEmailTemplate(action: Pick<AccountAction, 'id' | 'kind' |
     VERIFY: ['Verify your email', 'Confirm your email address to continue.'],
     RESET: ['Reset your password', 'Use the link below to choose a new password.'],
     INVITE: ['Your account invitation', 'Sign in or create an account to accept your invitation.'],
+    REGISTER: ['Complete your registration', 'Use the secure link below to verify your email and choose your account details.'],
+    ACCOUNT_ACCESS: ['Access your Viva Derma account', 'If you requested account access, visit the sign-in page. If needed, request a password reset.'],
     PASSWORD_CHANGED: ['Your password changed', 'Your password was changed and active sessions were signed out. Contact the clinic if you did not make this change.'],
   } as const
   const russian = {
     VERIFY: ['Подтвердите почту', 'Подтвердите адрес электронной почты, чтобы продолжить.'],
     RESET: ['Сброс пароля', 'Откройте ссылку, чтобы задать новый пароль.'],
     INVITE: ['Приглашение в личный кабинет', 'Войдите или создайте аккаунт, чтобы принять приглашение.'],
+    REGISTER: ['Завершите регистрацию', 'Откройте безопасную ссылку, чтобы подтвердить адрес и создать аккаунт.'],
+    ACCOUNT_ACCESS: ['Доступ к аккаунту Viva Derma', 'Если вы запрашивали доступ, откройте страницу входа. При необходимости запросите сброс пароля.'],
     PASSWORD_CHANGED: ['Ваш пароль изменён', 'Пароль изменён, выполнен выход из всех сессий. Если вы этого не делали, свяжитесь с клиникой.'],
   } as const
   const [subject, body] = (action.language === 'ru' ? russian : english)[action.kind]
-  const paths = { VERIFY: '/verify-email', RESET: '/reset-password', INVITE: '/accept-invitation' }
-  const link = action.kind === 'PASSWORD_CHANGED' ? '' : '\n\n' + env.ACCOUNT_EMAIL_ORIGIN + paths[action.kind] +
-    '#token=' + deriveAccountToken(action.id, action.kind)
+  const paths = { VERIFY: '/verify-email', RESET: '/reset-password', INVITE: '/accept-invitation', REGISTER: '/complete-registration' }
+  const link = linkless(action.kind) ? (action.kind === 'ACCOUNT_ACCESS' ? '\n\n' + env.ACCOUNT_EMAIL_ORIGIN + '/login' : '') : '\n\n' + env.ACCOUNT_EMAIL_ORIGIN + paths[action.kind as keyof typeof paths] +
+    '#token=' + deriveAccountToken(action.id, action.kind, action.email)
   return { to: action.email, subject: 'Viva Derma — ' + subject, text: body + link + '\n\nViva Derma' }
 }
 
@@ -89,7 +98,7 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
     const where = { actionId: job.action_id, leaseId }
     const action = await prisma.accountAction.findUnique({ where: { id: job.action_id } })
     if (!action || action.state !== 'PENDING' || action.expiresAt <= new Date() ||
-      (action.kind !== 'PASSWORD_CHANGED' && !currentAccountDigest(action))) {
+      (!linkless(action.kind) && !currentAccountDigest(action))) {
       await prisma.accountEmailJob.updateMany({ where, data: { status: 'CANCELLED', leaseId: null } })
       continue
     }

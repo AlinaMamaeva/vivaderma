@@ -16,6 +16,7 @@ import { AdminComingSoon } from './pages/admin/ComingSoon'
 import styles from './pages/Home.module.scss'
 
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity').then(({ AccountSecurity }) => ({ default: AccountSecurity })))
+const CompleteRegistrationPage = lazy(() => import('./pages/AccountLinkPages').then(({ CompleteRegistrationPage }) => ({ default: CompleteRegistrationPage })))
 const ForgotPassword = lazy(() => import('./pages/AccountLinkPages').then(({ ForgotPasswordPage }) => ({ default: ForgotPasswordPage })))
 const ResetPassword = lazy(() => import('./pages/AccountLinkPages').then(({ ResetPasswordPage }) => ({ default: ResetPasswordPage })))
 const IdentityLink = lazy(() => import('./pages/AccountLinkPages').then(({ IdentityLinkPage }) => ({ default: IdentityLinkPage })))
@@ -107,6 +108,7 @@ export function App() {
         <Route index element={<Home />} />
         <Route path="/login" element={<AuthPage key="login" mode="login" />} />
         <Route path="/register" element={<AuthPage key="register" mode="register" />} />
+        <Route path="/complete-registration" element={<RouteContent><CompleteRegistrationPage /></RouteContent>} />
         <Route path="/forgot-password" element={<RouteContent><ForgotPassword /></RouteContent>} />
         <Route path="/reset-password" element={<RouteContent><ResetPassword /></RouteContent>} />
         <Route path="/verify-email" element={<RouteContent><IdentityLink key="verify" /></RouteContent>} />

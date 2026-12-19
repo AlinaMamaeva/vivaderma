@@ -14,7 +14,7 @@ export async function lockAccount(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`
 }
 
-export async function requestAccountEmail(email: string, kind: 'VERIFY' | 'RESET', language: 'en' | 'ru') {
+export async function requestAccountEmail(email: string, kind: 'VERIFY', language: 'en' | 'ru') {
   if (accountEmailMode() === 'disabled') return
   await prisma.$transaction(async (tx) => {
     const account = await tx.user.findUnique({ where: { email }, select: { id: true } })

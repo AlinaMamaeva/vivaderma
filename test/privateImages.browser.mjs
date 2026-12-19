@@ -235,3 +235,38 @@ test('silent remote expiration closes an open preview on the next active-tab che
   await expectCleared(page)
   t.diagnostic('Observed polling delay: ' + (Date.now() - start) + ' ms')
 })
+
+test('H5 query throttling and limiter failure require an explicit retry', async t => {
+  const browser = await chromium.launch({ channel: 'chrome' })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, serviceWorkers: 'block' })
+  let attempts = 0
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== origin) return route.abort()
+    const path = url.pathname
+    if (route.request().isNavigationRequest()) return route.fulfill({ contentType: 'text/html', body: await readFile('dist/index.html') })
+    if (/^\/assets\/[\w.-]+\.(js|css)$/.test(path)) return route.fulfill({ path: 'dist' + path })
+    if (path === '/api/auth/me') return route.fulfill({ status: 401, json: { error: { code: 'AUTH_REQUIRED' } } })
+    if (path === '/api/treatments') {
+      attempts++
+      if (attempts === 1) return route.fulfill({ status: 429, headers: { 'Retry-After': '2' }, json: { error: { code: 'RATE_LIMIT' } } })
+      if (attempts === 2) return route.fulfill({ status: 503, headers: { 'Retry-After': '2' }, json: { error: { code: 'RATE_LIMIT_UNAVAILABLE' } } })
+      return route.fulfill({ json: [] })
+    }
+    if (path === '/api/clinic/hours') return route.fulfill({ json: { weekly: [] } })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto(origin + '/treatments')
+  const alert = page.getByText('Treatments could not be loaded.')
+  await alert.waitFor()
+  await delay(2200)
+  assert.equal(attempts, 1)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.waitForFunction(() => document.body.innerText.includes('Treatments could not be loaded.'))
+  await delay(2200)
+  assert.equal(attempts, 2)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByText('No treatments are available in this section.').waitFor()
+  assert.equal(attempts, 3)
+})

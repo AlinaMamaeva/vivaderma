@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios'
+import { isRateLimitError } from '../services/api/client'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { cartKey, changeCart, fetchCart } from '../services/api/cart'
@@ -21,7 +22,7 @@ export function useCart() {
         throw error
       }
     },
-    retry: (attempt, error) => !identityChanged(error) && attempt < 2,
+    retry: (attempt, error) => !identityChanged(error) && !isRateLimitError(error) && attempt < 2,
     enabled: !loading && !failed,
     staleTime: 10_000,
     refetchInterval: 30_000,

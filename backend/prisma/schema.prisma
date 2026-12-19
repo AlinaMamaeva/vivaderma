@@ -1047,6 +1047,8 @@ enum AccountActionKind {
   RESET
   INVITE
   PASSWORD_CHANGED
+  REGISTER
+  ACCOUNT_ACCESS
 }
 
 enum AccountActionState {
@@ -1076,6 +1078,8 @@ model AccountAction {
   delivery AccountEmailJob?
 
   @@index([kind, userId, createdAt])
+  @@index([kind, email, createdAt])
+  @@index([kind, expiresAt])
   @@index([patientId, createdAt])
   @@map("account_actions")
 }
@@ -1127,4 +1131,38 @@ model AccessEvent {
   at DateTime @default(now()) @db.Timestamptz(3)
   @@index([actor, at])
   @@index([target, at])
+}
+
+model RateLimitBucket {
+  policy String @db.VarChar(40)
+  slot   Int
+  nextAt BigInt @map("next_at")
+
+  @@id([policy, slot])
+  @@index([nextAt])
+  @@map("rate_limit_buckets")
+}
+
+enum AccountIntakeKind {
+  REGISTER
+  RESET
+}
+
+model AccountEmailIntake {
+  kind AccountIntakeKind
+  emailDigest String @map("email_digest") @db.Char(64)
+  shard Int
+  email String @db.VarChar(254)
+  language String @default("en") @db.VarChar(2)
+  requestedAt DateTime @map("requested_at") @db.Timestamptz(3)
+  dueAt DateTime @map("due_at") @db.Timestamptz(3)
+  attempts Int @default(0)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+
+  @@id([kind, emailDigest])
+  @@index([kind, shard])
+  @@index([processedAt, dueAt])
+  @@index([expiresAt])
+  @@map("account_email_intake")
 }

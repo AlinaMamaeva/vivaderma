@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -17,6 +17,7 @@ test('verified private conversations, durable alerts, ownership and isolation', 
     DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL, CORS_ORIGINS: origin, AUTH_COOKIE_SECURE: 'true',
     AUTH_JWT_SECRET: randomBytes(32).toString('hex'), PATIENT_PHOTO_DIR: photoDir, PRIVATE_PHOTO_WRITES: 'integrity-v1',
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
@@ -41,7 +42,7 @@ test('verified private conversations, durable alerts, ownership and isolation', 
   }
   async function request(path, expected, { method = 'GET', data, cookie, requestOrigin = origin, identity } = {}) {
     const multipart = data instanceof FormData
-    const response = await staffFetch(base + path, {
+    const response = await fixtureFetch(base + path, {
       method,
       headers: {
         Origin: requestOrigin, ...(cookie && { Cookie: cookie }), ...(data && !multipart && { 'Content-Type': 'application/json' }),

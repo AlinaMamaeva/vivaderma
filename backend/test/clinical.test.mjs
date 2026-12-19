@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -14,6 +14,7 @@ test('clinical publication privacy, historical versions, and concurrent care pla
     AUTH_COOKIE_SECURE: 'true',
     CORS_ORIGINS: origin,
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
@@ -28,7 +29,7 @@ test('clinical publication privacy, historical versions, and concurrent care pla
   let appointmentId
 
   function request(path, { method = 'GET', data, cookie, requestOrigin = origin } = {}) {
-    return staffFetch(base + path, {
+    return fixtureFetch(base + path, {
       method, headers: {
         Origin: requestOrigin,
         ...(cookie ? { Cookie: cookie } : {}),

@@ -2,10 +2,10 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { isAxiosError } from 'axios'
 import { Check, Mail } from 'lucide-react'
 import type { ApiErrorResponse } from '../types/api'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { dashboardPath, useAuth } from '../context/AuthContext'
 import { acceptPatientInvitation, forgotPassword, resendVerification, resetPassword, verifyEmail } from '../services/api/accountSecurity'
-import { authErrorMessage } from '../services/api/auth'
+import { authErrorMessage, verifyRegistrationLink } from '../services/api/auth'
 import { AuthPage } from './AuthPage'
 import styles from './AuthPages.module.scss'
 
@@ -18,9 +18,86 @@ function Card({ title, children, recovery = false }: { title: string; children: 
 function useAccountToken() {
   const [token, setToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token'))
   useEffect(() => {
-    if (window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    // Opening a replacement link in the same tab can change only its
+    // fragment. Consume it again without keeping the proof in browser history.
+    const read = () => {
+      if (!window.location.hash) return
+      setToken(new URLSearchParams(window.location.hash.slice(1)).get('token'))
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
   }, [])
   return { token, clear: () => setToken(null) }
+}
+
+export function CompleteRegistrationPage() {
+  const { token, clear } = useAccountToken()
+  const { completeRegistration } = useAuth()
+  const navigate = useNavigate()
+  const [attempt, setAttempt] = useState(0)
+  const [phase, setPhase] = useState<'checking' | 'ready' | 'invalid' | 'retry'>('checking')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!token || !/^[a-zA-Z0-9_-]{43}$/.test(token)) { setPhase('invalid'); return }
+    const controller = new AbortController()
+    setPhase('checking')
+    void verifyRegistrationLink(token, controller.signal).then(() => {
+      if (!controller.signal.aborted) setPhase('ready')
+    }).catch((failure: unknown) => {
+      if (controller.signal.aborted) return
+      const invalid = isAxiosError<ApiErrorResponse>(failure) && failure.response?.status === 400
+      setPhase(invalid ? 'invalid' : 'retry')
+      if (!invalid) setError(authErrorMessage(failure, 'Could not check this link. Please try again.'))
+    })
+    return () => controller.abort()
+  }, [token, attempt])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!token || phase !== 'ready' || pending) return
+    const data = new FormData(event.currentTarget)
+    const password = String(data.get('password') ?? '')
+    if (password !== data.get('confirm')) { setError('The passwords must match.'); return }
+    if (new TextEncoder().encode(password).length > 72) { setError('Use a password of at most 72 UTF-8 bytes.'); return }
+    setPending(true)
+    setError('')
+    try {
+      await completeRegistration({ token, fullName: String(data.get('name') ?? ''), password })
+      clear()
+      navigate('/account', { replace: true })
+    } catch (failure) {
+      if (isAxiosError<ApiErrorResponse>(failure) && failure.response?.data?.error?.code === 'ACCOUNT_LINK_INVALID') {
+        clear()
+        setPhase('invalid')
+      } else {
+        setError(authErrorMessage(failure, 'Could not complete registration. Please try again.'))
+      }
+    } finally {
+      setPending(false)
+    }
+  }
+  return <Card title="Complete your account">
+    {phase === 'checking' && <p role="status">Checking your registration link…</p>}
+    {phase === 'ready' && <>
+      <p role="status" className={styles.hint}>Your email link is valid. Enter your details to create your account.</p>
+      <form className={styles.form} onSubmit={submit} aria-busy={pending}>
+        <fieldset disabled={pending}>
+          <label>Full name<input name="name" autoComplete="name" required maxLength={120} /></label>
+          <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required aria-describedby="registration-password-guidance" /></label>
+          <p className={styles.hint} id="registration-password-guidance">Use at least 12 characters.</p>
+          <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></label>
+          <button type="submit" className={styles.button}>{pending ? 'Creating account…' : 'Create account'}</button>
+        </fieldset>
+      </form>
+    </>}
+    {phase === 'invalid' && <p className={styles.error} role="alert">This registration link has expired, was already used, or is invalid. Request a new link to continue.</p>}
+    {error && phase !== 'invalid' && <p className={styles.error} role="alert">{error}</p>}
+    {phase === 'retry' && <button type="button" className={styles.button} onClick={() => { setError(''); setAttempt(value => value + 1) }}>Check link again</button>}
+    <p className={styles.recoveryFooter}><Link className={styles.textLink} to="/register">Request a new link</Link> · <Link className={styles.textLink} to="/login">Sign in</Link></p>
+  </Card>
 }
 
 export function ForgotPasswordPage() {

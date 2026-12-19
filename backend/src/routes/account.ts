@@ -1,3 +1,4 @@
+import { authenticatedLimit } from '../middleware/rate-limit.js'
 import { patientSmsRouter } from './sms.js'
 import { Router, json } from 'express'
 import { accountMessagingRouter } from './patient-messaging.js'
@@ -8,7 +9,7 @@ import { getOwnAppointments, getOwnProfile, patchOwnProfile } from '../controlle
 import { requireAuth, requireRole, requireTrustedOrigin } from '../middleware/auth.js'
 
 export const accountRouter = Router()
-accountRouter.use(requireAuth, requireRole('PATIENT'))
+accountRouter.use(requireAuth, requireRole('PATIENT'), authenticatedLimit)
 accountRouter.get('/profile', getOwnProfile)
 accountRouter.patch('/profile', requireTrustedOrigin, json({ limit: '2kb' }), patchOwnProfile)
 accountRouter.get('/appointments', getOwnAppointments)

@@ -1,9 +1,11 @@
+import { requestPublicAccountEmail } from '../services/account-intake.js'
+import { rateLimit, ipIdentity, emailIdentity, authenticatedLimit, resetIdentity, credentialWork, intakeWork } from '../middleware/rate-limit.js'
 import { authorize } from '../middleware/staff.js'
 import { Router, json, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/database.js'
 import { authSettings } from '../config/auth.js'
-import { authRateLimit, requireAuth, requireRole, requireTrustedOrigin } from '../middleware/auth.js'
+import { requireAuth, requireRole, requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 import { accountEmail, accountPassword } from '../schemas/auth.js'
 import type { AuthUser } from '../services/auth.js'
@@ -13,31 +15,43 @@ import { acceptedInvitations, acceptInvitation, approveInvitationLink, issueInvi
 
 export const accountSecurityRouter = Router()
 const write = [requireTrustedOrigin, json({ limit: '4kb' })]
-const recoveryLimit = authRateLimit(8, 15 * 60_000)
-const resendLimit = authRateLimit(8, 15 * 60_000)
-const invitationLimit = authRateLimit(8, 15 * 60_000)
-const passwordLimit = authRateLimit(8, 15 * 60_000)
-const tokenLimit = authRateLimit(20, 15 * 60_000)
-const linkLimit = authRateLimit(20, 15 * 60_000)
+const resendLimit = rateLimit('securityActor')
+const invitationLimit = rateLimit('invitations')
+const passwordLimit = rateLimit('securityActor')
+const tokenLimit = rateLimit('securityVerify')
+const linkLimit = rateLimit('link')
 const language = z.enum(['en', 'ru']).default('en')
 const token = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
 const password = accountPassword.pipe(z.string().min(12))
+const recoveryInput = z.strictObject({ email: accountEmail, language })
+const resetInput = z.strictObject({ token, password })
+const recoveryLimit = rateLimit('recoveryAccount', emailIdentity(recoveryInput))
 const identity: RequestHandler = (req, res, next) => {
   if (req.get('X-Private-Identity') !== res.locals.user.id) throw new HttpError(409, 'PRIVATE_IDENTITY_CHANGED', 'Refresh your account and try again.')
   next()
 }
-accountSecurityRouter.post('/forgot-password', ...write, recoveryLimit, async (req, res) => {
-  const input = z.strictObject({ email: accountEmail, language }).parse(req.body)
-  await requestAccountEmail(input.email, 'RESET', input.language)
+accountSecurityRouter.post('/forgot-password', requireTrustedOrigin, rateLimit('recoveryIp', ipIdentity), json({ limit: '4kb' }), recoveryLimit, intakeWork(async (req, res) => {
+  const input = recoveryInput.parse(req.body)
+  await requestPublicAccountEmail('RESET', input.email, input.language)
   res.sendStatus(204)
-})
-accountSecurityRouter.post('/reset-password', ...write, tokenLimit, async (req, res) => {
-  const input = z.strictObject({ token, password }).parse(req.body)
+}))
+accountSecurityRouter.post('/reset-password', requireTrustedOrigin, rateLimit('securityTokenIp', ipIdentity), json({ limit: '4kb' }), rateLimit('resetToken', resetIdentity(resetInput)), credentialWork(async (req, res) => {
+  const input = resetInput.parse(req.body)
   await resetAccountPassword(input.token, input.password)
   res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
+}))
+accountSecurityRouter.delete('/sessions', requireAuth, identity, requireTrustedOrigin, async (_req, res) => {
+  await revokeAllAccountSessions(requiredActor(res.locals.user))
+  res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
 })
-accountSecurityRouter.use(requireAuth, identity)
-accountSecurityRouter.get('/settings', async (_req, res) => {
+accountSecurityRouter.delete('/sessions/:id', requireAuth, identity, requireTrustedOrigin, async (req, res) => {
+  const id = z.uuid().parse(req.params.id)
+  await prisma.authSession.deleteMany({ where: { id, userId: requiredActor(res.locals.user) } })
+  if (id === res.locals.sessionId) res.clearCookie(authSettings.cookieName, authSettings.cookieOptions)
+  res.sendStatus(204)
+})
+accountSecurityRouter.use(rateLimit('protectedIp', ipIdentity), requireAuth, identity)
+accountSecurityRouter.get('/settings', authenticatedLimit, async (_req, res) => {
   const { id, emailVerifiedAt } = res.locals.user
   const sessions = await prisma.authSession.findMany({ where: { userId: id, expiresAt: { gt: new Date() } },
     select: { id: true, createdAt: true, expiresAt: true }, orderBy: { createdAt: 'desc' } })
@@ -53,27 +67,17 @@ accountSecurityRouter.post('/verify-email', ...write, tokenLimit, async (req, re
   await verifyAccountEmail(res.locals.user.id, z.strictObject({ token }).parse(req.body).token)
   res.sendStatus(204)
 })
-accountSecurityRouter.post('/password', ...write, passwordLimit, async (req, res) => {
+accountSecurityRouter.post('/password', ...write, passwordLimit, credentialWork(async (req, res) => {
   const input = z.strictObject({ current: accountPassword.pipe(z.string().min(1)), password }).parse(req.body)
   if (res.locals.user.role === 'ADMIN') await authorize(res, 'password', 'PASSWORD', 'STAFF', res.locals.user.id)
   await changeAccountPassword(res.locals.user.id, input.current, input.password, res.locals.sessionId)
   res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
-})
-accountSecurityRouter.delete('/sessions', requireTrustedOrigin, async (_req, res) => {
-  await revokeAllAccountSessions(res.locals.user.id)
-  res.clearCookie(authSettings.cookieName, authSettings.cookieOptions).sendStatus(204)
-})
-accountSecurityRouter.delete('/sessions/:id', requireTrustedOrigin, async (req, res) => {
-  const id = z.uuid().parse(req.params.id)
-  await prisma.authSession.deleteMany({ where: { id, userId: res.locals.user.id } })
-  if (id === res.locals.sessionId) res.clearCookie(authSettings.cookieName, authSettings.cookieOptions)
-  res.sendStatus(204)
-})
+}))
 function requiredActor(user?: AuthUser) {
   if (!user) throw new HttpError(401, 'AUTH_REQUIRED', 'Please sign in to continue.')
   return user.id
 }
-accountSecurityRouter.get('/invitations', requireRole('PATIENT'), async (_req, res) => {
+accountSecurityRouter.get('/invitations', requireRole('PATIENT'), rateLimit('actorRead'), async (_req, res) => {
   res.json(await acceptedInvitations(requiredActor(res.locals.user)))
 })
 accountSecurityRouter.post('/invitations/accept', requireRole('PATIENT'), ...write, linkLimit, async (req, res) => {

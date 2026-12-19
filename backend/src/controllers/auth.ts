@@ -1,3 +1,5 @@
+import { requestPublicAccountEmail } from '../services/account-intake.js'
+import { enforceRateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { begin, discardChallenge } from '../services/staff.js'
 import { challengeName, challengeCookie } from '../routes/staff.js'
 import type { Request, Response } from 'express'
@@ -6,8 +8,8 @@ import { getSessionToken } from '../middleware/auth.js'
 import { guestCartToken, clearGuestCartToken } from '../middleware/guest-cart-cookie.js'
 import { mergeGuestCart } from '../services/cart.js'
 import { HttpError } from '../middleware/errors.js'
-import { loginSchema, registerSchema } from '../schemas/auth.js'
-import { authenticate, issueSession, registerPatient, revokeSession, sessionFromToken, type AuthUser } from '../services/auth.js'
+import { loginSchema, registrationRequestSchema, registrationVerifySchema, registrationCompleteSchema } from '../schemas/auth.js'
+import { authenticate, issueSession, completeRegistration, verifyRegistration, revokeSession, sessionFromToken, type AuthUser } from '../services/auth.js'
 
 async function signInResponse(req: Request, res: Response, account: AuthUser & { sessionVersion: number }, status: number) {
   const existing = challengeCookie(req.headers.cookie)
@@ -30,11 +32,21 @@ async function signInResponse(req: Request, res: Response, account: AuthUser & {
 }
 
 export async function register(req: Request, res: Response) {
-  const result = registerSchema.safeParse(req.body)
-  if (!result.success) {
-    throw new HttpError(400, 'INVALID_REGISTRATION', 'Enter your name, a valid email, and a password of at least 12 characters and at most 72 UTF-8 bytes.')
-  }
-  await signInResponse(req, res, await registerPatient(result.data), 201)
+  const { email, language } = registrationRequestSchema.parse(req.body)
+  await requestPublicAccountEmail('REGISTER', email, language)
+  res.status(202).json({ message: 'If this address can receive account email, we will send instructions to continue.' })
+}
+
+export async function registrationVerification(req: Request, res: Response) {
+  const { token } = registrationVerifySchema.parse(req.body)
+  await verifyRegistration(token)
+  res.sendStatus(204)
+}
+
+export async function registrationCompletion(req: Request, res: Response) {
+  const result = registrationCompleteSchema.safeParse(req.body)
+  if (!result.success) throw new HttpError(400, 'INVALID_REGISTRATION', 'Enter your name and a password of at least 12 characters and at most 72 UTF-8 bytes.')
+  await signInResponse(req, res, await completeRegistration(result.data), 201)
 }
 
 export async function login(req: Request, res: Response) {
@@ -54,9 +66,16 @@ export async function login(req: Request, res: Response) {
 }
 
 export async function logout(req: Request, res: Response) {
-  await discardChallenge(challengeCookie(req.headers.cookie))
-  res.clearCookie(challengeName, authSettings.cookieOptions)
   const session = await sessionFromToken(getSessionToken(req.headers.cookie))
+  const challenge = challengeCookie(req.headers.cookie)
+  if (challenge && /^[a-f0-9]{64}$/.test(challenge)) {
+    // Only an unauthenticated challenge cancellation needs a network budget.
+    // Revoking an authenticated session must remain available when the
+    // limiter is exhausted or its storage is temporarily unavailable.
+    if (!session) await enforceRateLimit('logoutIp', ipIdentity(req), res)
+    await discardChallenge(challenge)
+  }
+  res.clearCookie(challengeName, authSettings.cookieOptions)
   if (session) await revokeSession(session.id)
   res.clearCookie(authSettings.cookieName, authSettings.cookieOptions)
   res.status(204).end()

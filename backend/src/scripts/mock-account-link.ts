@@ -8,10 +8,10 @@ class LocalLinkError extends Error {}
 
 async function main() {
   const [address, action] = process.argv.slice(2)
-  const kind = action === 'verify' ? 'VERIFY' : action === 'reset' ? 'RESET' : action === 'invite' ? 'INVITE' : null
+  const kind = action === 'verify' ? 'VERIFY' : action === 'reset' ? 'RESET' : action === 'invite' ? 'INVITE' : action === 'register' ? 'REGISTER' : null
   const email = address?.trim().toLowerCase()
   if (!email || !/^[^@\s]+@[^@\s]+\.test$/.test(email) || !kind) {
-    throw new LocalLinkError('Usage: npm run dev:account-link -- patient@example.test verify|reset|invite')
+    throw new LocalLinkError('Usage: npm run dev:account-link -- patient@example.test verify|reset|invite|register')
   }
   if (process.env.NODE_ENV !== 'development' || accountEmailMode() !== 'mock' ||
     !env.ACCOUNT_EMAIL_ORIGIN || !loopback.has(new URL(env.ACCOUNT_EMAIL_ORIGIN).hostname) ||
@@ -24,7 +24,7 @@ async function main() {
     throw new LocalLinkError('More than one active invitation matches this address. In Admin → Patients → Account Linking, retain only the intended invitation.')
   }
   const record = kind === 'INVITE' ? invitations[0] : await prisma.accountAction.findFirst({
-    where: { email, kind, state: 'PENDING', expiresAt: { gt: new Date() }, user: { role: 'PATIENT', email } },
+    where: { email, kind, state: 'PENDING', expiresAt: { gt: new Date() }, ...(kind === 'REGISTER' ? { userId: null } : { user: { role: 'PATIENT', email } }) },
     orderBy: { createdAt: 'desc' },
   })
   if (!record || !currentAccountDigest(record)) {
