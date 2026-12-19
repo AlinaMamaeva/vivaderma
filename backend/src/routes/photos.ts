@@ -1,3 +1,4 @@
+import { rateLimit } from '../middleware/rate-limit.js'
 import { randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -74,16 +75,16 @@ async function sendPhoto(res: Response, bytes: Buffer) {
 adminPhotoRouter.get('/:patientId/photos', async (req, res) => {
   res.json(await listAdminPhotos(photoId.parse(req.params.patientId)))
 })
-adminPhotoRouter.post('/:patientId/photos', requireTrustedOrigin, capacity, readPhoto, processing(async (req, res) => {
+adminPhotoRouter.post('/:patientId/photos', requireTrustedOrigin, rateLimit('photoUpload'), capacity, readPhoto, processing(async (req, res) => {
   if (!req.file) throw new HttpError(400, 'PHOTO_REQUIRED', 'Choose a photo to upload.')
   const input = photoInput.parse(req.body)
   res.status(201).json(await uploadPhoto(photoId.parse(req.params.patientId), res.locals.user.id, input, req.file.buffer))
 }))
-adminPhotoRouter.post('/:patientId/photos/:id/publish', requireTrustedOrigin, async (req, res) => {
+adminPhotoRouter.post('/:patientId/photos/:id/publish', requireTrustedOrigin, rateLimit('photoPublish'), async (req, res) => {
   await publishPhoto(photoId.parse(req.params.patientId), res.locals.user.id, photoId.parse(req.params.id))
   res.status(204).end()
 })
-adminPhotoRouter.get('/:patientId/photos/:id/content', capacity, processing(async (req, res) => {
+adminPhotoRouter.get('/:patientId/photos/:id/content', rateLimit('photoDownload'), capacity, processing(async (req, res) => {
   const profile = photoId.parse(req.params.patientId)
   const id = photoId.parse(req.params.id)
   const { bytes, key } = await adminPhotoContent(profile, id)
@@ -94,7 +95,7 @@ adminPhotoRouter.get('/:patientId/photos/:id/content', capacity, processing(asyn
 accountPhotoRouter.get('/photos', requireClinicalAccess, async (_req, res) => {
   res.json(await listPatientPhotos(res.locals.user.id))
 })
-accountPhotoRouter.get('/photos/:id/content', requireClinicalAccess, capacity, processing(async (req, res) => {
+accountPhotoRouter.get('/photos/:id/content', requireClinicalAccess, rateLimit('photoDownload'), capacity, processing(async (req, res) => {
   const id = photoId.parse(req.params.id)
   await patientContent(res, id, 'PHOTO', () => patientPhotoContent(res.locals.user.id, id))
 }))
@@ -102,12 +103,12 @@ accountPhotoRouter.get('/photos/:id/content', requireClinicalAccess, capacity, p
 accountPhotoRouter.get('/photo-submissions', requireClinicalAccess, async (_req, res) => {
   res.json(await listOwnPhotoSubmissions(res.locals.user.id))
 })
-accountPhotoRouter.post('/photo-submissions', requireTrustedOrigin, requireClinicalAccess, capacity, readPhoto, processing(async (req, res) => {
+accountPhotoRouter.post('/photo-submissions', requireTrustedOrigin, requireClinicalAccess, rateLimit('photoUpload'), capacity, readPhoto, processing(async (req, res) => {
   if (!req.file) throw new HttpError(400, 'PHOTO_REQUIRED', 'Choose a photo to upload.')
   const result = await submitPhoto(res.locals.user.id, photoSubmissionInput.parse(req.body), req.file.buffer)
   res.status(result.duplicate ? 200 : 201).json(result)
 }))
-accountPhotoRouter.get('/photo-submissions/:id/content', requireClinicalAccess, capacity, processing(async (req, res) => {
+accountPhotoRouter.get('/photo-submissions/:id/content', requireClinicalAccess, rateLimit('photoDownload'), capacity, processing(async (req, res) => {
   const id = photoId.parse(req.params.id)
   await patientContent(res, id, 'SUBMISSION', () => ownSubmissionContent(res.locals.user.id, id))
 }))
@@ -115,18 +116,18 @@ accountPhotoRouter.get('/photo-submissions/:id/content', requireClinicalAccess, 
 adminPhotoRouter.get('/:patientId/photo-submissions', async (req, res) => {
   res.json(await listAdminPhotoSubmissions(photoId.parse(req.params.patientId)))
 })
-adminPhotoRouter.get('/:patientId/photo-submissions/:id/content', capacity, processing(async (req, res) => {
+adminPhotoRouter.get('/:patientId/photo-submissions/:id/content', rateLimit('photoDownload'), capacity, processing(async (req, res) => {
   const profile = photoId.parse(req.params.patientId)
   const id = photoId.parse(req.params.id)
   const { bytes, key } = await adminSubmissionContent(profile, id)
   await confirmDelivery(getSessionToken(req.headers.cookie), id, key, true, profile)
   await sendPhoto(res, bytes)
 }))
-adminPhotoRouter.post('/:patientId/photo-submissions/:id/review', requireTrustedOrigin, async (req, res) => {
+adminPhotoRouter.post('/:patientId/photo-submissions/:id/review', requireTrustedOrigin, rateLimit('photoPublish'), async (req, res) => {
   await markPhotoReviewed(photoId.parse(req.params.patientId), res.locals.user.id, photoId.parse(req.params.id))
   res.status(204).end()
 })
-adminPhotoRouter.post('/:patientId/photo-submissions/:id/add-to-timeline', requireTrustedOrigin, async (req, res) => {
+adminPhotoRouter.post('/:patientId/photo-submissions/:id/add-to-timeline', requireTrustedOrigin, rateLimit('photoPublish'), async (req, res) => {
   await addSubmissionToTimeline(photoId.parse(req.params.patientId), res.locals.user.id, photoId.parse(req.params.id))
   res.status(204).end()
 })

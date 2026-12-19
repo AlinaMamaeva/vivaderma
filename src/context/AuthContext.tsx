@@ -1,11 +1,11 @@
 import { useLocation } from 'react-router'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { getCurrentUser, registerAccount, signIn, signOut } from '../services/api/auth'
+import { getCurrentUser, completeRegistration, signIn, signOut } from '../services/api/auth'
 import { clearPrivateImages } from '../services/privateImages'
 import { cartKey } from '../services/api/cart'
 import { messagesKey, notificationsKey } from '../services/api/messaging'
-import type { AuthUser, LoginRequest, RegisterRequest, UserRole } from '../types/api'
+import type { AuthUser, LoginRequest, RegistrationCompletionRequest, UserRole } from '../types/api'
 
 type AuthState = {
   user: AuthUser | null
@@ -16,7 +16,7 @@ type AuthState = {
   verifyViewer: () => Promise<boolean>
   imagesHidden: boolean
   login: (input: LoginRequest) => Promise<void>
-  register: (input: RegisterRequest) => Promise<void>
+  completeRegistration: (input: RegistrationCompletionRequest) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -168,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh: () => { void refetch() },
       endSession: () => updateSession(null),
       login: async (input) => { updateSession(await signIn(input)) },
-      register: async (input) => { updateSession(await registerAccount(input)) },
+      completeRegistration: async (input) => { updateSession(await completeRegistration(input)) },
       logout: async () => { await signOut(); updateSession(null) },
     }}>
       {children}

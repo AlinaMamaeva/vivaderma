@@ -88,7 +88,8 @@ test('Retry-After frees the slot and cancelled backoff never resumes', async t =
 
 test('authorization, integrity, missing objects and unrelated errors never auto-retry', async t => {
   const failures = [[401, 'AUTH_REQUIRED'], [403, 'FORBIDDEN'], [404, 'PHOTO_NOT_FOUND'],
-    [500, 'INTERNAL_ERROR'], [503, 'UNAVAILABLE'], [429, 'PHOTO_BUSY']]
+    [500, 'INTERNAL_ERROR'], [503, 'UNAVAILABLE'], [429, 'PHOTO_BUSY'],
+    [429, 'RATE_LIMIT'], [503, 'RATE_LIMIT_UNAVAILABLE'], [503, 'WORK_BUSY']]
   const fetch = t.mock.method(globalThis, 'fetch', async index => failure(...failures[index]))
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let errors = 0

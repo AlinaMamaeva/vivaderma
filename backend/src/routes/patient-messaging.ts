@@ -1,6 +1,7 @@
+import { rateLimit, authenticatedLimit } from '../middleware/rate-limit.js'
 import { gate } from '../middleware/staff.js'
 import { Router, json, type RequestHandler } from 'express'
-import { authRateLimit, requireAuth, requireTrustedOrigin } from '../middleware/auth.js'
+import { requireAuth, requireTrustedOrigin } from '../middleware/auth.js'
 import { limitRecordingWork, readRecording } from '../middleware/voice-upload.js'
 import { configuredSpeechProvider, transcribeVoice, voiceInput, voiceStatus } from '../services/voice-transcription.js'
 import { assertMessagingConversation } from '../services/patient-messaging.js'
@@ -18,12 +19,12 @@ const identity: RequestHandler = (req, res, next) => {
   if (expected && expected !== res.locals.user.id) throw new HttpError(409, 'PRIVATE_IDENTITY_CHANGED', 'The active account changed. Refresh and try again.')
   next()
 }
-const write = [requireTrustedOrigin, authRateLimit(60, 60_000), json({ limit: '32kb' })]
-const verificationLimit = authRateLimit(20, 10 * 60_000)
+const write = [requireTrustedOrigin, rateLimit('messageWrite'), json({ limit: '32kb' })]
+const verificationLimit = rateLimit('messageVerify')
 
 adminMessagingRouter.use(identity)
 accountMessagingRouter.use(identity)
-inAppNotificationsRouter.use(requireAuth, gate, identity)
+inAppNotificationsRouter.use(requireAuth, authenticatedLimit, gate, identity)
 
 adminMessagingRouter.get('/patients', async (req, res) => {
   const { page, limit, search } = messagingSearch.parse(req.query)
@@ -56,7 +57,7 @@ adminMessagingRouter.get('/conversations/:id/voice', async (req, res) => {
   res.json(voiceStatus())
 })
 
-adminMessagingRouter.post('/conversations/:id/voice', requireTrustedOrigin, authRateLimit(12, 60_000),
+adminMessagingRouter.post('/conversations/:id/voice', requireTrustedOrigin, rateLimit('voice'),
   async (req, res, next) => {
     await assertMessagingConversation(res.locals.user, messageUuid.parse(req.params.id))
     configuredSpeechProvider()

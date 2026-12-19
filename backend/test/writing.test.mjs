@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -14,6 +14,7 @@ test('admin writing assistance isolates resources and preserves explicit save wo
     WRITING_PROVIDER: 'mock', WRITING_CLINICAL_ENABLED: 'true', WRITING_NONCLINICAL_ENABLED: 'true',
     WRITING_EXTERNAL_APPROVED: 'false', WRITING_PATIENT_DATA_APPROVED: 'false', WRITING_DAILY_LIMIT: '40',
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
@@ -25,7 +26,7 @@ test('admin writing assistance isolates resources and preserves explicit save wo
   const password = randomBytes(24).toString('hex')
 
   async function request(path, expected, { actor, data, method = data ? 'POST' : 'GET', from = origin, identity = actor?.id } = {}) {
-    const res = await staffFetch(api + path, { method, headers: {
+    const res = await fixtureFetch(api + path, { method, headers: {
       Origin: from, ...(actor && { Cookie: actor.cookie }),
       ...(identity && { 'X-Private-Identity': identity }),
       ...(data && { 'Content-Type': 'application/json' }),

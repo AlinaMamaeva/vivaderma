@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { z } from 'zod'
 
 const originSchema = z.string().refine((value) => {
@@ -10,6 +11,14 @@ const originSchema = z.string().refine((value) => {
 }, 'Expected an HTTP(S) origin without a path or trailing slash')
 
 export const environmentSchema = z.object({
+  RATE_LIMIT_SECRET: z.preprocess(value => value === '' ? undefined : value, z.string().regex(/^[0-9a-fA-F]{64}$/).optional()),
+  TRUSTED_PROXY_CIDRS: z.string().default('').transform(value => value.split(',').map(v => v.trim()).filter(Boolean))
+    .pipe(z.array(z.string().refine(value => {
+      const [address, prefix, extra] = value.split('/')
+      const version = isIP(address)
+      return !!version && extra === undefined && (prefix === undefined ||
+        (/^\d+$/.test(prefix) && Number(prefix) > 0 && Number(prefix) <= (version === 4 ? 32 : 128)))
+    }, 'Expected a trusted IP address or nonzero CIDR'))),
   BACKEND_HOST: z.string().min(1).default('127.0.0.1'),
   BACKEND_PORT: z.coerce.number().int().min(1).max(65535).default(3002),
   CORS_ORIGINS: z.string().default('').transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean))

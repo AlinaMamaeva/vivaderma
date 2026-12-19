@@ -1,3 +1,4 @@
+import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
 import { inAppNotificationsRouter } from './patient-messaging.js'
@@ -24,10 +25,10 @@ apiRouter.use('/shop', publicShopRouter)
 apiRouter.use('/cart', cartRouter)
 apiRouter.use('/checkout', checkoutRouter)
 apiRouter.use('/stripe', stripeRouter)
-apiRouter.use('/orders', customerOrdersRouter)
+apiRouter.use('/orders', rateLimit('protectedIp', ipIdentity), customerOrdersRouter)
 apiRouter.use('/auth', authRouter)
-apiRouter.use('/admin', adminRouter)
-apiRouter.use('/account', accountRouter)
-apiRouter.use('/notifications', inAppNotificationsRouter)
+apiRouter.use('/admin', rateLimit('protectedIp', ipIdentity), adminRouter)
+apiRouter.use('/account', rateLimit('protectedIp', ipIdentity), accountRouter)
+apiRouter.use('/notifications', rateLimit('protectedIp', ipIdentity), inAppNotificationsRouter)
 
 apiRouter.use('/sms/twilio', smsWebhookRouter)

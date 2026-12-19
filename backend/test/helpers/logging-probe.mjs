@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import express from 'express'
 import pg from 'pg'
+import { configureMockAccountEmail, registerFixture } from './registration-client.mjs'
 // Node's default test discovery can load helpers directly. Such a load must
 // never initialize the app, dotenv or Prisma.
 if (process.send && process.env.H1_PORT) await runProbe()
@@ -16,6 +17,7 @@ async function runProbe() {
   const target = new URL(process.env.DATABASE_URL)
   assert.ok(target.protocol === 'postgresql:' && target.host === '127.0.0.1:' + port &&
     target.pathname === '/h1_probe' && !target.search && !target.hash && target.password.length === 48)
+  configureMockAccountEmail(origin)
   const { app } = await import('../../dist/app.js')
   const { prisma } = await import('../../dist/config/database.js')
   const { requestCorrelation, diagnostic } = await import('../../dist/logging.js')
@@ -41,6 +43,12 @@ async function runProbe() {
     const requestId = randomUUID()
     process.send({ protectedValue: requestId })
     await prisma.callbackNotification.create({ data: { requestId, channel: 'sms' } })
+  })
+  // Registration no longer probes the unique email constraint. Exercise the
+  // actual driver uniqueness error independently in this disposable fixture.
+  outer.get('/unique-constraint', async () => {
+    const existing = await prisma.user.findUniqueOrThrow({ where: { email } })
+    await prisma.user.create({ data: { fullName: patient.fullName, email, passwordHash: existing.passwordHash, role: 'PATIENT' } })
   })
   outer.use(handleError)
   outer.use(app)
@@ -68,8 +76,17 @@ async function runProbe() {
     }
   }
   try {
-    await exercise('/api/auth/register', 201, null, JSON.stringify(patient))
-    await exercise('/api/auth/register', 409, 'EMAIL_IN_USE', JSON.stringify(patient))
+    const registered = await registerFixture(base + '/api/auth/register', { method:'POST', headers, body:JSON.stringify(patient) })
+    assert.equal(registered.status, 201)
+    process.send({protectedValue:registered.headers.get('set-cookie').split(';')[0].split('=')[1]})
+    await registered.arrayBuffer()
+    const existing = await fetch(base+'/api/auth/register', {method:'POST',headers,body:JSON.stringify({email})})
+    const unused = await fetch(base+'/api/auth/register', {method:'POST',headers,body:JSON.stringify({email:'unused-'+email})})
+    assert.equal(existing.status,202)
+    assert.equal(unused.status,202)
+    assert.equal(existing.headers.has('set-cookie'),false)
+    assert.deepEqual(await existing.json(),await unused.json())
+    await exercise('/unique-constraint', 500, 'INTERNAL_ERROR')
     await exercise('/api/auth/login', 401, 'INVALID_CREDENTIALS', JSON.stringify({ email, password: marker }))
     await exercise('/api/auth/login', 400, 'INVALID_JSON', JSON.stringify(secrets).slice(0, -1))
     await exercise('/unexpected?secret=' + marker, 500, 'INTERNAL_ERROR')

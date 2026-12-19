@@ -1,3 +1,4 @@
+import { retryQuery } from '../../services/api/client'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Inbox, Mail, MailOpen, Search, X } from 'lucide-react'
@@ -37,7 +38,7 @@ function MessageDialog({ id, close }: { id: string; close: () => void }) {
   const dialog = useModalDialog(true, dismiss)
   const client = useQueryClient()
   const detail = useQuery({
-    queryKey: ['admin', 'message', id], queryFn: ({ signal }) => getAdminMessage(id, signal), retry: 1,
+    queryKey: ['admin', 'message', id], queryFn: ({ signal }) => getAdminMessage(id, signal), retry: retryQuery(1),
   })
   const item = detail.data
   const update = useMutation({
@@ -95,7 +96,7 @@ export function AdminMessages() {
   const filters = { page, limit, status: status || undefined, search: search || undefined }
   const query = useQuery({
     queryKey: ['admin', 'messages', filters], queryFn: ({ signal }) => getAdminMessages(filters, signal),
-    retry: 1, refetchInterval: 60_000,
+    retry: retryQuery(1), refetchInterval: 60_000,
   })
   const data = query.data
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / limit))

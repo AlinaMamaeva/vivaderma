@@ -1,10 +1,11 @@
+import { rateLimit } from '../middleware/rate-limit.js'
 import { Router, json, urlencoded, type RequestHandler } from 'express'
 import twilio from 'twilio'
 import { z } from 'zod'
 import { environment as env } from '../config/environment.js'
 import { prisma } from '../config/database.js'
 import { SmsCategory, SmsEvent, SmsStatus } from '../generated/prisma/client.js'
-import { authRateLimit, requireTrustedOrigin } from '../middleware/auth.js'
+import { requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 import { checkPhoneVerification, inboundSms, smsPreferences, startPhoneVerification, updateSmsPreferences } from '../services/sms-preferences.js'
 import { enqueueSms, smsDeliveryCallback, smsDomainAllows, smsSettings } from '../services/sms-queue.js'
@@ -32,14 +33,14 @@ const changes = [requireTrustedOrigin, json({ limit: '4kb' })]
 export const patientSmsRouter = Router()
 patientSmsRouter.use(identity)
 patientSmsRouter.get('/', async (_req, res) => { res.json(await smsPreferences(res.locals.user.id)) })
-patientSmsRouter.put('/', ...changes, authRateLimit(20, 60_000), async (req, res) => {
+patientSmsRouter.put('/', ...changes, rateLimit('smsChange'), async (req, res) => {
   res.json(await updateSmsPreferences(res.locals.user.id, preferencesInput.parse(req.body)))
 })
-patientSmsRouter.post('/verification', ...changes, authRateLimit(5, 10 * 60_000), async (_req, res) => {
+patientSmsRouter.post('/verification', ...changes, rateLimit('smsRequest'), async (_req, res) => {
   await startPhoneVerification(res.locals.user.id)
   res.sendStatus(204)
 })
-patientSmsRouter.post('/verification/check', ...changes, authRateLimit(20, 10 * 60_000), async (req, res) => {
+patientSmsRouter.post('/verification/check', ...changes, rateLimit('smsCheck'), async (req, res) => {
   const { code } = z.strictObject({ code: z.string().regex(/^\d{6}$/) }).parse(req.body)
   res.json(await checkPhoneVerification(res.locals.user.id, code))
 })
@@ -118,7 +119,7 @@ adminSmsRouter.get('/preview/:patientId', async (req, res) => {
   })
 })
 
-adminSmsRouter.post('/trigger', ...changes, authRateLimit(20, 60_000), async (req, res) => {
+adminSmsRouter.post('/trigger', ...changes, rateLimit('smsAdmin'), async (req, res) => {
   const { patientId } = z.strictObject({ patientId: uuid }).parse(req.body)
   await prisma.$transaction(async (tx) => {
     const patient = await tx.patientProfile.findFirst({ where: { id: patientId, user: { role: 'PATIENT' } }, select: { userId: true } })
@@ -131,7 +132,7 @@ adminSmsRouter.post('/trigger', ...changes, authRateLimit(20, 60_000), async (re
   })
   res.sendStatus(204)
 })
-adminSmsRouter.post('/:id/retry', ...changes, authRateLimit(20, 60_000), async (req, res) => {
+adminSmsRouter.post('/:id/retry', ...changes, rateLimit('smsAdmin'), async (req, res) => {
   const id = uuid.parse(req.params.id)
   await prisma.$transaction(async (tx) => {
     if (smsMode() === 'disabled') throw new HttpError(503, 'SMS_DISABLED', 'SMS is unavailable.')

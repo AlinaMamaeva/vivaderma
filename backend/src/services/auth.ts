@@ -1,4 +1,5 @@
-import { accountEmailMode, enqueueAccountEmail } from './account-email.js'
+import { currentAccountDigest, digestAction } from './account-email.js'
+import { lockRegistrationEmail } from './account-intake.js'
 import { openFactor } from './staff-crypto.js'
 import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
@@ -8,7 +9,7 @@ import { authSettings, authSigningKey } from '../config/auth.js'
 import { prisma } from '../config/database.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/errors.js'
-import type { loginSchema, registerSchema } from '../schemas/auth.js'
+import type { loginSchema, registrationCompleteSchema } from '../schemas/auth.js'
 
 export const publicUser = { id: true, fullName: true, email: true, role: true, emailVerifiedAt: true } as const
 export type AuthUser = Prisma.UserGetPayload<{ select: typeof publicUser }>
@@ -24,23 +25,51 @@ export function hashPassword(password: string) {
   return bcrypt.hash(password, cost)
 }
 
-export async function registerPatient(input: z.infer<typeof registerSchema>) {
-  const { fullName, email, password } = input
-  const passwordHash = await hashPassword(password)
+function invalidRegistration() {
+  return new HttpError(400, 'ACCOUNT_LINK_INVALID', 'This registration link is invalid or expired. Request a new one.')
+}
 
+function usableRegistration(action: Awaited<ReturnType<typeof prisma.accountAction.findUnique>> | null) {
+  return !!action && action.kind === 'REGISTER' && action.state === 'PENDING' && !action.userId &&
+    !action.patientId && action.expiresAt > new Date() && currentAccountDigest(action)
+}
+
+export async function verifyRegistration(token: string) {
+  const action = await prisma.accountAction.findUnique({ where: { digest: digestAction(token) } })
+  if (!action || !usableRegistration(action) || await prisma.user.count({ where: { email: action.email } })) {
+    throw invalidRegistration()
+  }
+}
+
+export async function completeRegistration(input: z.infer<typeof registrationCompleteSchema>) {
+  const action = await prisma.accountAction.findUnique({ where: { digest: digestAction(input.token) } })
+  if (!action || !usableRegistration(action)) throw invalidRegistration()
+  // No password hashing for invalid or expired links. Password work is
+  // independently bounded at the route, outside the database transaction.
+  const passwordHash = await hashPassword(input.password)
   try {
-    return await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: { fullName, email, passwordHash, role: 'PATIENT', patientProfile: { create: {} } },
-        select: credentialUser,
-      })
-      if (accountEmailMode() !== 'disabled') await enqueueAccountEmail(tx, { kind: 'VERIFY', userId: user.id, email })
+    return await prisma.$transaction(async tx => {
+      await lockRegistrationEmail(tx, action.email)
+      const [{ now }] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`
+      if (await tx.user.count({ where: { email: action.email } })) throw invalidRegistration()
+      const accepted = await tx.accountAction.updateMany({ where: {
+        id: action.id, email: action.email, digest: digestAction(input.token), kind: 'REGISTER',
+        state: 'PENDING', userId: null, patientId: null, expiresAt: { gt: now },
+      }, data: { state: 'ACCEPTED', acceptedAt: now } })
+      if (accepted.count !== 1) throw invalidRegistration()
+      const user = await tx.user.create({ data: {
+        email: action.email, fullName: input.fullName, passwordHash, role: 'PATIENT',
+        emailVerifiedAt: now, patientProfile: { create: {} },
+      }, select: credentialUser })
+      await tx.accountAction.update({ where: { id: action.id }, data: { userId: user.id } })
+      await tx.accountAction.updateMany({ where: { kind: 'REGISTER', email: action.email, userId: null, state: 'PENDING' },
+        data: { state: 'REVOKED' } })
       return user
     })
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      throw new HttpError(409, 'EMAIL_IN_USE', 'An account already uses this email address.')
-    }
+    // The unique email constraint also fences account creation by other
+    // legitimate workflows. Never modify or sign in as an existing account.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw invalidRegistration()
     throw error
   }
 }

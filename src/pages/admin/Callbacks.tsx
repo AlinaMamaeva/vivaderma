@@ -1,3 +1,4 @@
+import { retryQuery } from '../../services/api/client'
 import { useSearchParams } from 'react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -100,7 +101,7 @@ export function AdminCallbacks() {
   const filters = { page, limit, status: status === 'all' ? undefined : status, search: search || undefined }
   const query = useQuery({
     queryKey: ['admin', 'callbacks', filters], queryFn: ({ signal }) => getAdminCallbacks(filters, signal),
-    retry: 1, refetchInterval: 60_000,
+    retry: retryQuery(1), refetchInterval: 60_000,
   })
   const data = query.data
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / limit))

@@ -1,3 +1,4 @@
+import { authenticatedLimit } from '../middleware/rate-limit.js'
 import { gate } from '../middleware/staff.js'
 import { adminInvitationRouter } from './account-security.js'
 import { writingRouter } from './writing.js'
@@ -18,7 +19,7 @@ import { getAppointment, getAppointments, getCallbacks, getMessage, getMessages,
 import { requireAuth, requireRole, requireTrustedOrigin } from '../middleware/auth.js'
 
 export const adminRouter = Router()
-adminRouter.use(requireAuth, gate, requireRole('ADMIN'))
+adminRouter.use(requireAuth, authenticatedLimit, gate, requireRole('ADMIN'))
 const update = [requireTrustedOrigin, json({ limit: '2kb' })]
 
 adminRouter.get('/dashboard', getOverview)

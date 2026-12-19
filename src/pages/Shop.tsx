@@ -1,3 +1,4 @@
+import { isRateLimitError } from '../services/api/client'
 import { useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { useQuery } from '@tanstack/react-query'
@@ -170,7 +171,7 @@ export function ProductPage() {
   const { slug = '' } = useParams()
   const result = useQuery({
     queryKey: productDetailKey(slug), queryFn: ({ signal }) => getProduct(slug, signal),
-    retry: (failures, error) => failures < 2 && !(isAxiosError(error) && [400, 404].includes(error.response?.status ?? 0)),
+    retry: (failures, error) => failures < 2 && !isRateLimitError(error) && !(isAxiosError(error) && [400, 404].includes(error.response?.status ?? 0)),
   })
   const missing = isAxiosError(result.error) && [400, 404].includes(result.error.response?.status ?? 0)
   const product = result.data?.product

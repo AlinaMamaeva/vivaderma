@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -15,10 +15,13 @@ test('account links, in-person linking, one-time recovery and server-side sessio
     AUTH_JWT_SECRET: randomBytes(32).toString('hex'), ACCOUNT_EMAIL_PROVIDER: 'mock',
     ACCOUNT_EMAIL_ORIGIN: origin, ACCOUNT_EMAIL_SECRET: randomBytes(32).toString('hex'),
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
   const { accountEmailMode, deriveAccountToken, digestAction, processAccountEmails } = await import('../dist/services/account-email.js')
+  const { processAccountIntake } = await import('../dist/services/account-intake.js')
+  const { requestAccountEmail } = await import('../dist/services/account-security.js')
   const { environment } = await import('../dist/config/environment.js')
   const password = randomBytes(22).toString('hex')
   const nextPassword = randomBytes(22).toString('hex')
@@ -29,7 +32,7 @@ test('account links, in-person linking, one-time recovery and server-side sessio
   const emails = ['patient', 'other', 'admin'].map((role) => role + '-' + randomUUID() + '@example.test')
 
   async function request(path, expected, { actor, data, method = data ? 'POST' : 'GET', from = origin } = {}) {
-    const response = await staffFetch(base + path, { method, headers: { Origin: from,
+    const response = await fixtureFetch(base + path, { method, headers: { Origin: from,
       ...(actor && { Cookie: actor.cookie, 'X-Private-Identity': actor.id }),
       ...(data && { 'Content-Type': 'application/json' }),
     }, body: data ? JSON.stringify(data) : undefined })
@@ -67,6 +70,11 @@ test('account links, in-person linking, one-time recovery and server-side sessio
     const admin = await sign(2, false)
     let patient = await sign(0, true)
     const other = await sign(1, true)
+    // These are explicit compatibility fixtures for accounts created before
+    // verified registration. Their old email-verification flow must still work.
+    await prisma.user.updateMany({ where: { id: { in: [patient.id, other.id] } }, data: { emailVerifiedAt: null } })
+    await requestAccountEmail(emails[0], 'VERIFY', 'en')
+    await requestAccountEmail(emails[1], 'VERIFY', 'en')
     const settings = await json(security + '/settings', 200, { actor: patient })
     assert.equal(settings.emailVerifiedAt, null)
     assert.equal(settings.sessions[0].current, true)
@@ -177,12 +185,15 @@ test('account links, in-person linking, one-time recovery and server-side sessio
     const none = await request(security + '/forgot-password', 204, { data: { email: 'missing@example.test' } })
     const real = await request(security + '/forgot-password', 204, { data: { email: emails[0] } })
     assert.equal(await real.text(), await none.text())
+    await processAccountIntake()
     let reset = await latest('RESET', { userId: patient.id })
     await request(security + '/reset-password', 400, { data: { token: 'A'.repeat(43), password: nextPassword } })
     await expire(reset)
     await request(security + '/reset-password', 400, { data: { token: tokenFor(reset), password: nextPassword } })
     await prisma.accountAction.update({ where: { id: reset.id }, data: { createdAt: new Date(Date.now() - 61_000) } })
+    await prisma.accountEmailIntake.updateMany({ where: { kind: 'RESET', email: emails[0] }, data: { requestedAt: new Date(Date.now() - 61_000) } })
     await request(security + '/forgot-password', 204, { data: { email: emails[0] } })
+    await processAccountIntake()
     reset = await latest('RESET', { userId: patient.id })
     const oldSession = await sign(0, false)
     const resetData = { token: tokenFor(reset), password: nextPassword }

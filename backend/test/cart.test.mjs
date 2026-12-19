@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -11,6 +11,7 @@ test('cart ownership, merge, revalidation and audited concurrent inventory', asy
     DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL, AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
     AUTH_COOKIE_SECURE: 'true', CORS_ORIGINS: origin,
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
@@ -29,7 +30,7 @@ test('cart ownership, merge, revalidation and audited concurrent inventory', asy
   const productsPath = '/admin/shop/products'
 
   async function request(path, status, { method = 'GET', body, cookie, requestOrigin = origin, expected } = {}) {
-    const res = await staffFetch(base + path, {
+    const res = await fixtureFetch(base + path, {
       method, body: body ? JSON.stringify(body) : undefined,
       headers: { Origin: requestOrigin, ...(expected ? { 'X-Cart-Identity': expected } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     })

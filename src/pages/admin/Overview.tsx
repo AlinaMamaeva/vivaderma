@@ -1,3 +1,4 @@
+import { retryQuery } from '../../services/api/client'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight, CalendarCheck, CalendarDays, ChevronRight, Clock3, Mail, MessagesSquare,
@@ -99,7 +100,7 @@ export function AdminOverview() {
   const { user } = useAuth()
   const query = useQuery({
     queryKey: ['admin', 'dashboard', user?.id], queryFn: ({ signal }) => getAdminOverview(signal),
-    refetchInterval: 60_000, retry: 1,
+    refetchInterval: 60_000, retry: retryQuery(1),
   })
   const calendar = query.data && dashboardDate(query.data.asOf, query.data.timeZone)
   return <div className={ui.page}>

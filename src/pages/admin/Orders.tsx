@@ -1,3 +1,4 @@
+import { retryQuery } from '../../services/api/client'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -30,11 +31,11 @@ export function AdminOrders() {
     queryFn: ({ signal }) => getAdminOrders({
       ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page, limit,
     }, signal),
-    enabled: !id && !invalid, refetchInterval: 60_000, retry: 1,
+    enabled: !id && !invalid, refetchInterval: 60_000, retry: retryQuery(1),
   })
   const detail = useQuery({
     queryKey: [...adminOrdersKey, 'detail', id], queryFn: ({ signal }) => getAdminOrder(id!, signal),
-    enabled: !!id, refetchInterval: 60_000, retry: 1,
+    enabled: !!id, refetchInterval: 60_000, retry: retryQuery(1),
   })
   const data = list.data
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / limit))

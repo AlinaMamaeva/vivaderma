@@ -1,5 +1,7 @@
 import './process-errors.js'
+import { cleanupRateLimits, closeRateLimits } from './middleware/rate-limit.js'
 import { diagnostic } from './logging.js'
+import { processAccountIntake } from './services/account-intake.js'
 import { processAccountEmails } from './services/account-email.js'
 import { processSmsQueue } from './services/sms-queue.js'
 import { app } from './app.js'
@@ -10,6 +12,13 @@ import { createCallbackWorker } from './services/callback-notifications.js'
 
 import { dispatchNotifications } from './services/in-app-notifications.js'
 import { maintainPayments } from './services/payment-maintenance.js'
+
+let rateCleanup: Promise<void> | undefined
+const rateTimer = setInterval(() => {
+  if (rateCleanup) return
+  rateCleanup = cleanupRateLimits().catch(() => diagnostic('worker', 'RATE_LIMIT_UNAVAILABLE', 'error')).finally(() => { rateCleanup = undefined })
+}, 10_000)
+rateTimer.unref()
 
 let expirationRun: Promise<void> | undefined
 function tickExpiration() {
@@ -45,7 +54,7 @@ smsTimer.unref()
 let accountEmailRun: Promise<void> | undefined
 function tickAccountEmail() {
   if (accountEmailRun) return
-  accountEmailRun = processAccountEmails().catch(() => {
+  accountEmailRun = processAccountIntake().then(() => processAccountEmails()).catch(() => {
     diagnostic('worker', 'ACCOUNT_EMAIL_QUEUE_FAILED', 'error')
   }).finally(() => { accountEmailRun = undefined })
 }
@@ -63,12 +72,13 @@ const server = app.listen(environment.BACKEND_PORT, environment.BACKEND_HOST, ()
 })
 
 function shutdown() {
+  clearInterval(rateTimer)
   clearInterval(reservationTimer)
   clearInterval(notificationTimer)
   clearInterval(smsTimer)
   clearInterval(accountEmailTimer)
   server.close(() => {
-    Promise.all([worker.stop(), expirationRun, notificationRun, smsRun, accountEmailRun]).then(() => prisma.$disconnect()).catch(() => {
+    Promise.all([worker.stop(), rateCleanup, expirationRun, notificationRun, smsRun, accountEmailRun]).then(() => Promise.all([closeRateLimits(), prisma.$disconnect()])).catch(() => {
       diagnostic('process', 'SHUTDOWN_FAILED', 'error')
       process.exitCode = 1
     })

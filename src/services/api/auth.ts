@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import type { ApiErrorResponse, AuthResponse, LoginRequest, RegisterRequest } from '../../types/api'
+import type { ApiErrorResponse, AuthResponse, LoginRequest, RegistrationCompletionRequest } from '../../types/api'
 import { apiClient } from './client'
 
 export async function getCurrentUser(signal?: AbortSignal) {
@@ -30,8 +30,16 @@ export async function signIn(input: LoginRequest) {
   return result.user
 }
 
-export async function registerAccount(input: RegisterRequest) {
-  const { data } = await apiClient.post<AuthResponse>('/auth/register', input)
+export async function requestRegistration(email: string) {
+  await apiClient.post('/auth/register', { email })
+}
+
+export async function verifyRegistrationLink(token: string, signal?: AbortSignal) {
+  await apiClient.post('/auth/register/verify', { token }, { signal })
+}
+
+export async function completeRegistration(input: RegistrationCompletionRequest) {
+  const { data } = await apiClient.post<AuthResponse>('/auth/register/complete', input)
   return data.user
 }
 

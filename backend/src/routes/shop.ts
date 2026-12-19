@@ -1,3 +1,4 @@
+import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { Router, json, type RequestHandler } from 'express'
 import { requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
@@ -18,16 +19,16 @@ function image(admin: boolean): RequestHandler {
   }
 }
 
-publicShopRouter.get('/products', async (req, res) => {
+publicShopRouter.get('/products', rateLimit('catalog', ipIdentity), async (req, res) => {
   res.json(await listPublicProducts(publicShopFilters.parse(req.query)))
 })
-publicShopRouter.get('/products/:slug', async (req, res) => {
+publicShopRouter.get('/products/:slug', rateLimit('catalog', ipIdentity), async (req, res) => {
   res.json(await readPublicProduct(productSlug.parse(req.params.slug)))
 })
-publicShopRouter.get('/categories', async (_req, res) => {
+publicShopRouter.get('/categories', rateLimit('catalog', ipIdentity), async (_req, res) => {
   res.json(await listProductCategories(true))
 })
-publicShopRouter.get('/images/:imageId', image(false))
+publicShopRouter.get('/images/:imageId', rateLimit('publicImages', ipIdentity), image(false))
 
 adminShopRouter.get('/products', async (req, res) => {
   res.json(await listAdminProducts(adminShopFilters.parse(req.query)))
@@ -68,12 +69,12 @@ function upload(replace: boolean): RequestHandler {
     res.sendStatus(204)
   }
 }
-adminShopRouter.post('/products/:id/images', requireTrustedOrigin, readPhoto, upload(false))
+adminShopRouter.post('/products/:id/images', requireTrustedOrigin, rateLimit('adminImageUpload'), readPhoto, upload(false))
 adminShopRouter.put('/products/:id/images/order', ...edit, async (req, res) => {
   await reorderProductImages(shopId.parse(req.params.id), imageOrder.parse(req.body).ids, res.locals.user.id)
   res.sendStatus(204)
 })
-adminShopRouter.put('/products/:id/images/:imageId', requireTrustedOrigin, readPhoto, upload(true))
+adminShopRouter.put('/products/:id/images/:imageId', requireTrustedOrigin, rateLimit('adminImageUpload'), readPhoto, upload(true))
 adminShopRouter.delete('/products/:id/images/:imageId', requireTrustedOrigin, async (req, res) => {
   res.json(await deleteProductImage(shopId.parse(req.params.id), shopId.parse(req.params.imageId), res.locals.user.id))
 })

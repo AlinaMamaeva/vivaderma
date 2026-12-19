@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -17,6 +17,7 @@ test('shop publication, inventory, image management, persistence and roles', asy
     DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL, PRODUCT_IMAGE_DIR: folder, PATIENT_PHOTO_DIR: privateFolder,
     AUTH_JWT_SECRET: randomBytes(32).toString('hex'), AUTH_COOKIE_SECURE: 'true', CORS_ORIGINS: origin,
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
@@ -44,7 +45,7 @@ test('shop publication, inventory, image management, persistence and roles', asy
 
   async function request(path, status, { method = 'GET', body, cookie, requestOrigin = origin } = {}) {
     const multipart = body instanceof FormData
-    const response = await staffFetch(base + path, {
+    const response = await fixtureFetch(base + path, {
       method, body: body ? multipart ? body : JSON.stringify(body) : undefined,
       headers: { Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}), ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}) },
     })

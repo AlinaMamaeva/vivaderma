@@ -1,4 +1,4 @@
-import { staffFetch } from './helpers/staff-client.mjs'
+import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -14,6 +14,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     DATABASE_URL: process.env.AUTH_TEST_DATABASE_URL, CORS_ORIGINS: origin,
     AUTH_COOKIE_SECURE: 'true', AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
   })
+  configureMockAccountEmail(origin)
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
@@ -44,7 +45,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
   let categoryId
   let adminId
   let previous
-  const request = (path, { method = 'GET', data, cookie, token, requestOrigin = origin } = {}) => staffFetch(base + path, {
+  const request = (path, { method = 'GET', data, cookie, token, requestOrigin = origin } = {}) => fixtureFetch(base + path, {
     method,
     headers: { Origin: requestOrigin, ...(data && { 'Content-Type': 'application/json' }), ...(cookie && { Cookie: cookie }),
       ...(token && { 'X-Order-Access': token }) },

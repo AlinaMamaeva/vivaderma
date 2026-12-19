@@ -1,3 +1,5 @@
+import { appointmentSchema } from '../schemas/appointments.js'
+import { rateLimit, ipIdentity, bookingIdentity, emailIdentity } from '../middleware/rate-limit.js'
 import { Router, json, type RequestHandler } from 'express'
 import { getAppointmentAvailability, postAppointment } from '../controllers/appointments.js'
 import { getSessionToken, requireTrustedOrigin } from '../middleware/auth.js'
@@ -17,10 +19,10 @@ const identifyBookingPatient: RequestHandler = async (req, res, next) => {
   return requireTrustedOrigin(req, res, next)
 }
 
-appointmentsRouter.get('/availability', getAppointmentAvailability)
-appointmentsRouter.post('/', (req, _res, next) => {
+appointmentsRouter.get('/availability', rateLimit('availability', ipIdentity), getAppointmentAvailability)
+appointmentsRouter.post('/', rateLimit('booking', ipIdentity), (req, _res, next) => {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     return next(new HttpError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected application/json.'))
   }
   next()
-}, identifyBookingPatient, json({ limit: '4kb' }), postAppointment)
+}, identifyBookingPatient, json({ limit: '4kb' }), rateLimit('bookingActor', bookingIdentity), rateLimit('intakeAccount', emailIdentity(appointmentSchema)), postAppointment)

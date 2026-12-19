@@ -87,7 +87,9 @@ export interface LoginRequest {
   password: string
 }
 
-export interface RegisterRequest extends LoginRequest {
+export interface RegistrationCompletionRequest {
+  token: string
+  password: string
   fullName: string
 }
 

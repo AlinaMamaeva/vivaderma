@@ -1,3 +1,4 @@
+import { registerFixture, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { staffFetch } from './helpers/staff-client.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -15,6 +16,7 @@ test('authentication, session revocation, CSRF, and role permissions', async () 
     CORS_ORIGINS: origin,
   })
 
+  configureMockAccountEmail(origin)
   const { default: express } = await import('express')
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
@@ -79,15 +81,21 @@ test('authentication, session revocation, CSRF, and role permissions', async () 
     assert.equal((await post('register', { ...patient, role: 'ADMIN' })).status, 400)
     assert.equal((await post('register', { ...patient, password: 'é'.repeat(37) })).status, 400)
 
-    const registered = await post('register', { ...patient, email: patient.email.toUpperCase() })
+    const registered = await registerFixture(base + '/api/auth/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...patient, email: patient.email.toUpperCase() }) })
     assert.equal(registered.status, 201)
     const originalCookie = sessionCookie(registered)
     const { user } = await registered.json()
-    assert.deepEqual(user, { id: user.id, fullName: patient.fullName, email: patient.email, role: 'PATIENT', emailVerifiedAt: null })
+    assert.deepEqual(user, { id: user.id, fullName: patient.fullName, email: patient.email, role: 'PATIENT', emailVerifiedAt: user.emailVerifiedAt })
+    assert.ok(user.emailVerifiedAt)
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
     assert.match(stored.passwordHash, /^\$2[ab]\$12\$/)
     assert.notEqual(stored.passwordHash, password)
-    assert.equal((await post('register', patient)).status, 409)
+    const existingRequest = await post('register', { email: patient.email })
+    const unusedRequest = await post('register', { email: 'unused-' + identifier + '@example.test' })
+    assert.equal(existingRequest.status, 202)
+    assert.equal(unusedRequest.status, 202)
+    assert.deepEqual(await existingRequest.json(), await unusedRequest.json())
+    assert.equal(existingRequest.headers.has('set-cookie'), false)
 
     const wrong = await post('login', { email: patient.email, password: admin.password })
     const nonexistent = await post('login', { email: `unknown-${identifier}@example.test`, password })
