@@ -81,10 +81,11 @@ export async function processSmsQueue(limit = 10, send = smsProvider) {
   if (smsMode() === 'disabled') return
   await ensureClinicSchedule()
   const stale = new Date(Date.now() - 120_000)
-  await prisma.smsJob.updateMany({ where: { status: 'PROCESSING', claimedAt: { lt: stale } },
+  const abandoned = await prisma.smsJob.updateMany({ where: { status: 'PROCESSING', claimedAt: { lt: stale } },
     data: { status: 'FAILED', failure: 'AMBIGUOUS' } })
   await prisma.smsAttempt.updateMany({ where: { status: 'PROCESSING', createdAt: { lt: stale }, job: { status: 'FAILED', failure: 'AMBIGUOUS' } },
     data: { status: 'FAILED', failure: 'AMBIGUOUS' } })
+  let failures = abandoned.count
   for (let i = 0; i < limit; i++) {
     const attempt = await prisma.$transaction(async (tx) => {
       const [row] = await tx.$queryRaw<{ id: string }[]>`
@@ -134,6 +135,7 @@ export async function processSmsQueue(limit = 10, send = smsProvider) {
       let sid: string
       try { sid = await send().send(pref.phone, smsText(job.event, pref.language, settings.shortTemplates.includes(job.event)), attempt.id) }
       catch (error) {
+        failures++
         const status = providerStatus(error)
         if (optedOutByProvider(error)) await suppressPhone(tx, pref.phone)
         const failure = status === 429 ? 'RATE_LIMIT' : typeof status === 'number' && status >= 400 && status < 500 ? 'REJECTED' : 'AMBIGUOUS'
@@ -149,6 +151,7 @@ export async function processSmsQueue(limit = 10, send = smsProvider) {
       await tx.smsJob.update({ where: { id: job.id }, data: { status: 'SUBMITTED', attempts: attempt.number, submittedAt: new Date(), failure: null } })
     }, { timeout: 20_000 })
   }
+  return { failures }
 }
 
 export async function smsDeliveryCallback(attemptId: string, sid: string, status: SmsStatus, optOutPhone?: string) {

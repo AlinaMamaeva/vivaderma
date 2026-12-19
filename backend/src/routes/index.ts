@@ -14,9 +14,13 @@ import { appointmentsRouter } from './appointments.js'
 import { callbacksRouter } from './callbacks.js'
 import { contactRouter } from './contact.js'
 import { getHealth } from '../controllers/health.js'
+import { live, ready, internalHealth } from '../controllers/operations.js'
 
 export const apiRouter = Router()
 apiRouter.get('/health', getHealth)
+apiRouter.get('/live', live)
+apiRouter.get('/ready', ready)
+apiRouter.get('/operations/health', internalHealth)
 apiRouter.use('/callbacks', callbacksRouter)
 apiRouter.use('/contact', contactRouter)
 apiRouter.use('/', publicCatalogRouter)

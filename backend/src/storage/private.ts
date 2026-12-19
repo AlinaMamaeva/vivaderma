@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { link, lstat, open, readdir, realpath, unlink } from 'node:fs/promises'
+import { access, link, lstat, open, readdir, realpath, unlink } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import sharp from 'sharp'
 
@@ -9,6 +9,7 @@ export type PhotoStore = {
   put(key: string, bytes: Buffer): Promise<void>
   get(key: string, imageHash?: string): Promise<Buffer>
   list(): Promise<string[]>
+  probe(writable?: boolean): Promise<void>
 }
 
 export const legacyKey = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.webp$/
@@ -82,6 +83,10 @@ export function localPrivateStore(folder: string, ...publicRoots: string[]): Pho
 
   return {
     async list() { return readdir(await directory()) },
+    async probe(writable = false) {
+      const dir = await directory()
+      await access(dir, constants.R_OK | constants.X_OK | (writable ? constants.W_OK : 0))
+    },
     async put(key, bytes) {
       if (!bytes.length || bytes.length > maxPhotoBytes || !matches(key, bytes)) throw unsafe()
       const dir = await directory()

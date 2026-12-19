@@ -21,12 +21,22 @@ export const accountPhotoRouter = Router()
 
 // Bound memory before multipart parsing, decoding and verified file downloads.
 let inFlight = 0
+let drained: (() => void) | undefined
+function releasePhoto() {
+  inFlight--
+  if (!inFlight && drained) { drained(); drained = undefined }
+}
+// HTTP sockets can close before async private-photo work and its audit settle.
+// Shutdown must keep the DB available until that actual processing finishes.
+export function waitForPhotoOperations() {
+  return inFlight ? new Promise<void>(resolve => { drained = resolve }) : Promise.resolve()
+}
 const capacity: RequestHandler = (_req, res, next) => {
   if (inFlight >= 4) return next(new HttpError(503, 'PHOTO_BUSY', 'Please try again shortly.'))
   inFlight++
   res.once('close', () => {
     res.locals.photoClosed = true
-    if (!res.locals.processingPhoto) inFlight--
+    if (!res.locals.processingPhoto) releasePhoto()
   })
   next()
 }
@@ -39,7 +49,7 @@ function processing(handler: RequestHandler): RequestHandler {
     try { await handler(req, res, next) }
     finally {
       res.locals.processingPhoto = false
-      if (res.locals.photoClosed) inFlight--
+      if (res.locals.photoClosed) releasePhoto()
     }
   }
 }

@@ -1,13 +1,15 @@
+import { withPaymentMaintenanceLock } from '../operations/payment-lock.js'
 import { prisma } from '../config/database.js'
 import { stripeConfiguration } from '../config/stripe.js'
 import { expireReservations } from './orders.js'
 import { loadPayment, postStripeTaxSale, resumeStripeSession } from './stripe-payments.js'
 import { postStripeTaxReversal, sendStripeRefund } from './stripe-refunds.js'
 
-export async function maintainPayments(limit = 25) {
+async function reconcilePayments(limit: number, assertHeld: () => Promise<void>) {
   const expired = await expireReservations()
   const config = stripeConfiguration()
   if (!config.configured) return { expired, checked: 0, failures: 0 }
+  await assertHeld()
   const [orders, refunds] = await Promise.all([
     prisma.payment.findMany({
       where: { live: config.live, OR: [{ state: 'OPEN' }, { state: 'CREATING' }, { state: 'PAID', stripeTaxSaleId: null }] },
@@ -20,12 +22,14 @@ export async function maintainPayments(limit = 25) {
   ])
   let failures = 0
   for (const { orderId, id } of orders) {
+    await assertHeld()
     try {
       const payment = await loadPayment(orderId)
-      if (payment?.state === 'PAID') await postStripeTaxSale(payment)
+      await assertHeld()
+      if (payment?.state === 'PAID') await postStripeTaxSale(payment, assertHeld)
       else if (payment) {
         // Poll durable sessions. Do not initiate new Hosted Checkout sessions in the background.
-        await resumeStripeSession(payment, false)
+        await resumeStripeSession(payment, false, assertHeld)
       }
     } catch { failures++ }
     finally {
@@ -33,15 +37,20 @@ export async function maintainPayments(limit = 25) {
     }
   }
   for (const { id, state } of refunds) {
+    await assertHeld()
     try {
-      if (state === 'SUCCEEDED') await postStripeTaxReversal(id)
-      else await sendStripeRefund(id)
+      if (state === 'SUCCEEDED') await postStripeTaxReversal(id, assertHeld)
+      else await sendStripeRefund(id, assertHeld)
     } catch { failures++ }
     finally {
       await prisma.refund.updateMany({ where: { id }, data: { updatedAt: new Date() } })
     }
   }
   return { expired, checked: orders.length + refunds.length, failures }
+}
+
+export async function maintainPayments(limit = 25) {
+  return await withPaymentMaintenanceLock(assertHeld => reconcilePayments(limit, assertHeld)) ?? { expired: 0, checked: 0, failures: 0, skipped: true }
 }
 
 export async function cleanupExpiredGuestCarts() {

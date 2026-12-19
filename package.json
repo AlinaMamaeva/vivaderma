@@ -44,7 +44,8 @@
     "backend:test:secure-logging": "node --test backend/test/secure-logging.test.mjs",
     "backend:test:account-security": "node --test backend/test/account-security.test.mjs",
     "backend:test:rate-limiting": "node --test --test-concurrency=1 backend/test/rate-limit.test.mjs backend/test/rate-limit-resilience.test.mjs",
-    "backend:test:registration-privacy": "node --test backend/test/registration-privacy.test.mjs"
+    "backend:test:registration-privacy": "node --test backend/test/registration-privacy.test.mjs",
+    "backend:test:operations": "node --test --test-concurrency=1 backend/test/operations.test.mjs backend/test/operations-review.test.mjs"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",

@@ -81,6 +81,7 @@ function resend(id: string, message: ReturnType<typeof accountEmailTemplate>) {
 export async function processAccountEmails(limit = 10, sender?: EmailSender) {
   const mode = accountEmailMode()
   if (mode === 'disabled') return
+  let failures = 0
   const send = sender ?? (mode === 'resend' ? resend : async () => new Response(null, { status: 202 }))
   for (let i = 0; i < limit; i++) {
     const leaseId = randomUUID()
@@ -103,6 +104,7 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
       continue
     }
     if (job.attempts > 1 && +action.createdAt < Date.now() - 23 * 3600000) {
+      failures++
       await prisma.accountEmailJob.updateMany({ where, data: { status: 'FAILED', leaseId: null } })
       continue
     }
@@ -113,6 +115,7 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
       await response.body?.cancel()
     } catch { status = 'PENDING' }
     if (status !== 'SENT') {
+      failures++
       diagnostic('provider', 'ACCOUNT_EMAIL_FAILED', status === 'FAILED' || job.attempts >= 5 ? 'error' : 'warn',
         { channel: 'email', attempt: job.attempts })
     }
@@ -121,6 +124,7 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
       dueAt: new Date(Date.now() + 60000 * 2 ** (job.attempts - 1)),
     } })
   }
-  await prisma.accountEmailJob.updateMany({ where: { status: 'PROCESSING', attempts: { gte: 5 }, dueAt: { lte: new Date() } },
+  const expired = await prisma.accountEmailJob.updateMany({ where: { status: 'PROCESSING', attempts: { gte: 5 }, dueAt: { lte: new Date() } },
     data: { status: 'FAILED', leaseId: null } })
+  return { failures: failures + expired.count }
 }

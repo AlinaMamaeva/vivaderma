@@ -4,7 +4,8 @@ import { clinicalKey, sameUpload } from '../storage/private.js'
 import { randomUUID } from 'node:crypto'
 import { notifyPatient } from './in-app-notifications.js'
 import { prisma } from '../config/database.js'
-import type { Prisma } from '../generated/prisma/client.js'
+import { Prisma } from '../generated/prisma/client.js'
+import { types } from 'node:util'
 import { HttpError } from '../middleware/errors.js'
 import type { PhotoInput } from '../schemas/photos.js'
 import { patientPhotoStorage } from '../storage/patient-photos.js'
@@ -120,16 +121,32 @@ export async function storedBytes(photo: { storageKey: string; imageHash?: strin
   }
 }
 
+// Prisma 7.10.1 passes pg's client-side read deadline through as a plain
+// Error with the exact driver message and Prisma client's own version field.
+// Translate only that observed shape at these read-only reference lookups.
+// No generic database error, storage error, or audit write is reclassified.
+export async function readPhotoReference<T>(query: () => Promise<T>): Promise<T> {
+  try { return await query() }
+  catch (error) {
+    if (error && typeof error === 'object' && !types.isProxy(error) && Object.getPrototypeOf(error) === Error.prototype &&
+      Object.getOwnPropertyDescriptor(error, 'message')?.value === 'Query read timeout' &&
+      Object.getOwnPropertyDescriptor(error, 'clientVersion')?.value === Prisma.prismaVersion.client) {
+      throw new HttpError(503, 'PHOTO_REFERENCE_UNAVAILABLE', 'The photograph is temporarily unavailable. Please try again later.')
+    }
+    throw error
+  }
+}
+
 export async function adminPhotoContent(patientProfileId: string, id: string) {
-  return storedBytes(await prisma.patientPhoto.findFirst({
+  return storedBytes(await readPhotoReference(() => prisma.patientPhoto.findFirst({
     where: { id, patientProfileId }, select: { storageKey: true, submission: { select: { imageHash: true } } },
-  }))
+  })))
 }
 
 export async function patientPhotoContent(userId: string, id: string) {
-  return storedBytes(await prisma.patientPhoto.findFirst({
+  return storedBytes(await readPhotoReference(() => prisma.patientPhoto.findFirst({
     where: { id, status: 'PUBLISHED', patient: { userId } }, select: { storageKey: true, submission: { select: { imageHash: true } } },
-  }))
+  })))
 }
 
 // Recheck the original session and the exact record-to-object binding after file I/O.
@@ -146,8 +163,8 @@ export async function confirmDelivery(token: string | undefined, id: string, key
     userId: user.id, retiredAt: null, messagingVerification: { linkedUserId: user.id, verifiedAt: { not: null } },
   }
   const where = { id, storageKey: key, patient }
-  const ok = submission
-    ? await prisma.patientPhotoSubmission.count({ where: { ...where, submittedById: staff ? undefined : user.id } })
-    : await prisma.patientPhoto.count({ where: { ...where, status: staff ? undefined : 'PUBLISHED' } })
+  const ok = await readPhotoReference(() => submission
+    ? prisma.patientPhotoSubmission.count({ where: { ...where, submittedById: staff ? undefined : user.id } })
+    : prisma.patientPhoto.count({ where: { ...where, status: staff ? undefined : 'PUBLISHED' } }))
   if (!ok) throw missing()
 }

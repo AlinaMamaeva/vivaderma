@@ -162,9 +162,23 @@ export async function verifyRecovery({ prisma, directory, request, stop, admin, 
       }
     }
     invoke('check')
+    const receiptPath=join(base,'receipt.json')
+    const publicResult=spawnSync(process.execPath,['backend/scripts/private-storage.mjs','receipt-key'],{cwd:project,env,encoding:'utf8'})
+    assert.equal(publicResult.status,0);const publicKey=publicResult.stdout.trim()
+    const {verifiedReceipt}=await import('../../dist/operations/backup-receipt.js')
+    const checkReceipt=async()=>verifiedReceipt(JSON.parse(await readFile(receiptPath,'utf8')),publicKey)
+    env.H4_OPERATIONS_RECEIPT_FILE=receiptPath
     invoke('backup')
+    assert.equal((await checkReceipt()).recovery,null)
     invoke('backup', 1)
     invoke('drill')
+    assert.ok((await checkReceipt()).recovery)
+    const originalDb=await readFile(join(snapshot,'database'));const corrupt=Buffer.from(originalDb);corrupt[0]^=1
+    await writeFile(join(snapshot,'database'),corrupt)
+    try { invoke('drill',1);assert.equal((await checkReceipt()).recovery,null) }
+    finally { await writeFile(join(snapshot,'database'),originalDb) }
+    invoke('drill');assert.ok((await checkReceipt()).recovery)
+    delete env.H4_OPERATIONS_RECEIPT_FILE
     const first = snapshot
     snapshot = join(base, 'second')
     invoke('backup')

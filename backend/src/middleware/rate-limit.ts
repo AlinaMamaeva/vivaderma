@@ -92,6 +92,17 @@ const limiterPool = new Pool({
 })
 limiterPool.on('error', () => diagnostic('database', 'POOL_ERROR', 'error'))
 
+export function limiterPoolMetrics() {
+  return { max: poolSize, total: limiterPool.totalCount, idle: limiterPool.idleCount, waiting: limiterPool.waitingCount, pending, maxPending }
+}
+
+export async function probeRateLimits() {
+  if (pending >= poolSize) return false
+  pending++
+  try { await limiterPool.query('SELECT 1 FROM rate_limit_buckets LIMIT 0'); return true }
+  finally { pending-- }
+}
+
 export async function closeRateLimits() {
   await limiterPool.end()
 }
@@ -220,7 +231,7 @@ export const authenticatedLimit: RequestHandler = (req, res, next) =>
 export async function cleanupRateLimits() {
   // Do not queue maintenance behind a saturated limiter. SKIP LOCKED permits
   // concurrent instances and avoids acquiring a lock on an active counter.
-  if (pending >= poolSize) return
+  if (pending >= poolSize) return { skipped: true }
   pending++
   try {
     await limiterPool.query(`DELETE FROM rate_limit_buckets WHERE ctid IN (

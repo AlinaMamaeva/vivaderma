@@ -1,3 +1,4 @@
+import { createPeriodicWorker } from '../operations/workers.js'
 import { diagnostic } from '../logging.js'
 import { prisma } from '../config/database.js'
 import type { NotificationChannel } from '../generated/prisma/client.js'
@@ -9,8 +10,6 @@ const pollMs = 5_000
 const channels = ['email', 'sms'] as const
 
 export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
-  let active: Promise<void> | undefined
-  let timer: ReturnType<typeof setInterval> | undefined
 
   async function deliver(channel: NotificationChannel) {
     const now = new Date()
@@ -33,7 +32,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
       data: { deliveryState: 'QUARANTINED' },
     })
     if (expired.count) diagnostic('provider', 'CALLBACK_QUARANTINED', 'warn', { channel })
-    if (!binding) return
+    if (!binding) return orphaned.count
 
     // Commit the exclusive SENDING transition before any external I/O.
     const [job] = await prisma.$queryRaw<ClaimedAlert[]>`
@@ -52,7 +51,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
       RETURNING n.delivery_key AS "deliveryKey", n.policy_hash AS "policyHash", n.channel,
         n.attempts, n.next_attempt_at AS "leaseUntil", eligible.created_at AS "createdAt"
     `
-    if (!job) return
+    if (!job) return orphaned.count
     const fields = { context: {}, channel, attempt: job.attempts }
     const where = { deliveryKey: job.deliveryKey, attempts: job.attempts, deliveryState: 'SENDING' as const }
     let status: number | undefined
@@ -61,7 +60,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
       if (!response) {
         await prisma.callbackNotification.updateMany({ where, data: { deliveryState: 'QUARANTINED' } })
         diagnostic('provider', 'CALLBACK_QUARANTINED', 'warn', fields)
-        return
+        return orphaned.count
       }
       status = response.status
       await response.body?.cancel().catch(() => {})
@@ -74,7 +73,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
         where, data: { deliveryState: 'ACCEPTED', acceptedAt: new Date() },
       })
       if (result.count) diagnostic('provider', 'CALLBACK_ACCEPTED', 'info', fields)
-      return
+      return orphaned.count
     }
     // Only a definitive rate-limit rejection is safe for automatic resubmission.
     if (status === 429 && job.attempts < maxAttempts) {
@@ -84,38 +83,34 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
         where, data: { nextAttemptAt, deliveryState: eligible ? 'PENDING' : 'QUARANTINED' },
       })
       diagnostic('provider', eligible ? 'CALLBACK_RETRY' : 'CALLBACK_QUARANTINED', 'warn', fields)
-      return
+      return orphaned.count + 1
     }
     const rejected = status && status >= 400 && status < 500 && status !== 408 && status !== 409
     await prisma.callbackNotification.updateMany({ where, data: { deliveryState: rejected ? 'FAILED' : 'AMBIGUOUS' } })
     diagnostic('provider', !rejected ? 'CALLBACK_AMBIGUOUS' : status === 429 ? 'CALLBACK_EXHAUSTED' : 'CALLBACK_REJECTED',
       'error', fields)
+    return orphaned.count + 1
   }
 
-  function processPending() {
-    active ??= Promise.allSettled(channels.map(deliver)).then(results => {
-      if (results.some(result => result.status === 'rejected')) {
-        diagnostic('worker', 'CALLBACK_QUEUE_FAILED', 'error')
-      }
-    }).finally(() => { active = undefined })
-    return active
-  }
-
+  const worker = createPeriodicWorker('callbacks', pollMs, async () => {
+    const results = await Promise.allSettled(channels.map(deliver))
+    const rejected = results.filter(result => result.status === 'rejected').length
+    const failures = results.reduce((count, result) => count + (result.status === 'fulfilled' ? result.value : 1), 0)
+    if (rejected) diagnostic('worker', 'CALLBACK_QUEUE_FAILED', 'error')
+    return { failures }
+  }, 'CALLBACK_QUEUE_FAILED')
+  let announced = false
   return {
-    processPending,
+    processPending: worker.run,
     start() {
-      if (timer) return
-      for (const channel of channels) {
-        if (!callbackBinding(channel, env)) diagnostic('provider', 'CALLBACK_UNCONFIGURED', 'info', { channel })
+      if (!announced) {
+        announced = true
+        for (const channel of channels) {
+          if (!callbackBinding(channel, env)) diagnostic('provider', 'CALLBACK_UNCONFIGURED', 'info', { channel })
+        }
       }
-      void processPending()
-      timer = setInterval(() => { void processPending() }, pollMs)
-      timer.unref()
+      worker.start()
     },
-    async stop() {
-      clearInterval(timer)
-      timer = undefined
-      await active
-    },
+    stop: worker.stop,
   }
 }
