@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, ImageOff, PackageOpen, Search, SearchX, X, ZoomIn } from 'lucide-react'
 import { useModalDialog } from '../hooks/useModalDialog'
 import { AddToCart } from '../components/AddToCart'
+import { usePublicRelease } from '../context/ReleaseContext'
 import { ShopPagination } from '../components/ShopPagination'
 import { dollars, getProduct, getProductCategories, getProducts, productImageUrl, publicShopKey, type ProductImage, type PublicProduct } from '../services/api/shop'
 import styles from './Shop.module.scss'
@@ -26,6 +27,7 @@ function Picture({ image, name, lazy = true }: { image?: ProductImage; name: str
 const productDetailKey = (slug: string) => [...publicShopKey, 'detail', slug]
 
 function ProductCard({ product }: { product: PublicProduct }) {
+  const publicOnly = usePublicRelease()
   // The catalog response omits size. Reuse the public detail query and its cached result.
   const detail = useQuery({
     queryKey: productDetailKey(product.slug),
@@ -49,7 +51,7 @@ function ProductCard({ product }: { product: PublicProduct }) {
         <Price {...product} />
       </div>
     </Link>
-    <div className={styles.cardAction} data-in-stock={product.inStock}><AddToCart {...product} /></div>
+    {!publicOnly && <div className={styles.cardAction} data-in-stock={product.inStock}><AddToCart {...product} /></div>}
   </article>
 }
 
@@ -58,6 +60,7 @@ function ProductGrid({ products }: { products: PublicProduct[] }) {
 }
 
 export function Shop() {
+  const publicOnly = usePublicRelease()
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [sort, setSort] = useState('display')
@@ -80,6 +83,7 @@ export function Shop() {
       <header className={styles.catalogIntro}>
         <h1>Shop Skincare</h1>
         <p>Explore skincare essentials from Viva Derma, from daily cleansers to the finishing steps of your routine.</p>
+        {publicOnly && <p>Prices are displayed in USD. Online purchasing and payment are currently unavailable. <Link to="/contact">Contact us</Link> for product inquiries.</p>}
       </header>
 
       <div className={styles.filters} role="group" aria-label="Catalog filters">
@@ -168,6 +172,7 @@ function Gallery({ images, name }: { images: ProductImage[]; name: string }) {
 }
 
 export function ProductPage() {
+  const publicOnly = usePublicRelease()
   const { slug = '' } = useParams()
   const result = useQuery({
     queryKey: productDetailKey(slug), queryFn: ({ signal }) => getProduct(slug, signal),
@@ -210,7 +215,7 @@ export function ProductPage() {
         <div className={styles.detailPrice}><Price {...product} /></div>
         {product.summary?.trim() && <p className={styles.summary}>{product.summary}</p>}
         <div className={styles.productAction} data-in-stock={product.inStock}>
-          <AddToCart key={product.id} {...product} purchase={{ priceCents: product.priceCents, quantityClass: styles.quantity }} />
+          {publicOnly ? <p>Prices are displayed in USD. Online purchasing is currently unavailable. <Link to="/contact">Contact us</Link> for product inquiries.</p> : <AddToCart key={product.id} {...product} purchase={{ priceCents: product.priceCents, quantityClass: styles.quantity }} />}
         </div>
         {details.length > 0 && <div className={styles.productSections}>
           {details.map(([heading, value]) => <details key={heading}>

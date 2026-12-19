@@ -9,7 +9,7 @@ const leaseMs = 60_000
 const pollMs = 5_000
 const channels = ['email', 'sms'] as const
 
-export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
+export function createCallbackWorker(env = process.env, fetchRequest = fetch, enabled = true) {
 
   async function deliver(channel: NotificationChannel) {
     const now = new Date()
@@ -98,7 +98,7 @@ export function createCallbackWorker(env = process.env, fetchRequest = fetch) {
     const failures = results.reduce((count, result) => count + (result.status === 'fulfilled' ? result.value : 1), 0)
     if (rejected) diagnostic('worker', 'CALLBACK_QUEUE_FAILED', 'error')
     return { failures }
-  }, 'CALLBACK_QUEUE_FAILED')
+  }, 'CALLBACK_QUEUE_FAILED', enabled)
   let announced = false
   return {
     processPending: worker.run,

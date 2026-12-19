@@ -1,7 +1,9 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { destinationLinks } from './components/Header'
+import { usePublicRelease } from './context/ReleaseContext'
+import { policyLinks } from './pages/policyPaths'
+import { PageUnavailable, PurchasingUnavailable, SiteInformation } from './pages/SiteInformation'
 import { AdminLayout, upcomingAdminSections } from './layouts/AdminLayout'
 import { MainLayout } from './layouts/MainLayout'
 import { PatientLayout, upcomingPatientSections } from './layouts/PatientLayout'
@@ -13,7 +15,6 @@ import { Partners } from './pages/Partners'
 import { RequestPage } from './pages/RequestPage'
 import { Treatments } from './pages/Treatments'
 import { AdminComingSoon } from './pages/admin/ComingSoon'
-import styles from './pages/Home.module.scss'
 
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity').then(({ AccountSecurity }) => ({ default: AccountSecurity })))
 const CompleteRegistrationPage = lazy(() => import('./pages/AccountLinkPages').then(({ CompleteRegistrationPage }) => ({ default: CompleteRegistrationPage })))
@@ -53,11 +54,38 @@ const AdminTreatments = lazy(() => import('./pages/admin/TreatmentManagement').t
 const DailyRoutine = lazy(() => import('./pages/account/DailyRoutine').then(({ DailyRoutine }) => ({ default: DailyRoutine })))
 const MyPatientPhotos = lazy(() => import('./pages/account/PatientPhotos').then(({ MyPatientPhotos }) => ({ default: MyPatientPhotos })))
 
+const PolicyDraft = (import.meta.env.DEV || import.meta.env.MODE === 'policy-preview')
+  ? lazy(() => import('./pages/PolicyDrafts').then(({ PolicyDraftPage }) => ({ default: PolicyDraftPage }))) : null
+
 function RouteContent({ children }: { children: ReactNode }) {
   return <Suspense fallback={<p role="status">Loading…</p>}>{children}</Suspense>
 }
 
+const informationalRoutes = <>
+  <Route index element={<Home />} />
+  <Route path="/about" element={<Navigate to="/about-angura" replace />} />
+  <Route path="/about-angura" element={<AboutAngura />} />
+  <Route path="/diplomas" element={<Diplomas />} />
+  <Route path="/our-partners" element={<Partners />} />
+  <Route path="/contact" element={<RequestPage />} />
+  <Route path="/treatments" element={<Treatments program="all" />} />
+  <Route path="/acne-program" element={<Treatments program="acne" />} />
+  <Route path="/shop" element={<RouteContent><Shop /></RouteContent>} />
+  <Route path="/shop/:slug" element={<RouteContent><ProductPage /></RouteContent>} />
+</>
+
 export function App() {
+  const publicOnly = usePublicRelease()
+  if (publicOnly) return <Routes>
+    <Route element={<MainLayout />}>
+      {informationalRoutes}
+      <Route path="/website-information" element={<SiteInformation />} />
+      <Route path="/cart" element={<PurchasingUnavailable />} />
+      <Route path="/checkout" element={<PurchasingUnavailable />} />
+      <Route path="/checkout/payment/:id" element={<PurchasingUnavailable />} />
+      <Route path="*" element={<PageUnavailable />} />
+    </Route>
+  </Routes>
   return (
     <Routes>
       <Route element={<ProtectedRoute role="ADMIN" />}>
@@ -105,7 +133,7 @@ export function App() {
         </Route>
       </Route>
       <Route element={<MainLayout />}>
-        <Route index element={<Home />} />
+        {informationalRoutes}
         <Route path="/login" element={<AuthPage key="login" mode="login" />} />
         <Route path="/register" element={<AuthPage key="register" mode="register" />} />
         <Route path="/complete-registration" element={<RouteContent><CompleteRegistrationPage /></RouteContent>} />
@@ -114,25 +142,11 @@ export function App() {
         <Route path="/verify-email" element={<RouteContent><IdentityLink key="verify" /></RouteContent>} />
         <Route path="/accept-invitation" element={<RouteContent><IdentityLink key="invite" invitation /></RouteContent>} />
         <Route path="/book-appointment" element={<RouteContent><BookingPage /></RouteContent>} />
-        <Route path="/about-angura" element={<AboutAngura />} />
-        <Route path="/diplomas" element={<Diplomas />} />
-        <Route path="/our-partners" element={<Partners />} />
-        <Route path="/contact" element={<RequestPage />} />
-        <Route path="/treatments" element={<Treatments program="all" />} />
-        <Route path="/acne-program" element={<Treatments program="acne" />} />
         <Route path="/checkout/payment/:id" element={<RouteContent><PaymentResult /></RouteContent>} />
         <Route path="/checkout" element={<RouteContent><Checkout /></RouteContent>} />
         <Route path="/cart" element={<RouteContent><CartPage /></RouteContent>} />
-        <Route path="/shop" element={<RouteContent><Shop /></RouteContent>} />
-        <Route path="/shop/:slug" element={<RouteContent><ProductPage /></RouteContent>} />
-        {destinationLinks.filter(({ path }) => ['/about', '/before-after'].includes(path)).map(({ path, label }) => (
-          <Route key={path} path={path} element={
-            <main className={styles.copy}>
-              <h1>{label}</h1>
-              <p>Coming soon.</p>
-            </main>
-          } />
-        ))}
+        {PolicyDraft && policyLinks.map(({ to }) => <Route key={to} path={to} element={<RouteContent><PolicyDraft /></RouteContent>} />)}
+        <Route path="*" element={<PageUnavailable />} />
       </Route>
     </Routes>
   )

@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { clinicContact, clinicFooterDetails } from '../clinicContact'
+import { usePublicRelease } from '../context/ReleaseContext'
+import { policyLinks, policyPreviewEnabled } from '../pages/policyPaths'
 import { clinicHoursKey, getClinicHours, type ClinicHours } from '../services/api/clinicHours'
 import styles from './Footer.module.scss'
 
@@ -9,7 +11,6 @@ const explore = [
   { to: '/treatments', label: 'Treatments' },
   { to: '/acne-program', label: 'Acne Program' },
   { to: '/shop', label: 'Shop' },
-  { to: '/before-after', label: 'Before & After' },
 ]
 
 const account = [
@@ -27,7 +28,10 @@ const social = [
 const policies = [
   { href: clinicFooterDetails.privacyPolicyUrl, label: 'Privacy Policy' },
   { href: clinicFooterDetails.termsUrl, label: 'Terms & Conditions' },
-  { href: clinicFooterDetails.shippingReturnsUrl, label: 'Shipping & Returns' },
+  { href: clinicFooterDetails.refundReturnUrl, label: 'Refund and Return Policy' },
+  { href: clinicFooterDetails.shippingUrl, label: 'Shipping Policy' },
+  { href: !clinicFooterDetails.refundReturnUrl || !clinicFooterDetails.shippingUrl ? clinicFooterDetails.shippingReturnsUrl : undefined, label: 'Shipping & Returns' },
+  { href: clinicFooterDetails.appointmentCancellationUrl, label: 'Appointment Cancellation Policy' },
 ].filter(({ href }) => href)
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -71,9 +75,11 @@ function FooterNavigation({ title, links }: { title: string; links: { to: string
 }
 
 export function Footer() {
+  const publicOnly = usePublicRelease()
+  const previewPolicies = !publicOnly && policyPreviewEnabled
   const { data: hours } = useQuery({
     queryKey: clinicHoursKey, queryFn: ({ signal }) => getClinicHours(signal),
-    staleTime: 5 * 60_000, retry: false,
+    staleTime: 5 * 60_000, retry: false, enabled: !publicOnly,
   })
 
   return <footer className={styles.footer}>
@@ -94,13 +100,17 @@ export function Footer() {
             {clinicContact.phone && <p><a href={'sms:' + clinicContact.phone}>Text {clinicContact.phoneLabel || clinicContact.phone}</a></p>}
             {clinicContact.email && <p><a href={'mailto:' + clinicContact.email}>{clinicContact.email}</a></p>}
           </address>
-          {hours && hours.weekly.some((day) => day.length > 0) && <OpeningHours hours={hours} />}
+          {!publicOnly && hours && hours.weekly.some((day) => day.length > 0) && <OpeningHours hours={hours} />}
         </section>
-        <FooterNavigation title="Account" links={account} />
+        {publicOnly ? <FooterNavigation title="Website" links={[{ to: '/contact', label: 'Contact' }, { to: '/website-information', label: 'Website information' }]} /> : <FooterNavigation title="Account" links={account} />}
       </div>
       <div className={styles.bottom}>
         <small>© {new Date().getFullYear()} Viva Derma</small>
-        {policies.length > 0 && <nav aria-label="Legal">
+        {previewPolicies ? <nav aria-label="Policy drafts">
+          <ul className={styles.inlineLinks}>
+            {policyLinks.map(({ to, label }) => <li key={to}><Link to={to}>{label} (draft)</Link></li>)}
+          </ul>
+        </nav> : policies.length > 0 && <nav aria-label="Legal">
           <ul className={styles.inlineLinks}>
             {policies.map(({ href, label }) => <li key={label}><a href={href}>{label}</a></li>)}
           </ul>

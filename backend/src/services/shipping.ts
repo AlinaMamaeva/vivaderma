@@ -6,7 +6,7 @@ import { shippingDraft, type ShippingDraft } from '../schemas/orders.js'
 const settingsId = '10000000-0000-4000-8000-000000000020'
 
 export function developmentCheckout() {
-  return ['development', 'test'].includes(process.env.NODE_ENV ?? '') && environment.DEV_CHECKOUT_ENABLED === 'true'
+  return environment.PUBLIC_RELEASE_ONLY !== 'true' && ['development', 'test'].includes(process.env.NODE_ENV ?? '') && environment.DEV_CHECKOUT_ENABLED === 'true'
 }
 
 export function taxFor(subtotal: number, shipping: number) {

@@ -32,6 +32,7 @@ test('six private gallery images share two slots and recover from PHOTO_BUSY', a
     const path = url.pathname
     if (path === '/account/photos') return route.fulfill({ contentType: 'text/html', body: await readFile('dist/index.html') })
     if (/^\/assets\/[\w.-]+\.(js|css)$/.test(path)) return route.fulfill({ path: 'dist' + path })
+    if (path === '/api/site-mode') return route.fulfill({ json: { publicOnly: false } })
     if (path === '/api/auth/me') return route.fulfill({ json: { user: { id: 'viewer', role: 'PATIENT', fullName: 'Test Viewer' } } })
     if (path === '/api/account/photos') return route.fulfill({ json: fixtures })
     if (path === '/api/account/photo-submissions') {
@@ -92,6 +93,7 @@ async function sessionFixture(t, mode = 'normal') {
     const path = url.pathname
     if (route.request().isNavigationRequest()) return route.fulfill({ contentType: 'text/html', body: await readFile('dist/index.html') })
     if (/^\/assets\/[\w.-]+\.(js|css)$/.test(path)) return route.fulfill({ path: 'dist' + path })
+    if (path === '/api/site-mode') return route.fulfill({ json: { publicOnly: false } })
     if (path === '/api/auth/me') {
       state.checks++
       if (state.holdNext) {
@@ -247,6 +249,7 @@ test('H5 query throttling and limiter failure require an explicit retry', async 
     const path = url.pathname
     if (route.request().isNavigationRequest()) return route.fulfill({ contentType: 'text/html', body: await readFile('dist/index.html') })
     if (/^\/assets\/[\w.-]+\.(js|css)$/.test(path)) return route.fulfill({ path: 'dist' + path })
+    if (path === '/api/site-mode') return route.fulfill({ json: { publicOnly: false } })
     if (path === '/api/auth/me') return route.fulfill({ status: 401, json: { error: { code: 'AUTH_REQUIRED' } } })
     if (path === '/api/treatments') {
       attempts++

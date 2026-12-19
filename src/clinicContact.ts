@@ -22,4 +22,7 @@ export const clinicFooterDetails = {
   privacyPolicyUrl: publicHttpsUrl(import.meta.env.VITE_PRIVACY_POLICY_URL),
   termsUrl: publicHttpsUrl(import.meta.env.VITE_TERMS_URL),
   shippingReturnsUrl: publicHttpsUrl(import.meta.env.VITE_SHIPPING_RETURNS_URL),
+  refundReturnUrl: publicHttpsUrl(import.meta.env.VITE_REFUND_RETURN_POLICY_URL),
+  shippingUrl: publicHttpsUrl(import.meta.env.VITE_SHIPPING_POLICY_URL),
+  appointmentCancellationUrl: publicHttpsUrl(import.meta.env.VITE_APPOINTMENT_CANCELLATION_POLICY_URL),
 }

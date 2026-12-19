@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { clinicContact } from '../clinicContact'
+import { usePublicRelease } from '../context/ReleaseContext'
 import { submitCallback } from '../services/api/callbacks'
 import styles from './RequestPage.module.scss'
 
 export function RequestPage() {
+  const publicOnly = usePublicRelease()
   const [sending, setSending] = useState(false)
   const [reference, setReference] = useState('')
   const [error, setError] = useState('')
@@ -50,7 +52,7 @@ export function RequestPage() {
           <a href={clinicContact.instagramUrl}>{clinicContact.instagramHandle}</a>
         </div>
       </address>
-      {reference ? (
+      {publicOnly ? <p>Online forms and appointment booking are currently unavailable. Please avoid sending sensitive information through general contact channels.</p> : reference ? (
         <div role="status">
           <p>Your callback request was received.</p>
           <p className={styles.reference}>Reference {reference}</p>
