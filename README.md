@@ -1,6 +1,6 @@
 # Viva Derma
 
-Use Node.js 24 and install dependencies from the project root with `npm ci`.
+Use the Node.js 24 LTS version in `.nvmrc` and its bundled npm. Install dependencies from the project root with `npm ci` using `package-lock.json`. See [Release dependency audit and packaging](DEPENDENCY_RELEASE_AUDIT.md) for the verified release toolchain, artifact exclusions, and production requirements.
 
 ## Local development
 

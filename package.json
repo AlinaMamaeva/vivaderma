@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "release:package": "node scripts/package-release.mjs",
     "preview": "vite preview",
     "api": "npm run backend:dev",
     "typecheck": "tsc --noEmit",
