@@ -116,6 +116,12 @@ test('Release 1 permits anonymous catalog reads and excludes all private and fin
       }, body: ['GET', 'HEAD'].includes(method) ? undefined : '{}' })
       assert.equal(response.status, expected, `${method} ${path}`)
       assert.match(response.headers.get('cache-control'), /no-store/)
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+      assert.equal(response.headers.get('x-frame-options'), 'DENY')
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+      assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+      assert.match(response.headers.get('permissions-policy'), /camera=\(\)/)
+      assert.equal(response.headers.get('strict-transport-security'), null)
       if (method === 'HEAD') return
       if (response.headers.get('content-type')?.includes('json')) {
         const data = await response.json()

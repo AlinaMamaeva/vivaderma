@@ -1,18 +1,6 @@
 import { apiClient } from './client'
 import type { CheckoutDraft, Method, OrderStatus, PaymentStatus, PaymentSummary } from './orders'
 
-const key = (id: string) => 'vivaderma:guest-order:' + id
-
-export function saveGuestOrderCode(id: string, code?: string) {
-  if (code) {
-    try { sessionStorage.setItem(key(id), code) } catch { /* The guest cart cookie still authorizes the order. */ }
-  }
-}
-
-export function guestOrderCode(id: string) {
-  try { return sessionStorage.getItem(key(id)) ?? '' } catch { return '' }
-}
-
 export type PaymentDetails = PaymentSummary & {
   needsReview: boolean
   expiresAt: string

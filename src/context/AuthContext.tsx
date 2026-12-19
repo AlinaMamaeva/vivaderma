@@ -1,10 +1,12 @@
-import { useLocation } from 'react-router'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { matchRoutes, useLocation, useNavigationType } from 'react-router'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { getCurrentUser, completeRegistration, signIn, signOut } from '../services/api/auth'
 import { clearPrivateImages } from '../services/privateImages'
 import { cartKey } from '../services/api/cart'
 import { messagesKey, notificationsKey } from '../services/api/messaging'
+import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 import type { AuthUser, LoginRequest, RegistrationCompletionRequest, UserRole } from '../types/api'
 
 type AuthState = {
@@ -14,6 +16,9 @@ type AuthState = {
   refresh: () => void
   endSession: () => void
   verifyViewer: () => Promise<boolean>
+  sessionGeneration: () => number
+  credentialEpoch: number
+  credentialsCurrent: () => boolean
   imagesHidden: boolean
   login: (input: LoginRequest) => Promise<void>
   completeRegistration: (input: RegistrationCompletionRequest) => Promise<void>
@@ -21,6 +26,16 @@ type AuthState = {
 }
 
 const sessionKey = ['auth', 'me']
+// Use the same case-insensitive, decoded path matching as the rendered Routes.
+const sensitiveRoutes = [
+  { path: '/account/photos', id: 'patient-gallery' },
+  { path: '/admin/patients/:id/photos', id: 'admin-gallery' },
+  { path: '/account/*', id: 'account' },
+  { path: '/admin/*', id: 'admin' },
+  ...['cart', 'checkout', 'login', 'register', 'complete-registration', 'forgot-password',
+    'reset-password', 'verify-email', 'accept-invitation', 'book-appointment', 'contact']
+    .map(path => ({ path: `/${path}/*`, id: path })),
+]
 const AuthContext = createContext<AuthState | null>(null)
 
 export function dashboardPath(role: UserRole) {
@@ -48,18 +63,30 @@ function discardViewer(client: QueryClient) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient()
   const location = useLocation()
+  const navigationType = useNavigationType()
+  const previousLocation = useRef(location.key)
   const changes = useRef<BroadcastChannel | null>(null)
   const generation = useRef(0)
+  const credentialVersion = useRef(0)
+  const [credentialEpoch, setCredentialEpoch] = useState(0)
+  const invalidateCredentials = useCallback(() => {
+    generation.current++
+    setCredentialEpoch(++credentialVersion.current)
+    clearGuestOrderCodes()
+    discardViewer(client)
+  }, [client])
   const [imagesHidden, setImagesHidden] = useState(document.hidden)
+  const [restoring, setRestoring] = useState<'idle' | 'checking' | 'failed'>('idle')
+  const restoringPage = useRef(false)
+  const restoreAttempt = useRef(0)
   const session = useQuery({
     queryKey: sessionKey,
     queryFn: async ({ signal }) => {
       const user = await getCurrentUser(signal)
       signal.throwIfAborted()
       const previous = client.getQueryData<AuthUser | null>(sessionKey)
-      if (previous && !sameViewer(previous, user)) {
-        generation.current++
-        discardViewer(client)
+      if (previous !== undefined && !sameViewer(previous, user)) {
+        invalidateCredentials()
       }
       return user
     },
@@ -70,7 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
 
   const { refetch, data: viewer } = session
-  const protectedArea = /^\/(admin|account)(\/|$)/.test(location.pathname)
+  const route = matchRoutes(sensitiveRoutes, location)?.[0]?.route.id
+  const gallery = route === 'patient-gallery' || route === 'admin-gallery'
+  const protectedArea = gallery || route === 'account' || route === 'admin'
+  const sensitiveArea = route !== undefined
+  const historyRestorePending = previousLocation.current !== location.key && navigationType === 'POP' && sensitiveArea
   const checkSession = useCallback(async (fresh = false) => {
     const epoch = generation.current
     const result = await refetch({ cancelRefetch: fresh })
@@ -88,31 +119,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return previewCheck.current
   }, [checkSession])
 
+  const restoreSession = useCallback(async () => {
+    const attempt = ++restoreAttempt.current
+    setRestoring('checking')
+    pruneGuestOrderCodes()
+    const result = await refetch({ cancelRefetch: true })
+    if (attempt !== restoreAttempt.current) return
+    if (!result.isSuccess) { setRestoring('failed'); return }
+    if (document.hidden) return
+    restoringPage.current = false
+    setImagesHidden(false)
+    setRestoring('idle')
+  }, [refetch])
+
+  useLayoutEffect(() => {
+    const changed = previousLocation.current !== location.key
+    previousLocation.current = location.key
+    // Same-document history navigation has no pagehide/pageshow event. Gate
+    // sensitive destinations before paint and re-read the server session.
+    if (!changed || navigationType !== 'POP' || !sensitiveArea) return
+    restoringPage.current = true
+    generation.current++
+    discardViewer(client)
+    setImagesHidden(true)
+    setRestoring('checking')
+    void restoreSession()
+  }, [location.key, navigationType, sensitiveArea, client, restoreSession])
+
   // Only completed local authentication operations announce a change. No echoes,
   // identifiers or credentials. A remote tab must read its own current cookie.
   const updateSession = useCallback((user: AuthUser | null) => {
-    generation.current++
     void client.cancelQueries({ queryKey: sessionKey })
-    discardViewer(client)
+    invalidateCredentials()
     client.setQueryData(sessionKey, user)
+    if (restoringPage.current) void restoreSession()
     changes.current?.postMessage('changed')
-  }, [client])
+  }, [client, invalidateCredentials, restoreSession])
 
   useEffect(() => {
+    pruneGuestOrderCodes()
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel('vivaderma-session')
     changes.current = channel
     channel.onmessage = ({ data }) => {
       if (data !== 'changed') return
-      generation.current++
-      discardViewer(client)
-      void client.resetQueries({ queryKey: sessionKey, exact: true })
+      flushSync(() => {
+        invalidateCredentials()
+        void client.resetQueries({ queryKey: sessionKey, exact: true })
+        if (restoringPage.current) void restoreSession()
+      })
     }
     return () => {
       channel.close()
       changes.current = null
     }
-  }, [client])
+  }, [client, invalidateCredentials, restoreSession])
 
   useEffect(() => {
     let disposed = false
@@ -124,37 +185,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const check = () => {
       if (document.hidden) return
+      if (restoringPage.current) { void restoreSession(); return }
+      pruneGuestOrderCodes()
       const epoch = generation.current
       void checkSession().then(() => {
         if (!disposed && epoch === generation.current && !document.hidden) setImagesHidden(false)
       })
     }
     const visibility = () => document.hidden ? hide() : check()
-    const restore = (event: PageTransitionEvent) => { if (event.persisted) check() }
+    const suspendPage = () => {
+      if (!viewer && !sensitiveArea) { hide(); return }
+      restoringPage.current = true
+      restoreAttempt.current++
+      // A history snapshot must not contain the private route's usable DOM.
+      // Commit the gate synchronously before the browser freezes the document.
+      flushSync(() => {
+        hide()
+        discardViewer(client)
+        setRestoring('checking')
+      })
+    }
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && !restoringPage.current) suspendPage()
+      if (restoringPage.current) void restoreSession()
+      else if (event.persisted) check()
+    }
     // GET /auth/me is read-only. Staff activity remains limited to trusted input.
     // Visible, online tabs normally detect revocation within 30 s + one request
     // (8 s timeout). Suspended tabs and outages have no hard deadline. Cleanup
     // cannot erase content already seen, captured or saved outside this page.
     const poll = viewer && protectedArea
       ? setInterval(check, 30_000) : undefined
-    window.addEventListener('pagehide', hide)
+    window.addEventListener('pagehide', suspendPage)
     window.addEventListener('pageshow', restore)
     window.addEventListener('focus', check)
     window.addEventListener('session-check', check)
     document.addEventListener('visibilitychange', visibility)
-    if (imagesHidden && !document.hidden) check()
+    if (imagesHidden && !document.hidden && !restoringPage.current) check()
     return () => {
       disposed = true
       clearInterval(poll)
-      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pagehide', suspendPage)
       window.removeEventListener('pageshow', restore)
       window.removeEventListener('focus', check)
       window.removeEventListener('session-check', check)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [client, protectedArea, viewer, checkSession, imagesHidden])
+  }, [client, protectedArea, sensitiveArea, viewer, checkSession, imagesHidden, restoreSession])
 
   useEffect(() => () => { window.dispatchEvent(new Event('staff-close')) }, [location.key])
+
+  if (restoring !== 'idle' || historyRestorePending) return <main>
+    {restoring === 'checking' || historyRestorePending ? <p role="status">Checking your session…</p> : <>
+      <p role="alert">We could not check your session.</p>
+      <button type="button" onClick={() => void restoreSession()}>Try again</button>
+    </>}
+  </main>
 
   return (
     <AuthContext.Provider value={{
@@ -162,9 +248,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: session.isPending,
       // A connectivity failure blocks the gallery until rechecked. It does not
       // revoke the account or discard unsaved work in other authenticated forms.
-      failed: session.isError && (!viewer || /\/photos\/?$/.test(location.pathname)),
+      failed: session.isError && (!viewer || gallery),
       imagesHidden,
       verifyViewer,
+      sessionGeneration: () => generation.current,
+      credentialEpoch,
+      credentialsCurrent: () => credentialVersion.current === credentialEpoch,
       refresh: () => { void refetch() },
       endSession: () => updateSession(null),
       login: async (input) => { updateSession(await signIn(input)) },

@@ -19,7 +19,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
   const { app } = await import('../dist/app.js')
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
-  const { expireReservations } = await import('../dist/services/orders.js')
+  const { authorizePaymentOrder, expireReservations } = await import('../dist/services/orders.js')
   let server
   let base
   async function start() {
@@ -144,6 +144,22 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     assert.equal(safe.number, order.number)
     assert.equal(safe.email, undefined)
     assert.equal(safe.address, undefined)
+    // Existing bearer and cookie-derived recovery are valid before their
+    // shared order lifetime, and neither works beyond that lifetime.
+    const originalOrder = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { createdAt: true } })
+    const guestOwner = { guestToken: guest.split('=')[1] }
+    await authorizePaymentOrder(order.id, guestOwner)
+    await authorizePaymentOrder(order.id, { guestToken: 'b'.repeat(64) }, order.guestToken)
+    try {
+      await prisma.order.update({ where: { id: order.id }, data: { createdAt: new Date(Date.now() - 31 * 24 * 60 * 60_000) } })
+      await expect(guestPath, 404, { token: order.guestToken })
+      await assert.rejects(authorizePaymentOrder(order.id, guestOwner), { status: 404 })
+      await assert.rejects(authorizePaymentOrder(order.id, { guestToken: 'b'.repeat(64) }, order.guestToken), { status: 404 })
+      assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).paymentStatus, safe.paymentStatus)
+    } finally {
+      await prisma.order.update({ where: { id: order.id }, data: { createdAt: originalOrder.createdAt } })
+    }
+    await expect(guestPath, 200, { token: order.guestToken })
     await expect('/orders/' + order.id, 404, { cookie: a })
     const adminOrder = '/admin/orders/' + order.id
     const fulfillment = () => json('/admin/orders?status=FULFILLMENT&search=' + order.number, 200, { cookie: admin })

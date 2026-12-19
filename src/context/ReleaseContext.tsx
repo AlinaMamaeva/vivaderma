@@ -1,6 +1,7 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../services/api/client'
+import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 
 const ReleaseContext = createContext(false)
 
@@ -18,8 +19,20 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
     },
     retry: false, staleTime: Infinity, refetchOnWindowFocus: false,
   })
-  if (mode.isPending) return <main role="status">Loading website…</main>
   // An unavailable or invalid configuration cannot enable private features.
-  const publicOnly = mode.data !== false
+  const publicOnly = !mode.isSuccess || mode.data !== false
+  useEffect(() => {
+    if (mode.isSuccess && mode.data === true) clearGuestOrderCodes()
+    else if (!mode.isPending) pruneGuestOrderCodes()
+  }, [mode.isPending, mode.isSuccess, mode.data])
+  useEffect(() => {
+    // AuthProvider is absent while mode verification is unavailable. Still
+    // honor explicit cross-tab session invalidation during that interval.
+    if (!publicOnly || typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel('vivaderma-session')
+    channel.onmessage = ({ data }) => { if (data === 'changed') clearGuestOrderCodes() }
+    return () => channel.close()
+  }, [publicOnly])
+  if (mode.isPending) return <main role="status">Loading website…</main>
   return <ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider>
 }
