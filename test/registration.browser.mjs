@@ -23,6 +23,7 @@ for(const width of [1440,820,390])test('verified registration flow at '+width+' 
     const path=url.pathname
     if(route.request().isNavigationRequest())return route.fulfill({contentType:'text/html',body:await readFile('dist/index.html')})
     if(/^\/assets\/[\w.-]+\.(js|css)$/.test(path))return route.fulfill({path:'dist'+path})
+    if(path==='/api/site-mode')return route.fulfill({json:{publicOnly:false}})
     if(path==='/api/auth/me')return signed?route.fulfill({json:{user}}):route.fulfill({status:401,json:{error:{code:'AUTH_REQUIRED'}}})
     if(path==='/api/auth/register'){
       const data=route.request().postDataJSON();requests.push(data)

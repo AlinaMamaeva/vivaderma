@@ -1,6 +1,7 @@
 import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
+import { environment } from '../config/environment.js'
 import { inAppNotificationsRouter } from './patient-messaging.js'
 import { accountRouter } from './account.js'
 import { adminRouter } from './admin.js'
@@ -21,18 +22,23 @@ apiRouter.get('/health', getHealth)
 apiRouter.get('/live', live)
 apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
-apiRouter.use('/callbacks', callbacksRouter)
-apiRouter.use('/contact', contactRouter)
+// A public release has an explicit read-only catalog surface. Private and
+// financial routers are never mounted, even for previously authenticated users.
+apiRouter.get('/site-mode', (_req, res) => { res.json({ publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
 apiRouter.use('/', publicCatalogRouter)
-apiRouter.use('/appointments', appointmentsRouter)
 apiRouter.use('/shop', publicShopRouter)
-apiRouter.use('/cart', cartRouter)
-apiRouter.use('/checkout', checkoutRouter)
-apiRouter.use('/stripe', stripeRouter)
-apiRouter.use('/orders', rateLimit('protectedIp', ipIdentity), customerOrdersRouter)
-apiRouter.use('/auth', authRouter)
-apiRouter.use('/admin', rateLimit('protectedIp', ipIdentity), adminRouter)
-apiRouter.use('/account', rateLimit('protectedIp', ipIdentity), accountRouter)
-apiRouter.use('/notifications', rateLimit('protectedIp', ipIdentity), inAppNotificationsRouter)
 
-apiRouter.use('/sms/twilio', smsWebhookRouter)
+if (environment.PUBLIC_RELEASE_ONLY !== 'true') {
+  apiRouter.use('/callbacks', callbacksRouter)
+  apiRouter.use('/contact', contactRouter)
+  apiRouter.use('/appointments', appointmentsRouter)
+  apiRouter.use('/cart', cartRouter)
+  apiRouter.use('/checkout', checkoutRouter)
+  apiRouter.use('/stripe', stripeRouter)
+  apiRouter.use('/orders', rateLimit('protectedIp', ipIdentity), customerOrdersRouter)
+  apiRouter.use('/auth', authRouter)
+  apiRouter.use('/admin', rateLimit('protectedIp', ipIdentity), adminRouter)
+  apiRouter.use('/account', rateLimit('protectedIp', ipIdentity), accountRouter)
+  apiRouter.use('/notifications', rateLimit('protectedIp', ipIdentity), inAppNotificationsRouter)
+  apiRouter.use('/sms/twilio', smsWebhookRouter)
+}

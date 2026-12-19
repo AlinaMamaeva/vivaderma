@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const suites = ['auth', 'admin', 'patients', 'clinical', 'photos', 'routine', 'management', 'shop', 'cart', 'orders', 'stripe', 'messaging', 'voice', 'sms', 'writing', 'account-security', 'database-driver']
+const suites = ['auth', 'admin', 'patients', 'clinical', 'photos', 'routine', 'management', 'shop', 'cart', 'orders', 'stripe', 'messaging', 'voice', 'sms', 'writing', 'account-security', 'database-driver', 'release-policies']
 let concurrency = 1
 let seed
 const selected = []

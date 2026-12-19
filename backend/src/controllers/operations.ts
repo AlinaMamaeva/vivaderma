@@ -36,7 +36,7 @@ const snapshot = boundedOperations(async (_req, res) => {
   const [health, queues, backup] = await Promise.all([readiness(), queueSnapshot(), backupStatus()])
   const payments = stripeConfiguration()
   res.json({ health, delivery: { callbackEmail: !!callbackBinding('email', process.env), callbackSms: !!callbackBinding('sms', process.env),
-    smsWorker: environment.SMS_WORKER_ENABLED === 'true', smsDelivery: smsMode() !== 'disabled',
+    smsWorker: environment.PUBLIC_RELEASE_ONLY !== 'true' && environment.SMS_WORKER_ENABLED === 'true', smsDelivery: smsMode() !== 'disabled',
     accountEmail: accountEmailMode() !== 'disabled', paymentReconciliation: payments.configured, newPayments: payments.enabled }, process: processMetrics(), workers: workerMetrics(),
     pools: { application: corePoolMetrics(), limiter: limiterPoolMetrics(), monitoring: monitoringPoolMetrics(), payment: paymentPoolMetrics() },
     telemetry: queues ? { available: true, ...queues } : { available: false }, backup })

@@ -12,12 +12,20 @@ const database = cachedProbe(async () => {
   return result
 }, 1000, 900)
 const limiter = cachedProbe(probeRateLimits, 1000, 850)
-const storageRequired = process.env.NODE_ENV === 'production' || !!environment.PATIENT_PHOTO_DIR || process.env.PRIVATE_PHOTO_WRITES === 'integrity-v1'
+const publicOnly = environment.PUBLIC_RELEASE_ONLY === 'true'
+const storageRequired = !publicOnly && (process.env.NODE_ENV === 'production' || !!environment.PATIENT_PHOTO_DIR || process.env.PRIVATE_PHOTO_WRITES === 'integrity-v1')
 const storage = cachedProbe(async () => {
   await patientPhotoStorage.probe(process.env.PRIVATE_PHOTO_WRITES === 'integrity-v1')
   return true
 }, 2000, 750)
 function configured() {
+  if (publicOnly) {
+    // No patient/authentication routes are mounted in Release 1. Require the
+    // public limiter and HTTPS origins in production, without private storage.
+    if (process.env.NODE_ENV !== 'production') return !!(environment.RATE_LIMIT_SECRET ?? environment.AUTH_JWT_SECRET)
+    return !!environment.RATE_LIMIT_SECRET && environment.CORS_ORIGINS.length > 0 &&
+      environment.CORS_ORIGINS.every(origin => origin.startsWith('https://'))
+  }
   if (!environment.AUTH_JWT_SECRET) return false
   if (process.env.NODE_ENV !== 'production') return true
   const secrets = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY]

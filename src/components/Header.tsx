@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
 import { Mail, ShoppingBag, UserRound } from 'lucide-react'
 import { dashboardPath, useAuth } from '../context/AuthContext'
+import { usePublicRelease } from '../context/ReleaseContext'
 import { useCart } from '../hooks/useCart'
 import { clinicContact } from '../clinicContact'
 import { ContactModal } from './ContactModal'
@@ -15,25 +16,17 @@ const menuGroups = [
     links: [
       { path: '/treatments', label: 'All Treatments' },
       { path: '/acne-program', label: 'Acne Program' },
-      { path: '/before-after', label: 'Before / After' },
     ],
   },
   {
     label: 'About',
     links: [
-      { path: '/about', label: 'About the Clinic' },
       { path: '/about-angura', label: 'About Angura' },
       { path: '/diplomas', label: 'Diplomas' },
       { path: '/our-partners', label: 'Our Partners' },
       { path: '/contact', label: 'Contact' },
     ],
   },
-]
-
-export const destinationLinks = [
-  shopLink,
-  ...menuGroups.flatMap((group) => group.links),
-  { path: '/book-appointment', label: 'Book Appointment' },
 ]
 
 function InstagramIcon() {
@@ -47,11 +40,19 @@ function InstagramIcon() {
 }
 
 export function Header() {
+  return usePublicRelease() ? <HeaderContent publicOnly /> : <AccountHeader />
+}
+
+function AccountHeader() {
   const { user } = useAuth()
   const { data: cart } = useCart()
   const count = cart?.count ?? 0
   const profilePath = user ? dashboardPath(user.role) : '/login'
   const profileLabel = user ? 'My account' : 'Sign in'
+  return <HeaderContent publicOnly={false} count={count} profilePath={profilePath} profileLabel={profileLabel} />
+}
+
+function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileLabel = 'Sign in' }: { publicOnly: boolean; count?: number; profilePath?: string; profileLabel?: string }) {
   const [contactOpen, setContactOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
@@ -105,8 +106,8 @@ export function Header() {
 
   return (
     <>
-      <NavLink to="/book-appointment" className={styles.consultation} onClick={closeMenus}>
-        First visit? Schedule a consultation
+      <NavLink to={publicOnly ? '/website-information' : '/book-appointment'} className={styles.consultation} onClick={closeMenus}>
+        {publicOnly ? 'Online purchases and booking are currently unavailable' : 'First visit? Schedule a consultation'}
       </NavLink>
       <header className={`${styles.header} ${headerHidden ? styles.headerHidden : ''}`} data-scrolled={awayFromTop} onKeyDown={(event) => {
         if (event.key === 'Escape' && (openGroup || menuOpen)) {
@@ -126,9 +127,9 @@ export function Header() {
           className={`${styles.navigation} ${menuOpen ? styles.navigationOpen : ''}`}
         >
           <NavLink to="/" end onClick={closeMenus}>Home</NavLink>
-          <NavLink to="/book-appointment" className={styles.desktopBooking} onClick={closeMenus}>
+          {!publicOnly && <NavLink to="/book-appointment" className={styles.desktopBooking} onClick={closeMenus}>
             Book Now
-          </NavLink>
+          </NavLink>}
           {menuGroups.map(({ label, links }, index) => (
             <div key={label} ref={openGroup === label ? openGroupRef : null} className={styles.group} onBlur={(event) => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
@@ -153,18 +154,18 @@ export function Header() {
             </div>
           ))}
           <NavLink to={shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>
-          <NavLink to={profilePath} className={styles.mobileProfile} onClick={closeMenus}>
+          {!publicOnly && <NavLink to={profilePath} className={styles.mobileProfile} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" /> {profileLabel}
-          </NavLink>
+          </NavLink>}
           <a href={clinicContact.instagramUrl} aria-label="Instagram" className={styles.mobileInstagram} onClick={closeMenus}>
             <InstagramIcon />
           </a>
         </nav>
         <div className={styles.actions}>
-          <NavLink to={profilePath} className={styles.profile} aria-label={profileLabel} onClick={closeMenus}>
+          {!publicOnly && <NavLink to={profilePath} className={styles.profile} aria-label={profileLabel} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" />
-          </NavLink>
-          <button
+          </NavLink>}
+          {publicOnly ? <NavLink to="/contact" className={styles.mail} aria-label="Contact Viva Derma" onClick={closeMenus}><Mail size={20} aria-hidden="true" /></NavLink> : <button
             type="button"
             className={styles.mail}
             aria-label="Open contact form"
@@ -176,15 +177,15 @@ export function Header() {
             }}
           >
             <Mail size={20} aria-hidden="true" />
-          </button>
+          </button>}
           <a href={clinicContact.instagramUrl} aria-label="Instagram" className={styles.instagram} onClick={closeMenus}>
             <InstagramIcon />
           </a>
-          <NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
+          {!publicOnly && <><NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
             <ShoppingBag size={20} aria-hidden="true" />
             <span className={styles.cartCount} aria-hidden="true">{count > 99 ? '99+' : count}</span>
           </NavLink>
-          <NavLink to="/book-appointment" className={styles.booking} onClick={closeMenus}>Book Appointment</NavLink>
+          <NavLink to="/book-appointment" className={styles.booking} onClick={closeMenus}>Book Appointment</NavLink></>}
           <button
             id="menu-toggle"
             type="button"
@@ -208,7 +209,7 @@ export function Header() {
         </div>
         <NavLink to="/" className={styles.brand} onClick={closeMenus}>Viva Derma</NavLink>
       </header>
-      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
+      {!publicOnly && <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />}
     </>
   )
 }

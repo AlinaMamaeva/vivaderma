@@ -1,0 +1,30 @@
+.page {
+  max-width: 54rem;
+  margin-inline: auto;
+  padding: clamp(2.75rem, 7vw, 6rem) clamp(1.25rem, 5vw, 3.5rem);
+  color: #49443d;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+
+  h1 {
+    margin: 0 0 1.5rem;
+    font: 400 clamp(2.4rem, 6vw, 4.25rem) / 1.08 var(--font-serif);
+  }
+
+  h2 {
+    margin: 2rem 0 0.65rem;
+    font: 400 clamp(1.5rem, 4vw, 2rem) / 1.2 var(--font-serif);
+  }
+
+  p { margin: 0 0 1rem; }
+  a { color: #5e5548; text-underline-offset: 0.2em; }
+  a:focus-visible { outline: 2px solid #756454; outline-offset: 0.2rem; }
+}
+
+.notice {
+  padding: 1rem 1.25rem;
+  border: 1px solid #e4d8ce;
+  border-radius: 0.5rem;
+  background: #f8f3ef;
+  font-weight: 600;
+}

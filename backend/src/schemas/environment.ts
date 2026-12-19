@@ -11,6 +11,7 @@ const originSchema = z.string().refine((value) => {
 }, 'Expected an HTTP(S) origin without a path or trailing slash')
 
 export const environmentSchema = z.object({
+  PUBLIC_RELEASE_ONLY: z.enum(['true', 'false']).default('false'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(2).max(30).default(10),
   OPERATIONS_TOKEN: z.preprocess(value => value === '' ? undefined : value, z.string().regex(/^[0-9a-fA-F]{64}$/).optional()),
   OPERATIONS_BACKUP_PUBLIC_KEY: z.preprocess(value => value === '' ? undefined : value, z.string().regex(/^[A-Za-z0-9_-]{59}$/).optional()),

@@ -17,18 +17,19 @@ import { closeMonitoringPool } from './operations/queues.js'
 import { closePaymentPool } from './operations/payment-lock.js'
 import { waitForPhotoOperations } from './routes/photos.js'
 
-const callback = createCallbackWorker()
+const publicOnly = environment.PUBLIC_RELEASE_ONLY === 'true'
+const callback = createCallbackWorker(process.env, fetch, !publicOnly)
 const workers = [
   createPeriodicWorker('payments', 60_000, async () => {
     const result = await maintainPayments()
     if (result.failures) diagnostic('worker', 'PAYMENT_RETRY', 'error')
     return result
-  }, 'RESERVATION_CLEANUP_FAILED'),
-  createPeriodicWorker('notifications', 10_000, async () => { await dispatchNotifications() }, 'NOTIFICATION_DISPATCH_FAILED'),
-  createPeriodicWorker('sms', 10_000, () => processSmsQueue(), 'SMS_QUEUE_FAILED', environment.SMS_WORKER_ENABLED === 'true'),
+  }, 'RESERVATION_CLEANUP_FAILED', !publicOnly),
+  createPeriodicWorker('notifications', 10_000, async () => { await dispatchNotifications() }, 'NOTIFICATION_DISPATCH_FAILED', !publicOnly),
+  createPeriodicWorker('sms', 10_000, () => processSmsQueue(), 'SMS_QUEUE_FAILED', !publicOnly && environment.SMS_WORKER_ENABLED === 'true'),
 ]
-const intake = createPeriodicWorker('accountIntake', 10_000, () => processAccountIntake(), 'ACCOUNT_EMAIL_QUEUE_FAILED')
-const delivery = createPeriodicWorker('accountEmail', 10_000, () => processAccountEmails(), 'ACCOUNT_EMAIL_QUEUE_FAILED')
+const intake = createPeriodicWorker('accountIntake', 10_000, () => processAccountIntake(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly)
+const delivery = createPeriodicWorker('accountEmail', 10_000, () => processAccountEmails(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly)
 let accountTimer: ReturnType<typeof setInterval> | undefined
 let accountCycle: Promise<void> | undefined
 function tickAccountEmail(scheduledAt: number) {
@@ -40,17 +41,19 @@ let shuttingDown = false
 const server = app.listen(environment.BACKEND_PORT, environment.BACKEND_HOST, () => {
   if (shuttingDown) return
   diagnostic('process', 'SERVER_STARTED', 'info')
-  callback.start()
-  for (const worker of workers) worker.start()
   limiter.start(false)
-  tickAccountEmail(performance.now())
-  let accountDue = performance.now() + 10_000
-  accountTimer = setInterval(() => {
-    const scheduledAt = accountDue
-    accountDue = performance.now() + 10_000
-    tickAccountEmail(scheduledAt)
-  }, 10_000)
-  accountTimer.unref()
+  if (!publicOnly) {
+    callback.start()
+    for (const worker of workers) worker.start()
+    tickAccountEmail(performance.now())
+    let accountDue = performance.now() + 10_000
+    accountTimer = setInterval(() => {
+      const scheduledAt = accountDue
+      accountDue = performance.now() + 10_000
+      tickAccountEmail(scheduledAt)
+    }, 10_000)
+    accountTimer.unref()
+  }
 })
 function shutdown() {
   if (shuttingDown) return

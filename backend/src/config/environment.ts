@@ -17,3 +17,19 @@ if (!result.success) {
 }
 
 export const environment = result.data
+
+// A public-only deployment must never start with enabled financial, clinical,
+// test-mode or delivery providers. The API router also excludes private routes.
+if (environment.PUBLIC_RELEASE_ONLY === 'true') {
+  const disabledProviders = [environment.SMS_PROVIDER, environment.ACCOUNT_EMAIL_PROVIDER,
+    environment.WRITING_PROVIDER, environment.VOICE_PROVIDER].every(provider => provider === 'disabled')
+  const disabledFlags = [environment.STRIPE_PAYMENTS_ENABLED, environment.STRIPE_LIVE_PAYMENTS_ENABLED,
+    environment.STRIPE_TAX_ENABLED, environment.DEV_CHECKOUT_ENABLED, environment.SMS_ENABLED,
+    environment.SMS_EXTERNAL_APPROVED, environment.ACCOUNT_EMAIL_APPROVED, environment.WRITING_CLINICAL_ENABLED,
+    environment.WRITING_NONCLINICAL_ENABLED, environment.WRITING_EXTERNAL_APPROVED,
+    environment.WRITING_PATIENT_DATA_APPROVED, environment.VOICE_EXTERNAL_APPROVED].every(flag => flag === 'false')
+  const callbackApproved = process.env.CALLBACK_EMAIL_APPROVED === 'true' || process.env.CALLBACK_SMS_APPROVED === 'true'
+  if (!disabledProviders || !disabledFlags || callbackApproved || environment.STRIPE_SECRET_KEY || environment.STRIPE_WEBHOOK_SECRET) {
+    throw new Error('Public release requires disabled payment and external/mock provider settings.')
+  }
+}

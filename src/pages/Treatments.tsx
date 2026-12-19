@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { usePublicRelease } from '../context/ReleaseContext'
 import { getCatalog, treatmentImageUrl } from '../services/api/clinicManagement'
 import styles from './Treatments.module.scss'
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 })
 
 export function Treatments({ program }: { program: 'all' | 'acne' }) {
+  const publicOnly = usePublicRelease()
   const catalog = useQuery({
     queryKey: ['treatments', 'page', program],
     queryFn: ({ signal }) => getCatalog(program, signal),
@@ -15,6 +17,7 @@ export function Treatments({ program }: { program: 'all' | 'acne' }) {
     <main className={styles.page}>
       <div className={styles.content}>
         <h1>{program === 'all' ? 'All Treatments' : 'Acne Program'}</h1>
+        {publicOnly && <p>Listed prices are in USD. Online appointment booking is currently unavailable. <Link to="/contact">Contact Viva Derma</Link> for general information.</p>}
         {catalog.isPending && <p role="status">Loading treatments…</p>}
         {catalog.isError && <p role="alert">Treatments could not be loaded. <button type="button" onClick={() => void catalog.refetch()}>Try again</button></p>}
         {catalog.isSuccess && !catalog.data.length && <p>No treatments are available in this section.</p>}
@@ -31,15 +34,15 @@ export function Treatments({ program }: { program: 'all' | 'acne' }) {
                   <span className={styles.price}>{duration} min{priceCents !== null && ` · ${currency.format(priceCents / 100)}`}</span>
                 </div>
                 {summary && <p>{summary}</p>}
-                {(details || preparation || aftercare) && <details className={styles.details}>
+                {(details || (!publicOnly && (preparation || aftercare))) && <details className={styles.details}>
                   <summary>Read more</summary>
                   {details && <p>{details}</p>}
-                  {preparation && <p><strong>Preparation</strong><br />{preparation}</p>}
-                  {aftercare && <p><strong>Aftercare</strong><br />{aftercare}</p>}
+                  {!publicOnly && preparation && <p><strong>Preparation</strong><br />{preparation}</p>}
+                  {!publicOnly && aftercare && <p><strong>Aftercare</strong><br />{aftercare}</p>}
                 </details>}
-                <Link className={styles.booking} to={`/book-appointment?treatment=${id}`} aria-label={`${booking} — ${name}`}>
+                {!publicOnly && <Link className={styles.booking} to={`/book-appointment?treatment=${id}`} aria-label={`${booking} — ${name}`}>
                   {booking}
-                </Link>
+                </Link>}
               </article>
             )
           })}

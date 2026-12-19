@@ -13,7 +13,7 @@ export function stripeConfiguration() {
     if ((local || url.protocol === 'https:') && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash
       && environment.CORS_ORIGINS.includes(url.origin)) frontendOrigin = url.origin
   } catch { /* Missing or malformed return origin. */ }
-  const configured = /^(sk_test_|sk_live_)[A-Za-z0-9_]+$/.test(key) && /^whsec_[A-Za-z0-9_]+$/.test(secret)
+  const configured = environment.PUBLIC_RELEASE_ONLY !== 'true' && /^(sk_test_|sk_live_)[A-Za-z0-9_]+$/.test(key) && /^whsec_[A-Za-z0-9_]+$/.test(secret)
     && (!live || environment.STRIPE_LIVE_PAYMENTS_ENABLED === 'true')
   const taxCode = environment.STRIPE_TAX_ENABLED === 'true' && /^txcd_(?!00000000)\d{8}$/.test(environment.STRIPE_PRODUCT_TAX_CODE ?? '')
     ? environment.STRIPE_PRODUCT_TAX_CODE : undefined
