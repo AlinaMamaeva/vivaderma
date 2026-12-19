@@ -93,15 +93,28 @@ test('account links, in-person linking, one-time recovery and server-side sessio
       outbound.push({ id, message })
       return new Response(null, { status: 503 })
     }
-    await processAccountEmails(10, rejectTemporarily)
+    // The worker claims the oldest due job globally. Give this fictional job
+    // a unique first position, even when older jobs exist in a test database.
+    const { _min } = await prisma.accountEmailJob.aggregate({
+      where: { status: { in: ['PENDING', 'PROCESSING'] }, attempts: { lt: 5 } }, _min: { dueAt: true },
+    })
+    const firstDue = new Date(Math.min(0, _min.dueAt?.getTime() ?? 0) - 1)
+    await prisma.accountEmailJob.update({ where: { actionId: verification.id }, data: { dueAt: firstDue } })
+    await processAccountEmails(1, rejectTemporarily)
     const job = await prisma.accountEmailJob.findUniqueOrThrow({ where: { actionId: verification.id } })
     assert.equal(job.attempts, 1)
     assert.equal(job.status, 'PENDING')
-    assert.match(outbound.find(({ id }) => id === verification.id).message.text, /\/verify-email#token=/)
+    assert.deepEqual(outbound.map(({ id }) => id), [verification.id])
+    assert.match(outbound[0].message.text, /\/verify-email#token=/)
     assert.doesNotMatch(JSON.stringify(job), new RegExp(tokenFor(verification)))
-    await prisma.accountEmailJob.update({ where: { actionId: verification.id }, data: { status: 'PROCESSING', dueAt: new Date(0), leaseId: randomUUID() } })
-    await Promise.all([processAccountEmails(), processAccountEmails()])
-    assert.equal((await prisma.accountEmailJob.findUniqueOrThrow({ where: { actionId: verification.id } })).attempts, 2)
+    await prisma.accountEmailJob.update({ where: { actionId: verification.id }, data: { status: 'PROCESSING', dueAt: firstDue, leaseId: randomUUID() } })
+    const reclaimed = []
+    const accept = async id => { reclaimed.push(id); return new Response(null, { status: 202 }) }
+    await Promise.all([processAccountEmails(1, accept), processAccountEmails(1, accept)])
+    const recovered = await prisma.accountEmailJob.findUniqueOrThrow({ where: { actionId: verification.id } })
+    assert.equal(recovered.attempts, 2)
+    assert.equal(recovered.status, 'SENT')
+    assert.equal(reclaimed.filter(id => id === verification.id).length, 1)
     await expire(verification)
     await request(security + '/verify-email', 400, { actor: patient, data: { token: tokenFor(verification) } })
     await request(security + '/resend-verification', 204, { actor: patient, data: {} })

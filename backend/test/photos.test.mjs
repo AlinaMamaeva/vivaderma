@@ -1,13 +1,12 @@
 import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
+import { startPhotoBackend, waitForPhotoReadiness, photoBackendFetch } from './helpers/photo-server.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { spawn } from 'node:child_process'
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises'
-import { createServer } from 'node:net'
+import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { once } from 'node:events'
-import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
 import sharp from 'sharp'
 
@@ -28,13 +27,6 @@ test('private uploads validate images and enforce publication, associations, and
   configureMockAccountEmail(origin)
   const { prisma } = await import('../dist/config/database.js')
   const { hashPassword } = await import('../dist/services/auth.js')
-  const probe = createServer()
-  probe.listen(0, '127.0.0.1')
-  await once(probe, 'listening')
-  const { port } = probe.address()
-  await new Promise((resolve) => probe.close(resolve))
-
-  const base = `http://127.0.0.1:${port}/api`
   const tag = randomUUID()
   const emails = ['admin', 'owner', 'other'].map((role) => role + '-' + tag + '@example.test')
   const password = randomBytes(20).toString('hex')
@@ -42,37 +34,27 @@ test('private uploads validate images and enforce publication, associations, and
   let adminId
   let backend
 
-  async function start() {
-    backend = spawn(process.execPath, ['backend/dist/index.js'], {
-      env: { ...process.env, BACKEND_HOST: '127.0.0.1', BACKEND_PORT: String(port) },
-      stdio: 'ignore',
-    })
-    for (let attempt = 0; attempt < 30; attempt++) {
-      if (backend.exitCode !== null) throw Error('Backend exited')
-      if ((await fetch(base + '/health').catch(() => null))?.ok) return
-      await delay(150)
-    }
-    throw Error('Backend health unavailable')
+  async function start(env = process.env) {
+    backend = await startPhotoBackend(env)
   }
 
   async function stop() {
-    if (backend?.exitCode !== null) return
-    const exit = once(backend, 'exit')
-    backend.kill()
-    await exit
+    if (!backend) return
+    await backend.stop()
     backend = undefined
   }
 
   function request(path, { method = 'GET', data, cookie, requestOrigin = origin, signal } = {}) {
     const multipart = data instanceof FormData
-    return fixtureFetch(base + path, {
+    const current = backend
+    return fixtureFetch(current.base + path, {
       method, signal, headers: {
         Origin: requestOrigin,
         ...(cookie ? { Cookie: cookie } : {}),
         ...(data && !multipart ? { 'Content-Type': 'application/json' } : {}),
       },
       body: multipart ? data : data ? JSON.stringify(data) : undefined,
-    })
+    }, (url, options) => photoBackendFetch(current, url, options))
   }
 
   async function signIn(path, data, status) {
@@ -95,7 +77,27 @@ test('private uploads validate images and enforce publication, associations, and
       data: { fullName: 'Fictional Admin', email: emails[0], role: 'ADMIN', passwordHash: await hashPassword(password) },
       select: { id: true },
     }))
-    await start()
+    // A competing listener cannot supply readiness or steal the test's bound port.
+    // The backend gets its port directly from the OS and identifies each response.
+    let competingHits = 0
+    const competing = createServer((_req, res) => {
+      competingHits++
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end('{"status":"ok","database":"connected"}')
+    })
+    competing.listen(0, '127.0.0.1')
+    await once(competing, 'listening')
+    const competingPort = competing.address().port
+    try {
+      await assert.rejects(startPhotoBackend({ ...process.env, BACKEND_PORT: 'invalid' }), /Test photo backend .*before binding|failed to start/)
+      await start({ ...process.env, BACKEND_PORT: String(competingPort) })
+      assert.notEqual(backend.port, competingPort)
+      assert.equal(competingHits, 0)
+      await assert.rejects(waitForPhotoReadiness(backend.child, { port: competingPort, instance: backend.instance }), /readiness identity mismatch/)
+      assert.equal(competingHits, 1)
+    } finally {
+      await new Promise(resolve => competing.close(resolve))
+    }
     const admin = await signIn('login', { email: emails[0], password }, 200)
     const owner = await signIn('register', { fullName: 'Fictional Owner', email: emails[1], password }, 201)
     const other = await signIn('register', { fullName: 'Fictional Other', email: emails[2], password }, 201)
@@ -179,7 +181,9 @@ test('private uploads validate images and enforce publication, associations, and
     assert.equal((await request(content, { cookie: other })).status, 404)
     assert.equal((await request('/account/photos/..%2f..%2fdata/content', { cookie: owner })).status, 400)
 
+    const previousBackend = backend
     await stop()
+    await assert.rejects(waitForPhotoReadiness(previousBackend.child, previousBackend), /exited before readiness/)
     await start()
     const visible = await (await request('/account/photos', { cookie: owner })).json()
     assert.equal(visible.length, 1)

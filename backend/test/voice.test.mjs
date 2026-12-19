@@ -1,6 +1,7 @@
 import { fixtureFetch, configureMockAccountEmail } from './helpers/registration-client.mjs'
 import { verifiedPatient } from './helpers/verified-patient.mjs'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import test from 'node:test'
@@ -46,6 +47,18 @@ test('admin dictation validates audio, gates providers and saves only explicit m
   const { environment } = await import('../dist/config/environment.js')
   const { hashPassword } = await import('../dist/services/auth.js')
   const { configuredSpeechProvider } = await import('../dist/services/voice-transcription.js')
+  const { audioToolsAvailable } = await import('../dist/services/voice-audio.js')
+  // Establish the real decoder prerequisite before account/HTTP fixture work.
+  // If it fails, report follow-up diagnostics without retrying the assertion.
+  if (!audioToolsAvailable()) {
+    const diagnostics = [['FFmpeg', environment.VOICE_FFMPEG_PATH], ['FFprobe', environment.VOICE_FFPROBE_PATH]].map(([name, executable]) => {
+      const result = spawnSync(executable, ['-version'], {
+        env: { PATH: process.env.PATH, LC_ALL: 'C' }, timeout: 1_000, stdio: 'ignore',
+      })
+      return `${name}: ${result.error?.code ?? result.signal ?? result.status}`
+    })
+    assert.fail(`Initial application audio-tool probe failed; follow-up diagnostics: ${diagnostics.join(', ')}`)
+  }
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const base = `http://127.0.0.1:${server.address().port}/api`

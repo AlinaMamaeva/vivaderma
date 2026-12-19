@@ -19,6 +19,7 @@
     "api:legacy": "node --env-file-if-exists=.env.server server/index.mjs",
     "db:seed-admin": "node backend/dist/scripts/seed-admin.js",
     "backend:test:auth": "node --test backend/test/auth.test.mjs",
+    "backend:test:functional": "node backend/test/run-functional.mjs",
     "backend:test:admin": "node --test backend/test/admin.test.mjs",
     "backend:test:patients": "node --test backend/test/patients.test.mjs",
     "backend:test:clinical": "node --test backend/test/clinical.test.mjs",
