@@ -5,6 +5,7 @@ import type { Prisma } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/errors.js'
 import type { OrderSubmission } from '../schemas/orders.js'
 import type { CartOwner } from './cart.js'
+import { claimFinancialDispatch, financialDispatchState, flagFinancialReview } from './financial-dispatch.js'
 import { confirmPaidOrder, createOrder, findExistingCheckout, guestAccess, lockOrder, prepareStripeReview, releaseReservations, transitionOrder } from './orders.js'
 
 const second = 1000
@@ -68,11 +69,16 @@ async function observeSession(payment: PaymentWithOrder, session: Stripe.Checkou
   })
 }
 
-export async function closeStripeReservation(payment: PaymentWithOrder, reason: string, adminId?: string, expired = true) {
+export async function closeStripeReservation(payment: PaymentWithOrder, reason: string, adminId?: string, expired = true, requireUnsent = false) {
   await prisma.$transaction(async (tx) => {
     const order = await lockOrder(tx, payment.orderId)
     if (order.paymentStatus === 'PAID' || order.paymentStatus === 'REFUNDED') throw new HttpError(409, 'ALREADY_PAID', 'This order has already been paid.')
     if (order.status !== 'PENDING_PAYMENT') return
+    if (requireUnsent) {
+      const current = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } })
+      if (current.state !== 'CREATING' || current.stripeSessionId || current.stripeIntentId || current.needsReview
+        || await financialDispatchState(tx, payment.id, 'checkout') !== 'unsent') return
+    }
     await releaseReservations(tx, order.id)
     await tx.payment.update({ where: { id: payment.id }, data: { state: 'EXPIRED', sessionUrl: null, needsReview: false } })
     await recordPaymentEvent(tx, payment.id, expired ? 'expired' : 'cancelled', expired ? 'SESSION_EXPIRED' : 'SESSION_CANCELLED')
@@ -85,6 +91,14 @@ export type ReconciliationGuard = () => Promise<void>
 export async function postStripeTaxSale(payment: PaymentWithOrder, assertHeld?: ReconciliationGuard) {
   if (payment.stripeTaxSaleId || payment.state !== 'PAID') return
   verifyMode(payment)
+  await assertHeld?.()
+  if (!await claimFinancialDispatch(prisma, payment.id, 'tax-sale')) {
+    const current = await loadPayment(payment.orderId)
+    if (!current?.stripeTaxSaleId && await financialDispatchState(prisma, payment.id, 'tax-sale') === 'unknown') {
+      await flagFinancialReview(payment.id, 'tax-sale')
+    }
+    return
+  }
   await assertHeld?.()
   const sale = await stripeClient().tax.transactions.createFromCalculation({
     calculation: payment.stripeTaxId, reference: payment.orderId,
@@ -190,15 +204,17 @@ function createSession(payment: PaymentWithOrder) {
 }
 
 async function discoverSession(payment: PaymentWithOrder, assertHeld?: ReconciliationGuard) {
-  // Only use a complete provider scan after the latest possible session has expired.
-  // A failed scan leaves the reservation intact.
+  // Discover an accepted request whose response was lost. Absence is not
+  // evidence that a dispatched request was rejected.
   let found: Stripe.Checkout.Session | undefined
+  let scanned = 0
   await assertHeld?.()
   for await (const session of stripeClient().checkout.sessions.list({
     created: { gte: Math.floor(payment.createdAt.getTime() / second) - 300, lte: Math.floor(payment.expiresAt.getTime() / second) + 300 },
     limit: 100,
   })) {
     await assertHeld?.()
+    if (++scanned > 500) throw new Error('Stripe session discovery exceeded the reconciliation scan limit.')
     if (session.metadata?.orderId !== payment.orderId) continue
     if (found && found.id !== session.id) {
       await markReview(payment, 'multiple-sessions')
@@ -219,12 +235,28 @@ export async function resumeStripeSession(payment: PaymentWithOrder, allowCreati
   if (payment.stripeSessionId) {
     await assertHeld?.()
     session = await stripeClient().checkout.sessions.retrieve(payment.stripeSessionId)
-  } else if (allowCreation && Date.now() + createMargin < payment.expiresAt.getTime() && !payment.needsReview) {
-    await assertHeld?.()
-    session = await createSession(payment)
-  } else if (Date.now() >= payment.expiresAt.getTime() + 5 * minute) {
-    session = await discoverSession(payment, assertHeld)
-    if (!session && !payment.needsReview) await closeStripeReservation(payment, 'Stripe session was not created before the deadline')
+  } else {
+    const claimed = allowCreation && await prisma.$transaction(async tx => {
+      const order = await lockOrder(tx, payment.orderId)
+      const current = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } })
+      if (order.status !== 'PENDING_PAYMENT' || current.state !== 'CREATING' || current.stripeSessionId || current.stripeIntentId || current.needsReview
+        || Date.now() + createMargin >= current.expiresAt.getTime()) return false
+      return claimFinancialDispatch(tx, payment.id, 'checkout')
+    })
+    if (claimed) {
+      await assertHeld?.()
+      session = await createSession(payment)
+    } else {
+      const dispatch = payment.state !== 'CREATING' || payment.stripeIntentId ? 'unknown' : await financialDispatchState(prisma, payment.id, 'checkout')
+      const pastDeadline = Date.now() >= payment.expiresAt.getTime() + 5 * minute
+      if (dispatch === 'unsent' && pastDeadline && !payment.needsReview) {
+        await assertHeld?.()
+        await closeStripeReservation(payment, 'Stripe session was not dispatched before the deadline', undefined, true, true)
+      } else if (dispatch !== 'unsent') {
+        session = await discoverSession(payment, assertHeld)
+        if (!session && pastDeadline) await flagFinancialReview(payment.id, 'checkout')
+      }
+    }
   }
   if (session?.status === 'open' && Date.now() > payment.expiresAt.getTime()) {
     if (!matchesSession(payment, session)) {
@@ -260,7 +292,7 @@ export async function startStripeCheckout(owner: CartOwner, input: OrderSubmissi
     const url = await resumeStripeSession(payment, true)
     return { id, url, guestToken: guestAccess(owner, id) }
   } catch {
-    // The order and original request are durable; retry with the same operation key or resume from the status page.
+    // The durable dispatch can be reconciled from the status page without another create request.
     return { id, url: null, guestToken: guestAccess(owner, id) }
   }
 }

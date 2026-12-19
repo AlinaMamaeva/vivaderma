@@ -23,8 +23,29 @@ export function stripeConfiguration() {
   }
 }
 
+// Stripe 23.3.0 retries a closed socket once even with maxNetworkRetries: 0.
+// For writes, surface that ambiguous outcome to our durable reconciliation
+// instead. Keep the original transport error as the cause for diagnostics.
+export function createStripeHttpClient(): ReturnType<typeof Stripe.createNodeHttpClient> {
+  const transport = Stripe.createNodeHttpClient()
+  return {
+    getClientName: () => transport.getClientName(),
+    async makeRequest(host, port, path, method, headers, requestData, protocol, timeout) {
+      try {
+        return await transport.makeRequest(host, port, path, method, headers, requestData, protocol, timeout)
+      } catch (error) {
+        if (method !== 'GET' && method !== 'HEAD' && error instanceof Error && 'code' in error
+          && (error.code === 'ECONNRESET' || error.code === 'EPIPE')) {
+          throw new Error('Stripe write connection closed; outcome unresolved.', { cause: error })
+        }
+        throw error
+      }
+    },
+  }
+}
+
 let client: Stripe | undefined
 export function stripeClient() {
   if (!stripeConfiguration().configured) throw new HttpError(503, 'STRIPE_UNAVAILABLE', 'Payments are temporarily unavailable.')
-  return client ??= new Stripe(environment.STRIPE_SECRET_KEY!, { maxNetworkRetries: 1, timeout: 8_000 })
+  return client ??= new Stripe(environment.STRIPE_SECRET_KEY!, { maxNetworkRetries: 0, timeout: 8_000, httpClient: createStripeHttpClient() })
 }

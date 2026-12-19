@@ -9,6 +9,7 @@ import { HttpError } from '../middleware/errors.js'
 import type { CheckoutDraft, OrderFilters, OrderSubmission, OrderTransition } from '../schemas/orders.js'
 import { cartAvailable, lockCart, whereCartOwner, type CartOwner } from './cart.js'
 import { lockProducts, reservedStock, setStock } from './inventory.js'
+import { financialDispatchReady } from './financial-dispatch.js'
 import { developmentCheckout, shippingSettings, taxFor } from './shipping.js'
 
 function digest(input: string) {
@@ -209,7 +210,7 @@ export async function createOrder(owner: CartOwner, input: OrderSubmission,
           { productId, sku, name, quantity, unitPriceCents, lineTotalCents, cartLineVersion }
         )) },
         payment: stripe ? { create: { stripeTaxId: stripe.tax.id, live: stripe.live, frontendOrigin: stripe.origin,
-          amountCents: current.totalCents, expiresAt } } : undefined,
+          amountCents: current.totalCents, expiresAt, events: { create: financialDispatchReady('checkout') } } } : undefined,
         reservations: { create: current.items.map(({ productId, quantity }) => ({ productId, quantity, expiresAt, stripeHold: !!stripe })) },
         history: { create: { status: 'PENDING_PAYMENT', payment: 'UNPAID', reason: 'Order submitted and stock reserved' } },
       },
@@ -273,7 +274,7 @@ export async function confirmPaidOrder(id: string, adminId?: string, stripe?: {
     await tx.order.update({ where: { id }, data: { activeCartId: null } })
     if (stripe && payment) await tx.payment.update({ where: { id: payment.id }, data: {
       state: 'PAID', stripeSessionId: stripe.sessionId, stripeIntentId: stripe.intentId, paidAt: stripe.paidAt,
-      needsReview: false, sessionUrl: null,
+      needsReview: false, sessionUrl: null, events: { create: financialDispatchReady('tax-sale') },
     } })
     await transitionOrder(tx, order, 'CONFIRMED', adminId ? 'Development payment simulation' : 'Payment confirmed', adminId, { paid: true })
   })
