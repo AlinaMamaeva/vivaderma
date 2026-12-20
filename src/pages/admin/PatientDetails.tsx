@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext'
 import { getMessagingPatient, messagesKey } from '../../services/api/messaging'
 import { AdminFeedback, displayReceived, displayTime, Pagination, rowsPerPage, StatusBadge } from './AdminUi'
 import { AdminSkincarePlans, AdminTreatmentHistory } from './ClinicalSections'
-import { ArrowLeft, Pencil, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MessageCircle, Pencil, X } from 'lucide-react'
 import type { PatientProfile } from '../../types/patients'
 import { useModalDialog } from '../../hooks/useModalDialog'
 import { InitialsAvatar, PatientAccountBadge } from './AdminWorkspace'
@@ -70,7 +70,7 @@ function LinkedAppointments({ id }: { id: string }) {
   )
 }
 
-function MessagePatient({ patientId }: { patientId: string }) {
+function MessagePatient({ patientId, overview = false }: { patientId: string; overview?: boolean }) {
   const { user } = useAuth()
   const status = useQuery({
     queryKey: [...messagesKey, user?.id, 'patient', patientId],
@@ -79,10 +79,19 @@ function MessagePatient({ patientId }: { patientId: string }) {
   const patient = status.data
   if (!patient) return <AdminFeedback loading={status.isPending} error={status.error} retry={() => void status.refetch()} />
   const path = patient.conversationId ? `/admin/patient-messages/${patient.conversationId}` : `/admin/patient-messages?patient=${patientId}`
-  return <>
-    {!patient.eligible && <p>Messaging is unavailable until {patient.hasAccount ? 'the linked account is securely verified' : 'a patient account is securely linked and verified'}.</p>}
-    {patient.hasAccount && (patient.eligible || user?.staffRole === 'OWNER') && <Link to={path}>{patient.eligible ? 'Message Patient' : 'Verify messaging account'}</Link>}
-  </>
+  const action = patient.hasAccount && (patient.eligible || user?.staffRole === 'OWNER') && <Link className={workspace.messageButton} to={path}>
+    {patient.eligible ? (overview ? 'Message Patient' : 'Open conversation') : 'Verify messaging account'}<ArrowRight size={16} aria-hidden="true" />
+  </Link>
+  const unavailable = !patient.eligible && <p>Messaging is unavailable until {patient.hasAccount ? 'the linked account is securely verified' : 'a patient account is securely linked and verified'}.</p>
+  if (overview) return <div className={workspace.summaryCommunication}>{unavailable}{action}</div>
+  return <section className={workspace.communicationCard} aria-label="Private patient communication">
+    <span className={workspace.communicationIcon}><MessageCircle size={26} strokeWidth={1.65} aria-hidden="true" /></span>
+    <div className={workspace.communicationContent}>
+      <h3>Private conversation</h3>
+      {patient.eligible ? <p>Open this patient’s private messaging workspace.</p> : unavailable}
+      {action}
+    </div>
+  </section>
 }
 
 function EditProfile({ profile, onClose }: { profile: PatientProfile; onClose: () => void }) {
@@ -119,10 +128,13 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
       <section className={workspace.summaryCard}>
         <h3>Profile information</h3>
         <dl>
-          <div><dt>Patient ID</dt><dd>{profile.id}</dd></div>
+          <div><dt>Email address</dt><dd>{profile.email || 'Not provided'}</dd></div>
+          <div><dt>Phone number</dt><dd>{profile.phone || 'Not provided'}</dd></div>
+          <div><dt>Account status</dt><dd><PatientAccountBadge registered={profile.hasAccount} /></dd></div>
           <div><dt>Profile created</dt><dd>{displayReceived(profile.createdAt)}</dd></div>
+          <div><dt>Last updated</dt><dd>{displayReceived(profile.updatedAt)}</dd></div>
         </dl>
-        <MessagePatient patientId={profile.id} />
+        <MessagePatient patientId={profile.id} overview />
       </section>
       <section className={workspace.summaryCard}>
         <h3>Upcoming appointments</h3>
@@ -130,7 +142,7 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
           <strong>{item.treatmentName}</strong><span>{displayTime(item.startsAt, query.data.timeZone, true)}</span>
           <StatusBadge status={item.status} />
         </li>)}</ul> : <p>No upcoming appointments.</p>)}
-        <Link to={base + '/appointments'}>View appointments</Link>
+        <Link className={workspace.summaryLink} to={base + '/appointments'}>View appointments<ArrowRight size={15} aria-hidden="true" /></Link>
       </section>
       <section className={workspace.summaryCard}>
         <h3>Active skincare plan</h3>
@@ -138,7 +150,7 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
           <strong>{query.data.activePlan.title}</strong>
           {query.data.activePlan.publishedAt && <p>Published {displayReceived(query.data.activePlan.publishedAt)}</p>}
         </> : <p>No active skincare plan.</p>)}
-        <Link to={base + '/skincare-plan'}>View skincare plans</Link>
+        <Link className={workspace.summaryLink} to={base + '/skincare-plan'}>View skincare plans<ArrowRight size={15} aria-hidden="true" /></Link>
       </section>
     </div>
   </>

@@ -114,7 +114,7 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
       </div>
     </div>
     {filtered.length === 0 && <div className={history.empty}><h3>No matching photos</h3><p>Try a different angle or date range.</p></div>}
-    <ol className={styles.grid} aria-label="Skin progress photos, newest first">
+    <ol className={`${styles.grid}${patientId ? ` ${styles.adminGrid}` : ''}`} aria-label="Skin progress photos, newest first">
       {filtered.map((photo) => {
         const chosen = choices.some(({ id }) => id === photo.id)
         return <li key={photo.id} className={styles.tile} data-selected={chosen}>
@@ -123,8 +123,8 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
           <div className={styles.cardContent}>
             <div className={styles.badges}>
               <span className={styles.badge} data-label={photo.type}>{photoTypes[photo.type]}</span>
-              {patientId && <span className={styles.badge} data-label={photo.source}>{photo.source === 'PATIENT' ? 'Patient Submitted' : 'Clinic Photo'}</span>}
               {patientId && <span className={styles.badge} data-label={photo.status}>{photo.status === 'DRAFT' ? 'Draft' : 'Published'}</span>}
+              {patientId && <span className={styles.badge} data-label={photo.source}>{photo.source === 'PATIENT' ? 'Patient Submitted' : 'Clinic Photo'}</span>}
             </div>
             <h3><CalendarDays size={16} aria-hidden="true" /><time dateTime={photo.photoDate}>{clinicalDate(photo.photoDate)}</time></h3>
             <p className={styles.angle}><ScanLine size={16} aria-hidden="true" />{photoAngles[photo.angle]}</p>
@@ -136,7 +136,7 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
                   aria-label={`Select for comparison: ${photoLabel(photo)}`} onChange={() => togglePhoto(photo.id)} />
                 Select for comparison
               </label>
-              {publish && photo.status === 'DRAFT' && <button className={actions.secondary} type="button" disabled={publishing}
+              {publish && photo.status === 'DRAFT' && <button className={`${actions.secondary} ${styles.publishButton}`} type="button" disabled={publishing}
                 onClick={() => publish(photo)}>Publish Photo</button>}
             </div>
           </div>
