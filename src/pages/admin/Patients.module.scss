@@ -97,11 +97,11 @@
 }
 
 .profileTabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  flex-wrap: wrap;
 
   a {
     flex: 0 0 auto;
+    white-space: nowrap;
     color: var(--admin-muted);
     text-decoration: none;
     padding: 0.65rem 0.15rem;
@@ -114,6 +114,7 @@
 }
 
 .detailSection {
+  container: patient-detail / inline-size;
   padding: clamp(0.85rem, 2.5vw, 1.35rem);
 
   > h2 { margin: 0 0 1rem; font: 400 1.72rem / 1.15 var(--font-serif); }
@@ -121,29 +122,77 @@
 
 .overviewGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
   align-items: stretch;
-  gap: 0.75rem;
+  gap: 1rem;
+}
+
+@container patient-detail (min-width: 29rem) and (max-width: 45.5rem) {
+  .overviewGrid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .summaryCard:first-child { grid-row: span 2; }
 }
 
 .summaryCard {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.85rem;
+  gap: 0.85rem;
+  padding: clamp(.9rem, 2vw, 1.2rem);
   border: 1px solid var(--admin-border);
-  border-radius: 0.55rem;
+  border-radius: 0.7rem;
   background: #fff;
   overflow-wrap: anywhere;
 
-  h3 { margin: 0; font: 400 1.2rem / 1.18 var(--font-serif); }
+  h3 { margin: 0; font: 400 1.4rem / 1.18 var(--font-serif); }
   dl, dd, p, ul { margin: 0; }
   ul { list-style: none; padding: 0; }
-  ul li, dl > div { display: grid; align-items: start; justify-items: start; gap: 0.22rem; padding: 0.45rem 0; }
+  ul li, dl > div { display: grid; align-items: start; justify-items: start; gap: 0.28rem; padding: 0.55rem 0; }
   ul li + li, dl > div + div { border-top: 1px solid var(--admin-border); }
   dt, ul li > span:not(:last-child), p { font-size: 0.83rem; color: var(--admin-muted); }
-  a { margin-top: auto; color: var(--admin-taupe); text-underline-offset: 0.18em; }
+  dd { color: var(--admin-ink); font-size: .93rem; }
+}
+
+.summaryCommunication { display: grid; gap: .6rem; margin-top: auto; }
+.messageButton, .summaryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 2.75rem;
+  padding: .55rem .8rem;
+  border: 1px solid var(--admin-taupe);
+  border-radius: .5rem;
+  background: var(--admin-taupe);
+  color: white;
+  font-size: .88rem;
+  font-weight: 650;
+  text-decoration: none;
+  svg { flex-shrink: 0; }
+  &:hover { background: #494035; border-color: #494035; }
+}
+.summaryLink { margin-top: auto; border-color: var(--admin-border); background: #faf8f5; color: var(--admin-taupe);
+  &:hover { background: #eee8e0; border-color: #d6ccbf; }
+}
+.communicationCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(.8rem, 2vw, 1.2rem);
+  max-width: 36rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: #faf8f5;
+  border: 1px solid var(--admin-border);
+  border-radius: .75rem;
+}
+.communicationIcon { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: .75rem; background: #eee7dc; color: var(--admin-taupe); }
+.communicationContent { display: grid; justify-items: start; gap: .65rem; min-width: 0;
+  h3 { margin: 0; font: 400 1.55rem / 1.2 var(--font-serif); }
+  p { margin: 0; color: var(--admin-muted); font-size: .93rem; line-height: 1.5; }
+  .messageButton { margin-top: .2rem; }
+}
+@media (max-width: 30rem) {
+  .communicationCard { grid-template-columns: minmax(0, 1fr); }
+  .communicationContent .messageButton { width: 100%; }
 }
 
 .createCard {
