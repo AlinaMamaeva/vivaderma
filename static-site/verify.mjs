@@ -12,7 +12,7 @@ for(const p of paths){
    assert((await readFile(root+'/'+p)).equals(await readFile('public/'+p)))
    continue
  }
- assert(/^(404\.html|((about|about-angura|acne-program|contact|our-partners|treatments|shop(\/[a-z0-9-]+)?|website-information|diplomas|cart|checkout)\/)?index\.html|media\/[0-9a-f]{64}\.webp|assets\/[\w.-]+-[\w-]{8}\.(js|css|png|jpe?g|webp|svg|woff2?))$/.test(p))
+ assert(/^(404\.html|((about|about-angura|acne-program|contact|our-partners|treatments|shop(\/[a-z0-9-]+)?|website-information|diplomas|cart|checkout|privacy-policy|terms-and-conditions)\/)?index\.html|media\/[0-9a-f]{64}\.webp|assets\/[\w.-]+-[\w-]{8}\.(js|css|png|jpe?g|webp|svg|woff2?))$/.test(p))
  if(/\.(js|css|html)$/.test(p)){
   const s=await readFile(root+'/'+p,'utf8')
   assert(!/postgres(ql)?:\/\/|BEGIN .*PRIVATE KEY|DATABASE_URL|ADMIN_MFA_KEY|OPERATIONS_TOKEN|sk_(live|test)_|Draft for Angura|PolicyDrafts-|Fictional cleanser|\/api\/(auth|admin|account|checkout|payments|appointments|operations|site-mode)|sourceMappingURL=/.test(s))

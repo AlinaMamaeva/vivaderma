@@ -23,6 +23,7 @@ try {
   }
   const adapter=resolve('static-site/public.js')
   await build({configFile:false,envDir:false,mode:'production',publicDir:false,
+    define:{'import.meta.env.STATIC_INFORMATIONAL':'true'},
     build:{emptyOutDir:true,outDir:work+'/input/dist',sourcemap:false},plugins:[react(),{
       name:'public-files-only',enforce:'pre',
       transformIndexHtml:{order:'pre',handler:html=>html.replace('/src/main.tsx','/static-site/main.jsx')},
@@ -48,7 +49,7 @@ try {
   const root=work+'/pack/web'
   const html=await readFile(root+'/index.html')
   assert(!html.includes('/src/'))
-  for(const route of ['about','about-angura','acne-program','contact','our-partners','treatments','shop','website-information','diplomas','cart','checkout',...products.map(p=>'shop/'+p.slug)]){
+  for(const route of ['about','about-angura','acne-program','contact','our-partners','treatments','shop','website-information','diplomas','cart','checkout','privacy-policy','terms-and-conditions',...products.map(p=>'shop/'+p.slug)]){
     await mkdir(root+'/'+route,{recursive:true})
     await writeFile(root+'/'+route+'/index.html',html,{flag:'wx'})
   }

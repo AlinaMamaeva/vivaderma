@@ -28,8 +28,8 @@ def read(path,expected=200):
   return elapsed
  finally:c.close()
 try:
- for p in ['.env','api/site-mode','api/auth/me','api/treatments','api/appointments','api/orders','api/payments','api/operations/health','admin','account','book-appointment','login','catalogue/public.json','privacy-policy','terms-and-conditions','shipping-policy','refund-return-policy','appointment-cancellation-policy']:read('/'+p,404)
- print('18 excluded paths passed')
+ for p in ['.env','api/site-mode','api/auth/me','api/treatments','api/appointments','api/orders','api/payments','api/operations/health','admin','account','book-appointment','login','catalogue/public.json','shipping-policy','refund-return-policy','appointment-cancellation-policy']:read('/'+p,404)
+ print('16 excluded paths passed')
  if sys.argv[2]=='browser':
   subprocess.run(['node','static-site/browser.mjs',str(port),root.name],check=True)
  else:

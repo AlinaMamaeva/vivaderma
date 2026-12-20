@@ -23,7 +23,7 @@ try {
    p.on('console',m=>{if(/content security policy|refused to/i.test(m.text()))errors.push(m.text().slice(0,140))})
    p.on('response',r=>{if(r.status()>=400&&r.request().resourceType()!=='document')errors.push(new URL(r.url()).pathname)})
    const pages=fixture?[['/shop','Fictional cleanser 1'],['/shop/fictional-cleanser-1','Fictional cleanser 1'],['/treatments','All Treatments']]:
-   [['/','Skincare with a Personal Touch'],['/about','Hi, I’m Angura.'],['/about-angura','Hi, I’m Angura.'],['/diplomas','Diplomas & Certificates'],['/our-partners','Our Partners'],['/contact','Contact Us'],['/website-information','Website information'],['/treatments','All Treatments'],['/acne-program','Acne Program'],['/shop','No products available yet'],['/cart','Online purchasing is unavailable'],['/checkout','Online purchasing is unavailable'],['/account','Page unavailable',404],['/admin','Page unavailable',404],['/privacy-policy','Page unavailable',404]]
+   [['/','Skincare with a Personal Touch'],['/about','Hi, I’m Angura.'],['/about-angura','Hi, I’m Angura.'],['/diplomas','Diplomas & Certificates'],['/our-partners','Our Partners'],['/contact','Contact Us'],['/website-information','Website information'],['/treatments','All Treatments'],['/acne-program','Acne Program'],['/shop','No products available yet'],['/cart','Online purchasing is unavailable'],['/checkout','Online purchasing is unavailable'],['/account','Page unavailable',404],['/admin','Page unavailable',404],['/privacy-policy','Privacy Policy'],['/terms-and-conditions','Terms and Conditions']]
    for(const [path,title,status=200] of pages){
     const res=await p.goto(origin+path)
     assert.equal(res.status(),status,path)
@@ -54,6 +54,11 @@ try {
     }
     assert.equal(await p.locator('form,input[type=password],iframe,button:has-text("Add to cart")').count(),0,path)
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' overflow '+width)
+    assert.deepEqual(await p.locator('footer nav[aria-label="Legal"] a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),['/privacy-policy','/terms-and-conditions'])
+    if(path==='/privacy-policy'||path==='/terms-and-conditions') {
+      assert.equal(await p.locator('main a[href^="mailto:"]').count(),1)
+      assert.equal(await p.locator('main').getByText(/draft|unconfirmed|pending approval/i).count(),0)
+    }
     assert.deepEqual(errors,[])
    }
    console.log(process.argv[3],width,pages.length,'routes pass')
