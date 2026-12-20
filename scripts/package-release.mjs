@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const project = fileURLToPath(new URL('../', import.meta.url))
-const publicFiles = [
+export const publicFiles = [
   'favicon.ico', 'diplomas/christine-valmy-2.jpg', 'diplomas/christine-valmy-2.pdf',
   'diplomas/christine-valmy.jpg', 'diplomas/christine-valmy.pdf', 'diplomas/christine-varmy-page-2.jpg',
   'diplomas/christine-varmy.jpg', 'diplomas/christine-varmy.pdf', 'diplomas/sihual.jpg',
@@ -40,7 +40,7 @@ async function copyRuntime(source, target) {
   }
 }
 
-export async function packageRelease(root, output) {
+export async function packageRelease(root, output, { webOnly = false } = {}) {
   root = await realpath(root)
   if (!isAbsolute(output)) throw new Error('Supply an absolute output directory outside the checkout.')
   output = resolve(output)
@@ -81,6 +81,7 @@ export async function packageRelease(root, output) {
       }
       await copy(source, join(web, 'assets', name))
     }
+    if (webOnly) return
     await directory(join(root, 'backend'))
     await directory(backend)
     for (const name of runtimeFiles) await copy(join(backend, name), join(api, 'backend', 'dist', name))

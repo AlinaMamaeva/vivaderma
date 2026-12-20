@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "treatments": [
+    {
+      "id": "pore-clearing",
+      "name": "Pore-Clearing Facial",
+      "duration": 60,
+      "priceCents": null,
+      "summary": "A focused facial for clogged pores, blackheads, and visible congestion.",
+      "details": "I start with a brief skin assessment, then cleanse and prep your skin for careful manual extractions where appropriate. I finish with a calming mask, moisturizer, and sun protection, and share simple aftercare guidance.",
+      "displayOrder": 0,
+      "category": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "name": "Facials",
+        "acneProgram": false
+      },
+      "image": null
+    },
+    {
+      "id": "customized",
+      "name": "Customized Facial",
+      "duration": 60,
+      "priceCents": 18000,
+      "summary": "A personalized facial for skin that feels dry or sensitive or looks dull.",
+      "details": "We start by discussing your current routine and how your skin has been feeling. I select each step based on what your skin needs that day, including gentle exfoliation when appropriate and a mask suited to your skin. I finish with moisturizer and sun protection and share home care recommendations.",
+      "displayOrder": 10,
+      "category": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "name": "Facials",
+        "acneProgram": false
+      },
+      "image": null
+    },
+    {
+      "id": "in-person-acne",
+      "name": "In-Person Acne Consultation & Facial",
+      "duration": 75,
+      "priceCents": 20000,
+      "summary": "An in-person consultation and customized facial with manual extractions when appropriate.",
+      "details": "We’ll review your breakout history, current skincare routine, and products you’ve tried. I’ll assess your skin and tailor the facial to your needs. Your visit includes gentle cleansing, manual extractions where appropriate, and a calming mask. We’ll finish with personalized home care and aftercare recommendations.",
+      "displayOrder": 20,
+      "category": {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "name": "Acne Program",
+        "acneProgram": true
+      },
+      "image": null
+    },
+    {
+      "id": "virtual-acne",
+      "name": "Virtual Acne Consultation",
+      "duration": 30,
+      "priceCents": 5000,
+      "summary": "A one-on-one video consultation to review your breakouts and get personalized skincare guidance.",
+      "details": "We’ll discuss your skin history and look at the products you currently use. I’ll help you decide what to keep, where to simplify, and how to build a practical home care routine for acne-prone skin. You’ll leave with clear next steps.",
+      "displayOrder": 30,
+      "category": {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "name": "Acne Program",
+        "acneProgram": true
+      },
+      "image": null
+    }
+  ],
+  "products": []
+}
