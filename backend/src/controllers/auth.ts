@@ -1,5 +1,5 @@
 import { requestPublicAccountEmail } from '../services/account-intake.js'
-import { enforceRateLimit, ipIdentity } from '../middleware/rate-limit.js'
+import { limitNetwork } from '../middleware/rate-limit.js'
 import { begin, discardChallenge } from '../services/staff.js'
 import { challengeName, challengeCookie } from '../routes/staff.js'
 import type { Request, Response } from 'express'
@@ -72,7 +72,7 @@ export async function logout(req: Request, res: Response) {
     // Only an unauthenticated challenge cancellation needs a network budget.
     // Revoking an authenticated session must remain available when the
     // limiter is exhausted or its storage is temporarily unavailable.
-    if (!session) await enforceRateLimit('logoutIp', ipIdentity(req), res)
+    if (!session) await limitNetwork('logoutIp', req, res)
     await discardChallenge(challenge)
   }
   res.clearCookie(challengeName, authSettings.cookieOptions)
