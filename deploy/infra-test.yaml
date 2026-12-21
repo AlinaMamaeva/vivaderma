@@ -1,13 +1,3 @@
-databases:
-  - name: vivaderma-staff-db
-    databaseName: vd_staff_probe
-    user: vd_probe_operator
-    plan: 0.1c-256mb
-    region: ohio
-    postgresMajorVersion: "17"
-    diskSizeGB: 5
-    storageAutoscalingEnabled: false
-    ipAllowList: []
 services:
   - type: web
     name: vivaderma-staff-check
