@@ -1,0 +1,27 @@
+databases:
+  - name: vivaderma-staff-db
+    databaseName: vd_staff_probe
+    user: vd_probe_operator
+    plan: 0.1c-256mb
+    region: ohio
+    postgresMajorVersion: "17"
+    diskSizeGB: 5
+    storageAutoscalingEnabled: false
+    ipAllowList: []
+services:
+  - type: web
+    name: vivaderma-staff-check
+    region: ohio
+    plan: 0.5c-512mb
+    runtime: docker
+    branch: release/staff-2a
+    autoDeployTrigger: "off"
+    dockerfilePath: ./deploy/Probe.Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: PROBE_DB
+        fromDatabase:
+          name: vivaderma-staff-db
+          property: connectionString
+      - key: VD_RESTRICTED_TEST
+        value: "synthetic-only"

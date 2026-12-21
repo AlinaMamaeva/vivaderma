@@ -32,3 +32,6 @@
 **/.git
 !deploy/staff-audit.sql
 !deploy/start-portal.mjs
+
+!deploy/Probe.Dockerfile
+!deploy/probe-*.mjs
