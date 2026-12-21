@@ -20,7 +20,18 @@ export const environment = result.data
 
 // A public-only deployment must never start with enabled financial, clinical,
 // test-mode or delivery providers. The API router also excludes private routes.
-if (environment.PUBLIC_RELEASE_ONLY === 'true') {
+export const staffPortal = environment.STAFF_PORTAL_ONLY === 'true'
+if (staffPortal) {
+  const secrets = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY]
+  if (environment.PUBLIC_RELEASE_ONLY === 'true' || process.env.PRIVATE_PHOTO_WRITES !== 'paused' ||
+      environment.AUTH_COOKIE_SECURE === 'false' || environment.CORS_ORIGINS.length !== 1 ||
+      !environment.CORS_ORIGINS[0]?.startsWith('https://') ||
+      secrets.some(key => !/^[a-f0-9]{64}$/i.test(key ?? '')) ||
+      new Set(secrets.map(key => key?.toLowerCase())).size !== secrets.length) {
+    throw new Error('Invalid staff portal configuration')
+  }
+}
+if (staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true') {
   const disabledProviders = [environment.SMS_PROVIDER, environment.ACCOUNT_EMAIL_PROVIDER,
     environment.WRITING_PROVIDER, environment.VOICE_PROVIDER].every(provider => provider === 'disabled')
   const disabledFlags = [environment.STRIPE_PAYMENTS_ENABLED, environment.STRIPE_LIVE_PAYMENTS_ENABLED,

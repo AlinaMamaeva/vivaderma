@@ -1,3 +1,4 @@
+import { useStaffPortal } from '../context/ReleaseContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -18,12 +19,13 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const roleLabel = patient ? 'Patient' : 'Administrator'
   const navLabel = patient ? 'Patient navigation' : 'Admin navigation'
   const navId = area + '-navigation'
+  const staffOnly = useStaffPortal()
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const role = user?.staffRole
   const destinations = role === 'CLINICIAN' ? ['appointments','patients','patient-messages','notifications']
     : role === 'RECEPTIONIST' ? ['appointments','messages','callbacks'] : role === 'SHOP_MANAGER' ? ['shop','orders'] : []
-  const allowed = (url: string) => patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2])
+  const allowed = (url: string) => staffOnly ? url === '/admin/security' : patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2])
   const visible = groups.map(group => ({ ...group, items: group.items.filter(item => allowed(item.to)) })).filter(group => group.items.length)
   useEffect(() => {
     if (patient) return
@@ -105,7 +107,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
           {collapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
         </button>
         <div className={styles.headerActions}>
-          <Link to="/" className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</Link>
+          <Link to={staffOnly ? "https://vivadermaclinic.com/" : "/"} className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</Link>
           {allowed('/admin/notifications') && <NotificationBell />}
           {user && <AdminActionMenu label={roleLabel + ' account'} triggerClassName={styles.accountButton}
             trigger={<><InitialsAvatar name={user.fullName} /><span>{user.fullName}</span><ChevronDown size={16} aria-hidden="true" /></>}
@@ -118,7 +120,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
         {error && <p className={styles.error} role="alert">{error}</p>}
       </header>
       <main className={styles.content}>
-        {!patient && <BackToDashboard />}
+        {!staffOnly && !patient && <BackToDashboard />}
         {allowed(pathname) ? <Outlet /> : pathname === '/admin' ? <Navigate replace to={'/admin/' + (destinations[0] ?? 'security')} /> :
           <section role="alert"><h1>Access restricted</h1><p>Your staff role does not include this page.</p><Link to="/admin">Return to your workspace</Link></section>}
       </main>

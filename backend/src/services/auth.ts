@@ -1,3 +1,4 @@
+import { staffPortal } from '../config/environment.js'
 import { currentAccountDigest, digestAction } from './account-email.js'
 import { lockRegistrationEmail } from './account-intake.js'
 import { openFactor } from './staff-crypto.js'
@@ -82,7 +83,7 @@ export async function authenticate(input: z.infer<typeof loginSchema>): Promise<
   dummyHash ??= hashPassword(randomBytes(32).toString('hex'))
   const hash = user?.passwordHash ?? await dummyHash
   const valid = await bcrypt.compare(input.password, hash)
-  if (!user || !valid) {
+  if (!user || !valid || (staffPortal && user.role !== 'ADMIN')) {
     throw new HttpError(401, 'INVALID_CREDENTIALS', 'The email or password is incorrect.')
   }
 
@@ -141,6 +142,7 @@ export async function sessionFromToken(token: string | undefined) {
   })
   if (!row) return null
   const { staff, sessionVersion, ...user } = row.user
+  if (staffPortal && user.role !== 'ADMIN') return null
   if (user.role === 'PATIENT') return row.mfaAt || claims.aud !== authSettings.audience ? null : { id: row.id, user }
   if (claims.aud !== staffAudience || !staff?.active || !staff.secret || row.staffVersion !== sessionVersion || !row.mfaAt || !row.activityAt ||
     Date.now() - +row.activityAt >= 900000 || Date.now() - +row.createdAt >= 28800000) return null

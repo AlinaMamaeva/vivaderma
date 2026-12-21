@@ -24,21 +24,34 @@ apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
-apiRouter.get('/site-mode', (_req, res) => { res.json({ publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
-apiRouter.use('/', publicCatalogRouter)
-apiRouter.use('/shop', publicShopRouter)
+apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
+if (environment.STAFF_PORTAL_ONLY === 'true') {
+  const allowed = new Set([
+    'GET /me', 'GET /security/settings', 'POST /login', 'POST /logout',
+    'POST /staff/verify', 'POST /staff/activity', 'POST /staff/step', 'POST /staff/codes',
+    'POST /security/password', 'DELETE /security/sessions',
+  ])
+  apiRouter.use('/auth', (req, res, next) => {
+    if (allowed.has(req.method + ' ' + req.path) ||
+        (req.method === 'DELETE' && /^\/security\/sessions\/[a-f0-9-]{36}$/i.test(req.path))) return next()
+    res.sendStatus(404)
+  }, authRouter)
+} else {
+  apiRouter.use('/', publicCatalogRouter)
+  apiRouter.use('/shop', publicShopRouter)
 
-if (environment.PUBLIC_RELEASE_ONLY !== 'true') {
-  apiRouter.use('/callbacks', callbacksRouter)
-  apiRouter.use('/contact', contactRouter)
-  apiRouter.use('/appointments', appointmentsRouter)
-  apiRouter.use('/cart', cartRouter)
-  apiRouter.use('/checkout', checkoutRouter)
-  apiRouter.use('/stripe', stripeRouter)
-  apiRouter.use('/orders', rateLimit('protectedIp', ipIdentity), customerOrdersRouter)
-  apiRouter.use('/auth', authRouter)
-  apiRouter.use('/admin', rateLimit('protectedIp', ipIdentity), adminRouter)
-  apiRouter.use('/account', rateLimit('protectedIp', ipIdentity), accountRouter)
-  apiRouter.use('/notifications', rateLimit('protectedIp', ipIdentity), inAppNotificationsRouter)
-  apiRouter.use('/sms/twilio', smsWebhookRouter)
+  if (environment.PUBLIC_RELEASE_ONLY !== 'true') {
+    apiRouter.use('/callbacks', callbacksRouter)
+    apiRouter.use('/contact', contactRouter)
+    apiRouter.use('/appointments', appointmentsRouter)
+    apiRouter.use('/cart', cartRouter)
+    apiRouter.use('/checkout', checkoutRouter)
+    apiRouter.use('/stripe', stripeRouter)
+    apiRouter.use('/orders', rateLimit('protectedIp', ipIdentity), customerOrdersRouter)
+    apiRouter.use('/auth', authRouter)
+    apiRouter.use('/admin', rateLimit('protectedIp', ipIdentity), adminRouter)
+    apiRouter.use('/account', rateLimit('protectedIp', ipIdentity), accountRouter)
+    apiRouter.use('/notifications', rateLimit('protectedIp', ipIdentity), inAppNotificationsRouter)
+    apiRouter.use('/sms/twilio', smsWebhookRouter)
+  }
 }

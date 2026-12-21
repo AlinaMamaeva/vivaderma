@@ -17,7 +17,7 @@ import { closeMonitoringPool } from './operations/queues.js'
 import { closePaymentPool } from './operations/payment-lock.js'
 import { waitForPhotoOperations } from './routes/photos.js'
 
-const publicOnly = environment.PUBLIC_RELEASE_ONLY === 'true'
+const publicOnly = environment.PUBLIC_RELEASE_ONLY === 'true' || environment.STAFF_PORTAL_ONLY === 'true'
 const callback = createCallbackWorker(process.env, fetch, !publicOnly)
 const workers = [
   createPeriodicWorker('payments', 60_000, async () => {

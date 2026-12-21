@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../services/api/client'
 import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 
+const StaffContext = createContext(false)
+export function useStaffPortal() { return useContext(StaffContext) }
+
 const ReleaseContext = createContext(false)
 
 export function usePublicRelease() {
@@ -13,16 +16,16 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const mode = useQuery({
     queryKey: ['site-mode'],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<{ publicOnly: boolean }>('/site-mode', { signal })
+      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean }>('/site-mode', { signal })
       if (typeof data?.publicOnly !== 'boolean') throw new Error('Invalid site mode.')
-      return data.publicOnly
+      return data.publicOnly ? 'public' : data.staffOnly === true ? 'staff' : 'full'
     },
     retry: false, staleTime: Infinity, refetchOnWindowFocus: false,
   })
   // An unavailable or invalid configuration cannot enable private features.
-  const publicOnly = !mode.isSuccess || mode.data !== false
+  const publicOnly = !mode.isSuccess || mode.data === 'public'
   useEffect(() => {
-    if (mode.isSuccess && mode.data === true) clearGuestOrderCodes()
+    if (mode.isSuccess && mode.data === 'public') clearGuestOrderCodes()
     else if (!mode.isPending) pruneGuestOrderCodes()
   }, [mode.isPending, mode.isSuccess, mode.data])
   useEffect(() => {
@@ -34,5 +37,5 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
     return () => channel.close()
   }, [publicOnly])
   if (mode.isPending) return <main role="status">Loading website…</main>
-  return <ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider>
+  return <StaffContext.Provider value={mode.data === 'staff'}><ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider></StaffContext.Provider>
 }

@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
+import { useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -76,6 +77,16 @@ const informationalRoutes = <>
 
 export function App() {
   const publicOnly = usePublicRelease()
+  if (useStaffPortal()) return <Routes>
+    <Route path="/login" element={<AuthPage mode="login" />} />
+    <Route element={<ProtectedRoute role="ADMIN" />}>
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<Navigate replace to="/admin/security" />} />
+        <Route path="security" element={<RouteContent><AccountSecurity /></RouteContent>} />
+      </Route>
+    </Route>
+    <Route path="*" element={<Navigate replace to="/login" />} />
+  </Routes>
   if (publicOnly) return <Routes>
     <Route element={<MainLayout />}>
       {informationalRoutes}
