@@ -1,7 +1,7 @@
 import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
-import { clinicalPreview, bookingPreview, environment } from '../config/environment.js'
+import { photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
 import { inAppNotificationsRouter } from './patient-messaging.js'
 import { accountRouter } from './account.js'
 import { adminRouter } from './admin.js'
@@ -53,6 +53,15 @@ if (clinicalPreview) {
     /^PUT \/account\/routine\/\d{4}-\d{2}-\d{2}\/(feedback|steps\/[a-f0-9-]{36})$/i,
   )
 }
+if (photoPreview) {
+  bookingDetails.push(
+    /^GET \/account\/(photos|photo-submissions)(\/[a-f0-9-]{36}\/content)?$/i,
+    /^POST \/account\/photo-submissions$/i,
+    /^GET \/admin\/patients\/[a-f0-9-]{36}\/(photos|photo-submissions)(\/[a-f0-9-]{36}\/content)?$/i,
+    /^POST \/admin\/patients\/[a-f0-9-]{36}\/photos(\/[a-f0-9-]{36}\/publish)?$/i,
+    /^POST \/admin\/patients\/[a-f0-9-]{36}\/photo-submissions\/[a-f0-9-]{36}\/(review|add-to-timeline)$/i,
+  )
+}
 bookingRouter.use((req, res, next) => {
   const key = req.method + ' ' + req.path
   if (bookingEndpoints.has(key) || bookingDetails.some(pattern => pattern.test(key))) return next()
@@ -71,7 +80,7 @@ apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
-apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
+apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
 if (bookingPreview) {
   apiRouter.use(bookingRouter)
 } else if (environment.STAFF_PORTAL_ONLY === 'true') {

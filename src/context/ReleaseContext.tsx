@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../services/api/client'
 import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 
+const PhotoContext = createContext(false)
+export function usePhotoPreview() { return useContext(PhotoContext) }
+
 const ClinicalContext = createContext(false)
 export function useClinicalPreview() { return useContext(ClinicalContext) }
 
@@ -22,11 +25,14 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const mode = useQuery({
     queryKey: ['site-mode'],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean }>('/site-mode', { signal })
+      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean }>('/site-mode', { signal })
       if (typeof data?.publicOnly !== 'boolean') throw new Error('Invalid site mode.')
+      if (data.photoPreview !== undefined && (data.photoPreview !== true || data.clinicalPreview !== true)) {
+        throw new Error('Invalid site mode.')
+      }
       if (data.clinicalPreview !== undefined) {
         if (data.clinicalPreview !== true || data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
-        return 'clinical'
+        return data.photoPreview ? 'photos' : 'clinical'
       }
       if (data.bookingPreview !== undefined) {
         if (data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
@@ -51,8 +57,11 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
     return () => channel.close()
   }, [publicOnly])
   if (mode.isPending) return <main role="status">Loading website…</main>
-  return <ClinicalContext.Provider value={mode.data === 'clinical'}>
-    <BookingContext.Provider value={mode.data === 'booking' || mode.data === 'clinical'}>
+  const photos = mode.data === 'photos'
+  const clinical = photos || mode.data === 'clinical'
+  return <PhotoContext.Provider value={photos}>
+    <ClinicalContext.Provider value={clinical}>
+    <BookingContext.Provider value={mode.data === 'booking' || clinical}>
     <StaffContext.Provider value={mode.data === 'staff'}><ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider></StaffContext.Provider>
-  </BookingContext.Provider></ClinicalContext.Provider>
+  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider>
 }

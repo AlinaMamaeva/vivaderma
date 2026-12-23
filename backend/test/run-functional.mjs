@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const suites = ['release4', 'release3', 'auth', 'admin', 'patients', 'clinical', 'photos', 'routine', 'management', 'shop', 'cart', 'orders', 'stripe', 'messaging', 'voice', 'sms', 'writing', 'account-security', 'database-driver', 'release-policies']
+const suites = ['release5', 'release4', 'release3', 'auth', 'admin', 'patients', 'clinical', 'photos', 'routine', 'management', 'shop', 'cart', 'orders', 'stripe', 'messaging', 'voice', 'sms', 'writing', 'account-security', 'database-driver', 'release-policies']
 let concurrency = 1
 let seed
 const selected = []
@@ -92,6 +92,8 @@ async function run(suite, url) {
   const child = spawn(process.execPath, [...shuffle, '--test', join(project, 'backend/test', `${suite}.test.mjs`)], {
     cwd, detached: true,
     env: { ...cleanEnv,
+      // Match the parent's temporary root when macOS supplies a per-user TMPDIR.
+      ...(suite === 'release5' ? { TMPDIR: tmpdir() } : {}),
       ...(suite === 'release3' && process.env.RELEASE3_BROWSER === '1' ? { RELEASE3_BROWSER: '1' } : {}),
       DATABASE_URL: databaseUrl, AUTH_TEST_DATABASE_URL: databaseUrl }, stdio: ['ignore', 'pipe', 'pipe'],
   })

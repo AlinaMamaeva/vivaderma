@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
+import { usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -89,6 +89,7 @@ const accessAndBookingRoutes = <>
 export function App() {
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const photos = usePhotoPreview()
   const publicOnly = usePublicRelease()
   if (useStaffPortal()) return <Routes>
     <Route path="/login" element={<AuthPage mode="login" />} />
@@ -106,6 +107,7 @@ export function App() {
         <Route index element={<RouteContent><PatientOverview /></RouteContent>} />
         <Route path="profile" element={<RouteContent><MyProfile /></RouteContent>} />
         <Route path="appointments" element={<RouteContent><MyAppointments /></RouteContent>} />
+        {photos && <Route path="photos" element={<Suspense fallback={<p role="status">Loading photos…</p>}><MyPatientPhotos /></Suspense>} />}
         {clinical && <>
           <Route path="treatment-history" element={<RouteContent><TreatmentHistory /></RouteContent>} />
           <Route path="skincare-routine" element={<RouteContent><MySkincareRoutine /></RouteContent>} />

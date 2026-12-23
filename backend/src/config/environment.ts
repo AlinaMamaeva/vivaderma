@@ -1,3 +1,6 @@
+import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { relative, resolve } from 'node:path'
 import { fatal } from '../logging.js'
 import { config } from 'dotenv'
 import { environmentSchema } from '../schemas/environment.js'
@@ -32,7 +35,18 @@ if (staffPortal) {
   }
 }
 // Local rehearsal only. A production activation requires a separate reviewed mode.
-export const clinicalPreview = environment.RELEASE_4_LOCAL === 'true'
+export const photoPreview = environment.RELEASE_5_LOCAL === 'true'
+export const clinicalPreview = photoPreview || environment.RELEASE_4_LOCAL === 'true'
+if (photoPreview) {
+  // The runner and manual rehearsal both use a new private temporary workspace.
+  const directory = relative(realpathSync(tmpdir()), process.cwd())
+  if (!/^vd-(functional|photos)-[a-zA-Z0-9]{6}\/release5$/.test(directory) ||
+      environment.RELEASE_4_LOCAL === 'true' ||
+      environment.PATIENT_PHOTO_DIR !== resolve('data/release5-private') ||
+      process.env.PRIVATE_PHOTO_WRITES !== 'integrity-v1') {
+    throw new Error('Private photo preview requires disposable storage')
+  }
+}
 export const bookingPreview = clinicalPreview || environment.RELEASE_3_LOCAL === 'true'
 if (bookingPreview) {
   const db = new URL(environment.DATABASE_URL)
@@ -41,8 +55,8 @@ if (bookingPreview) {
   if (process.env.NODE_ENV !== 'test' || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true' ||
       environment.BACKEND_HOST !== '127.0.0.1' || db.hostname !== '127.0.0.1' || !db.port || db.port === '5432' ||
       db.search || db.hash || (clinicalPreview && environment.RELEASE_3_LOCAL === 'true') ||
-      db.pathname !== (clinicalPreview ? '/functional_release4' : '/functional_release3') || environment.DATABASE_URL !== process.env.AUTH_TEST_DATABASE_URL ||
-      process.env.PRIVATE_PHOTO_WRITES !== 'paused' || environment.PATIENT_PHOTO_DIR ||
+      db.pathname !== (photoPreview ? '/functional_release5' : clinicalPreview ? '/functional_release4' : '/functional_release3') || environment.DATABASE_URL !== process.env.AUTH_TEST_DATABASE_URL ||
+      (!photoPreview && (process.env.PRIVATE_PHOTO_WRITES !== 'paused' || environment.PATIENT_PHOTO_DIR)) ||
       environment.ACCOUNT_EMAIL_PROVIDER !== 'mock' || environment.ACCOUNT_RESEND_API_KEY ||
       environment.OPENAI_API_KEY || environment.WRITING_OPENAI_API_KEY ||
       environment.AUTH_COOKIE_SECURE === 'false' || environment.CORS_ORIGINS.length !== 1 ||

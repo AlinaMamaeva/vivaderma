@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { rate } from '../../components/RoutineProgress'
-import { useClinicalPreview, useBookingPreview } from '../../context/ReleaseContext'
+import { usePhotoPreview, useClinicalPreview, useBookingPreview } from '../../context/ReleaseContext'
 import { useAuth } from '../../context/AuthContext'
 import { getConversation, getOwnMessaging, messagesKey } from '../../services/api/messaging'
 import { getPatientAppointments } from '../../services/api/patients'
@@ -46,9 +46,12 @@ function NextAppointment({ appointment, timeZone }: { appointment: PatientAppoin
 const clinicalShortcuts = [...shortcuts.filter(item =>
   ['skincare-routine', 'daily-routine', 'treatment-history'].includes(item.path)), ...bookingShortcuts]
 
+const photoShortcuts = [...clinicalShortcuts, ...shortcuts.filter(item => item.path === 'photos')]
+
 export function PatientOverview() {
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const photos = usePhotoPreview()
   const { user } = useAuth()
   const upcoming = useQuery({
     queryKey: ['account', user?.id, 'next-appointment'],
@@ -102,7 +105,7 @@ export function PatientOverview() {
     <section aria-labelledby="quick-access">
       <h2 id="quick-access">Quick access</h2>
       <ul className={styles.shortcuts}>
-        {(clinical ? clinicalShortcuts : booking ? bookingShortcuts : shortcuts).map(({ label, path, icon: Icon, description }) => <li key={path}>
+        {(photos ? photoShortcuts : clinical ? clinicalShortcuts : booking ? bookingShortcuts : shortcuts).map(({ label, path, icon: Icon, description }) => <li key={path}>
           <Link to={`/account/${path}`}>
             <span className={styles.icon}><Icon size={21} strokeWidth={1.65} aria-hidden="true" /></span>
             <ArrowRight className={styles.arrow} size={18} aria-hidden="true" />

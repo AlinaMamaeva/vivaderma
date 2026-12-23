@@ -1,4 +1,4 @@
-import { useClinicalPreview } from '../../context/ReleaseContext'
+import { usePhotoPreview, useClinicalPreview } from '../../context/ReleaseContext'
 import { PatientInvitations } from './PatientInvitations'
 import { lazy, Suspense, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -161,8 +161,9 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
 export function AdminPatientDetails() {
   const owner = useAuth().user?.staffRole === 'OWNER'
   const clinical = useClinicalPreview()
+  const photos = usePhotoPreview()
   const available = sections.filter(item => (owner || item.path !== 'account-linking') &&
-    (!clinical || !['photos', 'messages'].includes(item.path)))
+    (!clinical || (item.path !== 'messages' && (photos || item.path !== 'photos'))))
   const { id = '', section = '' } = useParams()
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()
