@@ -1,5 +1,12 @@
 import type { AdminCarePlan, AdminVisit, CarePlanView, PlanDraft, PublishedVisit, VisitDraft } from '../../types/clinical'
-import { apiClient } from './client'
+import { isAxiosError } from 'axios'
+import { apiClient, retryQuery } from './client'
+
+const retryTransient = retryQuery(3)
+export function retryClinicalRead(attempt: number, error: Error) {
+  if (isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) return false
+  return retryTransient(attempt, error)
+}
 
 const path = (patientId: string, area: 'visits' | 'care-plans', id?: string) =>
   `/admin/patients/${encodeURIComponent(patientId)}/${area}${id ? '/' + encodeURIComponent(id) : ''}`

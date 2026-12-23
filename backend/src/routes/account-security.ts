@@ -1,3 +1,5 @@
+import { clinicalPreview } from '../config/environment.js'
+import { verifiedProfile } from '../middleware/clinical-access.js'
 import { requestPublicAccountEmail } from '../services/account-intake.js'
 import { rateLimit, ipIdentity, emailIdentity, authenticatedLimit, resetIdentity, credentialWork, intakeWork } from '../middleware/rate-limit.js'
 import { authorize } from '../middleware/staff.js'
@@ -55,7 +57,9 @@ accountSecurityRouter.get('/settings', authenticatedLimit, async (_req, res) => 
   const { id, emailVerifiedAt } = res.locals.user
   const sessions = await prisma.authSession.findMany({ where: { userId: id, expiresAt: { gt: new Date() } },
     select: { id: true, createdAt: true, expiresAt: true }, orderBy: { createdAt: 'desc' } })
-  res.json({ emailVerifiedAt, provider: accountEmailMode(), sessions: sessions.map((session) =>
+  const clinical = clinicalPreview && res.locals.user.role === 'PATIENT'
+    ? { identityVerified: !!emailVerifiedAt && !!(await verifiedProfile(id)) } : {}
+  res.json({ ...clinical, emailVerifiedAt, provider: accountEmailMode(), sessions: sessions.map((session) =>
     ({ ...session, current: session.id === res.locals.sessionId })) })
 })
 accountSecurityRouter.post('/resend-verification', ...write, resendLimit, async (req, res) => {

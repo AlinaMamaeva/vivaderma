@@ -1,3 +1,4 @@
+import { useClinicalPreview } from '../../context/ReleaseContext'
 import { PatientInvitations } from './PatientInvitations'
 import { lazy, Suspense, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -119,6 +120,7 @@ function EditProfile({ profile, onClose }: { profile: PatientProfile; onClose: (
 }
 
 function PatientOverview({ profile, base }: { profile: PatientProfile; base: string }) {
+  const clinical = useClinicalPreview()
   const query = useQuery({ queryKey: ['admin', 'patient', profile.id, 'overview'],
     queryFn: ({ signal }) => getAdminPatientOverview(profile.id, signal),
   })
@@ -134,7 +136,7 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
           <div><dt>Profile created</dt><dd>{displayReceived(profile.createdAt)}</dd></div>
           <div><dt>Last updated</dt><dd>{displayReceived(profile.updatedAt)}</dd></div>
         </dl>
-        <MessagePatient patientId={profile.id} overview />
+        {!clinical && <MessagePatient patientId={profile.id} overview />}
       </section>
       <section className={workspace.summaryCard}>
         <h3>Upcoming appointments</h3>
@@ -158,7 +160,9 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
 
 export function AdminPatientDetails() {
   const owner = useAuth().user?.staffRole === 'OWNER'
-  const available = sections.filter(item => owner || item.path !== 'account-linking')
+  const clinical = useClinicalPreview()
+  const available = sections.filter(item => (owner || item.path !== 'account-linking') &&
+    (!clinical || !['photos', 'messages'].includes(item.path)))
   const { id = '', section = '' } = useParams()
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()

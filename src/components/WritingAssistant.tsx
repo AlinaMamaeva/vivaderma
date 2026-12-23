@@ -1,3 +1,4 @@
+import { useClinicalPreview } from '../context/ReleaseContext'
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
@@ -207,7 +208,7 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
 
 export function WritingAssistant(props: Omit<ComponentProps<typeof Editor>, 'userId'>) {
   const { user } = useAuth()
-  if (user?.staffRole !== 'OWNER') return null
+  if (useClinicalPreview() || user?.staffRole !== 'OWNER') return null
   return <Editor key={[user.id, props.scope.context, props.scope.patientId, props.scope.id].join(':')} userId={user.id} {...props} />
 }
 

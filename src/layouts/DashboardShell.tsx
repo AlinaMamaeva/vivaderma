@@ -1,4 +1,4 @@
-import { useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
+import { useClinicalPreview, useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -20,6 +20,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const navLabel = patient ? 'Patient navigation' : 'Admin navigation'
   const navId = area + '-navigation'
   const booking = useBookingPreview()
+  const clinical = useClinicalPreview()
   const staffOnly = useStaffPortal()
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
@@ -27,8 +28,8 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const destinations = role === 'CLINICIAN' ? ['appointments','patients','patient-messages','notifications']
     : role === 'RECEPTIONIST' ? ['appointments','messages','callbacks'] : role === 'SHOP_MANAGER' ? ['shop','orders'] : []
   const inPreview = (url: string) => patient
-    ? ['/account', '/account/profile', '/account/appointments', '/account/security'].includes(url)
-    : ['/admin', '/admin/appointments', '/admin/security'].includes(url)
+    ? (clinical && ['/account/treatment-history', '/account/skincare-routine', '/account/daily-routine'].includes(url)) || ['/account', '/account/profile', '/account/appointments', '/account/security'].includes(url)
+    : (clinical && (url === '/admin/patients' || url.startsWith('/admin/patients/'))) || ['/admin', '/admin/appointments', '/admin/security'].includes(url)
   const allowed = (url: string) => (!booking || inPreview(url)) && (staffOnly ? url === '/admin/security' : patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2]))
   const visible = groups.map(group => ({ ...group, items: group.items.filter(item => allowed(item.to)) })).filter(group => group.items.length)
   useEffect(() => {

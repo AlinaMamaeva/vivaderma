@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { clinicalDate, orderedRoutineSteps, PublicationDates, visitSections } from '../../components/ClinicalRecordContent'
 import { useAuth } from '../../context/AuthContext'
 import { authErrorMessage } from '../../services/api/auth'
-import { getPublishedPlans, getPublishedVisits } from '../../services/api/clinical'
+import { getPublishedPlans, getPublishedVisits, retryClinicalRead } from '../../services/api/clinical'
 import type { CarePlanView, PublishedVisit } from '../../types/clinical'
 import history from '../../components/VisitHistory.module.scss'
 import actions from './PatientOverview.module.scss'
@@ -66,6 +66,7 @@ export function TreatmentHistory() {
   const query = useQuery({
     queryKey: ['account', user?.id, 'visits'],
     queryFn: ({ signal }) => getPublishedVisits(signal),
+    retry: retryClinicalRead,
     refetchOnMount: 'always',
   })
   const visits = query.isSuccess ? query.data.filter(({ id }) => !record || id === record) : undefined
@@ -154,6 +155,7 @@ export function MySkincareRoutine() {
   const query = useQuery({
     queryKey: ['account', user?.id, 'care-plans'],
     queryFn: ({ signal }) => getPublishedPlans(signal),
+    retry: retryClinicalRead,
     refetchOnMount: 'always',
   })
   const plans = query.isSuccess ? query.data.filter(({ status }) => status === 'ACTIVE' || status === 'ARCHIVED') : undefined

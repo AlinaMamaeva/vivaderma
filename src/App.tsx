@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { useBookingPreview, useStaffPortal } from './context/ReleaseContext'
+import { useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -88,6 +88,7 @@ const accessAndBookingRoutes = <>
 
 export function App() {
   const booking = useBookingPreview()
+  const clinical = useClinicalPreview()
   const publicOnly = usePublicRelease()
   if (useStaffPortal()) return <Routes>
     <Route path="/login" element={<AuthPage mode="login" />} />
@@ -105,12 +106,22 @@ export function App() {
         <Route index element={<RouteContent><PatientOverview /></RouteContent>} />
         <Route path="profile" element={<RouteContent><MyProfile /></RouteContent>} />
         <Route path="appointments" element={<RouteContent><MyAppointments /></RouteContent>} />
+        {clinical && <>
+          <Route path="treatment-history" element={<RouteContent><TreatmentHistory /></RouteContent>} />
+          <Route path="skincare-routine" element={<RouteContent><MySkincareRoutine /></RouteContent>} />
+          <Route path="daily-routine" element={<Suspense fallback={<p role="status">Loading tracker…</p>}><DailyRoutine /></Suspense>} />
+        </>}
         <Route path="security" element={<RouteContent><AccountSecurity /></RouteContent>} />
       </Route>
     </Route>
     <Route element={<ProtectedRoute role="ADMIN" />}>
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate replace to="/admin/appointments" />} />
+        {clinical && <>
+          <Route path="patients" element={<RouteContent><AdminPatients /></RouteContent>} />
+          <Route path="patients/new" element={<RouteContent><CreatePatient /></RouteContent>} />
+          <Route path="patients/:id/:section?" element={<RouteContent><AdminPatientDetails /></RouteContent>} />
+        </>}
         <Route path="appointments" element={<RouteContent><AdminAppointments /></RouteContent>} />
         <Route path="security" element={<RouteContent><AccountSecurity /></RouteContent>} />
       </Route>

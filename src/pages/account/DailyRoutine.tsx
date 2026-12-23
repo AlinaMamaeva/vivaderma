@@ -1,3 +1,4 @@
+import { retryClinicalRead } from '../../services/api/clinical'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquareHeart, Moon, Sun } from 'lucide-react'
@@ -100,6 +101,7 @@ export function DailyRoutine() {
   const query = useQuery({
     queryKey: [...prefix, date],
     queryFn: ({ signal }) => getPatientRoutine(date, signal),
+    retry: retryClinicalRead,
     refetchOnMount: 'always',
   })
   const save = useMutation({
@@ -110,7 +112,7 @@ export function DailyRoutine() {
     onSettled: () => { lock.current = false },
     retry: false,
   })
-  const data = query.data
+  const data = query.isSuccess ? query.data : undefined
   const day = data?.day
   const busy = save.isPending
   function report(input: Update) {

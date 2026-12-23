@@ -1,7 +1,7 @@
 import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
-import { bookingPreview, environment } from '../config/environment.js'
+import { clinicalPreview, bookingPreview, environment } from '../config/environment.js'
 import { inAppNotificationsRouter } from './patient-messaging.js'
 import { accountRouter } from './account.js'
 import { adminRouter } from './admin.js'
@@ -37,6 +37,22 @@ const bookingDetails = [
   /^GET \/admin\/appointments\/[a-f0-9-]{36}(\/schedule)?$/i,
   /^PATCH \/admin\/appointments\/[a-f0-9-]{36}\/(schedule|status)$/i,
 ]
+// Only these additional method/path pairs reach the original staff and patient gates.
+if (clinicalPreview) {
+  for (const endpoint of ['GET /account/visits', 'GET /account/care-plans', 'GET /account/routine',
+    'GET /admin/patients', 'POST /admin/patients']) bookingEndpoints.add(endpoint)
+  bookingDetails.push(
+    /^(GET|PATCH) \/admin\/patients\/[a-f0-9-]{36}$/i,
+    /^GET \/admin\/patients\/[a-f0-9-]{36}\/(overview|appointments|routine-progress)$/i,
+    /^(GET|POST) \/admin\/patients\/[a-f0-9-]{36}\/(visits|care-plans|invitations)$/i,
+    /^PATCH \/admin\/patients\/[a-f0-9-]{36}\/(visits|care-plans)\/[a-f0-9-]{36}$/i,
+    /^POST \/admin\/patients\/[a-f0-9-]{36}\/(visits|care-plans)\/[a-f0-9-]{36}\/publish$/i,
+    /^POST \/admin\/patients\/[a-f0-9-]{36}\/visits\/[a-f0-9-]{36}\/correction$/i,
+    /^DELETE \/admin\/patients\/[a-f0-9-]{36}\/invitations\/[a-f0-9-]{36}$/i,
+    /^POST \/admin\/patients\/[a-f0-9-]{36}\/invitations\/[a-f0-9-]{36}\/link$/i,
+    /^PUT \/account\/routine\/\d{4}-\d{2}-\d{2}\/(feedback|steps\/[a-f0-9-]{36})$/i,
+  )
+}
 bookingRouter.use((req, res, next) => {
   const key = req.method + ' ' + req.path
   if (bookingEndpoints.has(key) || bookingDetails.some(pattern => pattern.test(key))) return next()
@@ -55,7 +71,7 @@ apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
-apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
+apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
 if (bookingPreview) {
   apiRouter.use(bookingRouter)
 } else if (environment.STAFF_PORTAL_ONLY === 'true') {
