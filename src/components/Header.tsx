@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
 import { Mail, ShoppingBag, UserRound } from 'lucide-react'
 import { dashboardPath, useAuth } from '../context/AuthContext'
-import { useBookingPreview, usePublicRelease } from '../context/ReleaseContext'
+import { useShopPreview, useBookingPreview, usePublicRelease } from '../context/ReleaseContext'
 import { useCart } from '../hooks/useCart'
 import { clinicContact } from '../clinicContact'
 import { ContactModal } from './ContactModal'
@@ -41,7 +41,8 @@ function InstagramIcon() {
 
 export function Header() {
   const publicOnly = usePublicRelease()
-  if (useBookingPreview()) return <BookingHeader />
+  const shop = useShopPreview()
+  if (useBookingPreview() && !shop) return <BookingHeader />
   return publicOnly ? <HeaderContent publicOnly /> : <AccountHeader />
 }
 
@@ -52,15 +53,17 @@ function BookingHeader() {
 }
 
 function AccountHeader() {
+  const shop = useShopPreview()
   const { user } = useAuth()
   const { data: cart } = useCart()
   const count = cart?.count ?? 0
   const profilePath = user ? dashboardPath(user.role) : '/login'
   const profileLabel = user ? 'My account' : 'Sign in'
-  return <HeaderContent publicOnly={false} count={count} profilePath={profilePath} profileLabel={profileLabel} />
+  return <HeaderContent publicOnly={false} booking={shop} count={count} profilePath={profilePath} profileLabel={profileLabel} />
 }
 
 function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '/login', profileLabel = 'Sign in' }: { booking?: boolean; publicOnly: boolean; count?: number; profilePath?: string; profileLabel?: string }) {
+  const shop = useShopPreview()
   const [contactOpen, setContactOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
@@ -161,7 +164,7 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
               </div>
             </div>
           ))}
-          {!booking && <NavLink to={shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>}
+          {(!booking || shop) && <NavLink to={shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>}
           {!publicOnly && <NavLink to={profilePath} className={styles.mobileProfile} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" /> {profileLabel}
           </NavLink>}
@@ -189,7 +192,7 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
           <a href={clinicContact.instagramUrl} aria-label="Instagram" className={styles.instagram} onClick={closeMenus}>
             <InstagramIcon />
           </a>
-          {!publicOnly && <>{!booking && <NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
+          {!publicOnly && <>{(!booking || shop) && <NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
             <ShoppingBag size={20} aria-hidden="true" />
             <span className={styles.cartCount} aria-hidden="true">{count > 99 ? '99+' : count}</span>
           </NavLink>}

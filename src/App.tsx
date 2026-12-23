@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
+import { useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -89,6 +89,7 @@ const accessAndBookingRoutes = <>
 export function App() {
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const shop = useShopPreview()
   const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const publicOnly = usePublicRelease()
@@ -108,6 +109,7 @@ export function App() {
         <Route index element={<RouteContent><PatientOverview /></RouteContent>} />
         <Route path="profile" element={<RouteContent><MyProfile /></RouteContent>} />
         <Route path="appointments" element={<RouteContent><MyAppointments /></RouteContent>} />
+        {shop && <Route path="orders/:orderId?" element={<RouteContent><MyOrders /></RouteContent>} />}
         {communications && <>
           <Route path="messages" element={<RouteContent><MyMessages /></RouteContent>} />
           <Route path="notifications" element={<RouteContent><Notifications /></RouteContent>} />
@@ -125,6 +127,10 @@ export function App() {
     <Route element={<ProtectedRoute role="ADMIN" />}>
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate replace to="/admin/appointments" />} />
+        {shop && <>
+          <Route path="shop" element={<RouteContent><AdminShop /></RouteContent>} />
+          <Route path="orders" element={<RouteContent><AdminOrders /></RouteContent>} />
+        </>}
         {communications && <>
           <Route path="patient-messages/:conversationId?" element={<RouteContent><AdminPatientMessages /></RouteContent>} />
           <Route path="notifications" element={<RouteContent><Notifications /></RouteContent>} />
@@ -141,6 +147,11 @@ export function App() {
     </Route>
     <Route element={<MainLayout />}>
       <Route index element={<Navigate replace to="/book-appointment" />} />
+      {shop && <>
+        <Route path="/shop" element={<RouteContent><Shop /></RouteContent>} />
+        <Route path="/shop/:slug" element={<RouteContent><ProductPage /></RouteContent>} />
+        <Route path="/cart" element={<RouteContent><CartPage /></RouteContent>} />
+      </>}
       {accessAndBookingRoutes}
       <Route path="*" element={<PageUnavailable />} />
     </Route>

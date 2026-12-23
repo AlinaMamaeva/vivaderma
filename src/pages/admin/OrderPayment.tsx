@@ -1,3 +1,4 @@
+import { useShopPreview } from '../../context/ReleaseContext'
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminOrdersKey, type AdminPayment, type PaymentStatus } from '../../services/api/orders'
@@ -17,6 +18,7 @@ function refundCents(value: string) {
 }
 
 export function OrderPayment({ orderId, number, payment, status }: { status: PaymentStatus; orderId: string; number: string; payment: AdminPayment }) {
+  const shop = useShopPreview()
   const [confirm, setConfirm] = useState(false)
   const [partial, setPartial] = useState(false)
   const [amount, setAmount] = useState('')
@@ -70,7 +72,7 @@ export function OrderPayment({ orderId, number, payment, status }: { status: Pay
     {payment.refunds.length ? <ul className={styles.timeline}>{payment.refunds.map((row) => <li key={row.id}>
       {displayReceived(row.createdAt)} · {dollars.format(row.amountCents / 100)} · {statusLabel(row.state)}<br />{row.reason}
     </li>)}</ul> : <p>No refunds yet.</p>}
-    {payment.state === 'PAID' && remaining > 0 && <>
+    {!shop && payment.state === 'PAID' && remaining > 0 && <>
       <button disabled={refund.isPending} onClick={() => { refund.reset(); setPartial(false); setAmount(''); setConfirm(true) }}>Request refund</button>
       {confirm && <OrderDialog title="Confirm refund" submit={invalidAmount ? 'Confirm refund' : `Refund ${dollars.format(cents / 100)}`}
         busy={refund.isPending} invalid={invalidAmount}

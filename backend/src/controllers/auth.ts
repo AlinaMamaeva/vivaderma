@@ -1,5 +1,5 @@
 import { requestPublicAccountEmail } from '../services/account-intake.js'
-import { bookingPreview } from '../config/environment.js'
+import { shopPreview, bookingPreview } from '../config/environment.js'
 import { limitNetwork } from '../middleware/rate-limit.js'
 import { begin, discardChallenge } from '../services/staff.js'
 import { challengeName, challengeCookie } from '../routes/staff.js'
@@ -20,7 +20,7 @@ async function signInResponse(req: Request, res: Response, account: AuthUser & {
   }
   const { sessionVersion, ...user } = account
   const jwt = await issueSession(user.id, sessionVersion)
-  const guestToken = bookingPreview ? undefined : guestCartToken(req)
+  const guestToken = bookingPreview && !shopPreview ? undefined : guestCartToken(req)
   if (guestToken) {
     await mergeGuestCart(user.id, guestToken)
   }

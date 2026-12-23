@@ -1,7 +1,7 @@
 import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
-import { messagingPreview, photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
+import { shopPreview, messagingPreview, photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
 import { inAppNotificationsRouter } from './patient-messaging.js'
 import { accountRouter } from './account.js'
 import { adminRouter } from './admin.js'
@@ -81,11 +81,31 @@ if (messagingPreview) {
     /^POST \/admin\/sms\/[a-f0-9-]{36}\/retry$/i,
   )
 }
+if (shopPreview) {
+  bookingDetails.push(
+    /^GET \/shop\/(categories|products|products\/[a-z0-9-]+|images\/[a-f0-9-]{36})$/,
+    /^(GET|DELETE) \/cart$/, /^POST \/cart\/items$/, /^(PUT|DELETE) \/cart\/items\/[a-f0-9-]{36}$/,
+    /^(GET|POST) \/admin\/shop\/(categories|products)$/,
+    /^PUT \/admin\/shop\/categories\/[a-f0-9-]{36}$/,
+    /^GET \/admin\/shop\/images\/[a-f0-9-]{36}$/,
+    /^(GET|PUT|DELETE) \/admin\/shop\/products\/[a-f0-9-]{36}$/,
+    /^POST \/admin\/shop\/products\/[a-f0-9-]{36}\/(archive|images|inventory)$/,
+    /^GET \/admin\/shop\/products\/[a-f0-9-]{36}\/inventory$/,
+    /^(PUT|DELETE) \/admin\/shop\/products\/[a-f0-9-]{36}\/images\/(order|[a-f0-9-]{36})$/,
+    /^GET \/(admin\/)?orders(\/[a-f0-9-]{36})?$/,
+    /^PATCH \/admin\/orders\/[a-f0-9-]{36}\/status$/,
+  )
+}
 bookingRouter.use((req, res, next) => {
   const key = req.method + ' ' + req.path
   if (bookingEndpoints.has(key) || bookingDetails.some(pattern => pattern.test(key))) return next()
   res.sendStatus(404)
 })
+if (shopPreview) {
+  bookingRouter.use('/shop', publicShopRouter)
+  bookingRouter.use('/cart', cartRouter)
+  bookingRouter.use('/orders', rateLimit('protectedIp', ipIdentity), customerOrdersRouter)
+}
 if (messagingPreview) bookingRouter.use('/notifications', rateLimit('protectedIp', ipIdentity), inAppNotificationsRouter)
 bookingRouter.use('/', publicCatalogRouter)
 bookingRouter.use('/appointments', appointmentsRouter)
@@ -100,7 +120,7 @@ apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
-apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
+apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(shopPreview ? { shopPreview: true } : {}), ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
 if (bookingPreview) {
   apiRouter.use(bookingRouter)
 } else if (environment.STAFF_PORTAL_ONLY === 'true') {

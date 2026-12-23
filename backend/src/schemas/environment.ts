@@ -12,6 +12,7 @@ const originSchema = z.string().refine((value) => {
 
 export const environmentSchema = z.object({
   STAFF_PORTAL_ONLY: z.enum(['true', 'false']).default('false'),
+  RELEASE_7_LOCAL: z.enum(['true', 'false']).default('false'),
   RELEASE_6_LOCAL: z.enum(['true', 'false']).default('false'),
   RELEASE_5_LOCAL: z.enum(['true', 'false']).default('false'),
   RELEASE_4_LOCAL: z.enum(['true', 'false']).default('false'),

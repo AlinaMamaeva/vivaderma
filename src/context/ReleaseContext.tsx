@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../services/api/client'
 import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 
+const ShopContext = createContext(false)
+export function useShopPreview() { return useContext(ShopContext) }
 const MessagingContext = createContext(false)
 export function useMessagingPreview() { return useContext(MessagingContext) }
 
@@ -28,15 +30,16 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const mode = useQuery({
     queryKey: ['site-mode'],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean }>('/site-mode', { signal })
+      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean }>('/site-mode', { signal })
       if (typeof data?.publicOnly !== 'boolean') throw new Error('Invalid site mode.')
+      if (data.shopPreview !== undefined && (data.shopPreview !== true || data.messagingPreview !== true)) throw new Error('Invalid site mode.')
       if (data.messagingPreview !== undefined && (data.messagingPreview !== true || data.photoPreview !== true)) throw new Error('Invalid site mode.')
       if (data.photoPreview !== undefined && (data.photoPreview !== true || data.clinicalPreview !== true)) {
         throw new Error('Invalid site mode.')
       }
       if (data.clinicalPreview !== undefined) {
         if (data.clinicalPreview !== true || data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
-        return data.messagingPreview ? 'messaging' : data.photoPreview ? 'photos' : 'clinical'
+        return data.shopPreview ? 'shop' : data.messagingPreview ? 'messaging' : data.photoPreview ? 'photos' : 'clinical'
       }
       if (data.bookingPreview !== undefined) {
         if (data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
@@ -61,12 +64,13 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
     return () => channel.close()
   }, [publicOnly])
   if (mode.isPending) return <main role="status">Loading website…</main>
-  const messaging = mode.data === 'messaging'
+  const shop = mode.data === 'shop'
+  const messaging = shop || mode.data === 'messaging'
   const photos = messaging || mode.data === 'photos'
   const clinical = photos || mode.data === 'clinical'
-  return <MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
+  return <ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
     <ClinicalContext.Provider value={clinical}>
     <BookingContext.Provider value={mode.data === 'booking' || clinical}>
     <StaffContext.Provider value={mode.data === 'staff'}><ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider></StaffContext.Provider>
-  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider>
+  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider>
 }
