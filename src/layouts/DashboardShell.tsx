@@ -1,4 +1,4 @@
-import { usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
+import { useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -21,6 +21,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const navId = area + '-navigation'
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const staffOnly = useStaffPortal()
   const { user, logout } = useAuth()
@@ -29,8 +30,8 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const destinations = role === 'CLINICIAN' ? ['appointments','patients','patient-messages','notifications']
     : role === 'RECEPTIONIST' ? ['appointments','messages','callbacks'] : role === 'SHOP_MANAGER' ? ['shop','orders'] : []
   const inPreview = (url: string) => patient
-    ? (photos && url === '/account/photos') || (clinical && ['/account/treatment-history', '/account/skincare-routine', '/account/daily-routine'].includes(url)) || ['/account', '/account/profile', '/account/appointments', '/account/security'].includes(url)
-    : (clinical && (url === '/admin/patients' || url.startsWith('/admin/patients/'))) || ['/admin', '/admin/appointments', '/admin/security'].includes(url)
+    ? (communications && ['/account/messages', '/account/notifications', '/account/sms'].includes(url)) || (photos && url === '/account/photos') || (clinical && ['/account/treatment-history', '/account/skincare-routine', '/account/daily-routine'].includes(url)) || ['/account', '/account/profile', '/account/appointments', '/account/security'].includes(url)
+    : (communications && (['/admin/notifications', '/admin/sms', '/admin/patient-messages'].includes(url) || url.startsWith('/admin/patient-messages/'))) || (clinical && (url === '/admin/patients' || url.startsWith('/admin/patients/'))) || ['/admin', '/admin/appointments', '/admin/security'].includes(url)
   const allowed = (url: string) => (!booking || inPreview(url)) && (staffOnly ? url === '/admin/security' : patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2]))
   const visible = groups.map(group => ({ ...group, items: group.items.filter(item => allowed(item.to)) })).filter(group => group.items.length)
   useEffect(() => {
@@ -114,7 +115,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
         </button>
         <div className={styles.headerActions}>
           <Link to={staffOnly || booking ? "https://vivadermaclinic.com/" : "/"} className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</Link>
-          {allowed('/admin/notifications') && <NotificationBell />}
+          {allowed(home + '/notifications') && <NotificationBell />}
           {user && <AdminActionMenu label={roleLabel + ' account'} triggerClassName={styles.accountButton}
             trigger={<><InitialsAvatar name={user.fullName} /><span>{user.fullName}</span><ChevronDown size={16} aria-hidden="true" /></>}
             items={[

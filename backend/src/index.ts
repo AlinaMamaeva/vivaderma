@@ -7,7 +7,7 @@ import { processAccountEmails } from './services/account-email.js'
 import { processSmsQueue } from './services/sms-queue.js'
 import { app } from './app.js'
 import { prisma } from './config/database.js'
-import { bookingPreview, environment } from './config/environment.js'
+import { messagingPreview, bookingPreview, environment } from './config/environment.js'
 import { createCallbackWorker } from './services/callback-notifications.js'
 import { dispatchNotifications } from './services/in-app-notifications.js'
 import { maintainPayments } from './services/payment-maintenance.js'
@@ -25,8 +25,8 @@ const workers = [
     if (result.failures) diagnostic('worker', 'PAYMENT_RETRY', 'error')
     return result
   }, 'RESERVATION_CLEANUP_FAILED', !publicOnly),
-  createPeriodicWorker('notifications', 10_000, async () => { await dispatchNotifications() }, 'NOTIFICATION_DISPATCH_FAILED', !publicOnly),
-  createPeriodicWorker('sms', 10_000, () => processSmsQueue(), 'SMS_QUEUE_FAILED', !publicOnly && environment.SMS_WORKER_ENABLED === 'true'),
+  createPeriodicWorker('notifications', 10_000, async () => { await dispatchNotifications() }, 'NOTIFICATION_DISPATCH_FAILED', !publicOnly || messagingPreview),
+  createPeriodicWorker('sms', 10_000, () => processSmsQueue(), 'SMS_QUEUE_FAILED', (!publicOnly || messagingPreview) && environment.SMS_WORKER_ENABLED === 'true'),
 ]
 const intake = createPeriodicWorker('accountIntake', 10_000, () => processAccountIntake(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly || bookingPreview)
 const delivery = createPeriodicWorker('accountEmail', 10_000, () => processAccountEmails(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly || bookingPreview)
@@ -42,10 +42,8 @@ const server = app.listen(environment.BACKEND_PORT, environment.BACKEND_HOST, ()
   if (shuttingDown) return
   diagnostic('process', 'SERVER_STARTED', 'info')
   limiter.start(false)
-  if (!publicOnly) {
-    callback.start()
-    for (const worker of workers) worker.start()
-  }
+  if (!publicOnly) callback.start()
+  for (const worker of workers) worker.start()
   if (!publicOnly || bookingPreview) {
     tickAccountEmail(performance.now())
     let accountDue = performance.now() + 10_000

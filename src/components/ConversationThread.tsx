@@ -1,3 +1,4 @@
+import { useMessagingPreview } from '../context/ReleaseContext'
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -33,6 +34,7 @@ function visibleAnchor(panel: HTMLElement) {
 
 export function ConversationThread({ actor, id }: { actor: MessagingIdentity; id: string }) {
   const client = useQueryClient()
+  const communications = useMessagingPreview()
   const key = [...messagesKey, actor.id, 'thread', id]
   const [draft, setDraft] = useState('')
   const [selection, setSelection] = useState<{ start: number; end: number }>()
@@ -230,7 +232,7 @@ export function ConversationThread({ actor, id }: { actor: MessagingIdentity; id
             }
           }}
           value={draft} onSelect={(event) => setSelection({ start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd })} onChange={(event) => editDraft(event.target.value)} />
-          {actor.role === 'ADMIN' && <Suspense fallback={null}>
+          {!communications && actor.role === 'ADMIN' && <Suspense fallback={null}>
             <VoiceComposer key={actor.id + id} userId={actor.id} conversation={id} draft={draft} changeDraft={editDraft} disabled={send.isPending}
               focusDraft={() => draftInput.current?.focus({ preventScroll: true })} />
             <WritingAssistant compactLabel="Message" scope={{ context: 'message', id }} value={draft} change={editDraft}

@@ -35,14 +35,22 @@ if (staffPortal) {
   }
 }
 // Local rehearsal only. A production activation requires a separate reviewed mode.
-export const photoPreview = environment.RELEASE_5_LOCAL === 'true'
+export const messagingPreview = environment.RELEASE_6_LOCAL === 'true'
+if (messagingPreview && (environment.RELEASE_5_LOCAL === 'true' || environment.SMS_PROVIDER !== 'mock' ||
+    environment.SMS_ENABLED !== 'true' || environment.SMS_WEBSITE_URL !== environment.CORS_ORIGINS[0] ||
+    environment.SMS_WEBHOOK_BASE_URL || environment.SMS_TWILIO_ACCOUNT_SID || environment.SMS_TWILIO_AUTH_TOKEN ||
+    environment.SMS_TWILIO_MESSAGING_SERVICE_SID || environment.SMS_TWILIO_VERIFY_SERVICE_SID)) {
+  throw new Error('Messaging preview requires local mock delivery')
+}
+export const photoPreview = messagingPreview || environment.RELEASE_5_LOCAL === 'true'
 export const clinicalPreview = photoPreview || environment.RELEASE_4_LOCAL === 'true'
 if (photoPreview) {
   // The runner and manual rehearsal both use a new private temporary workspace.
   const directory = relative(realpathSync(tmpdir()), process.cwd())
-  if (!/^vd-(functional|photos)-[a-zA-Z0-9]{6}\/release5$/.test(directory) ||
+  const release = messagingPreview ? 'release6' : 'release5'
+  if (!new RegExp('^vd-(functional|photos|combined)-[a-zA-Z0-9]{6}/' + release + '$').test(directory) ||
       environment.RELEASE_4_LOCAL === 'true' ||
-      environment.PATIENT_PHOTO_DIR !== resolve('data/release5-private') ||
+      environment.PATIENT_PHOTO_DIR !== resolve('data', release + '-private') ||
       process.env.PRIVATE_PHOTO_WRITES !== 'integrity-v1') {
     throw new Error('Private photo preview requires disposable storage')
   }
@@ -55,7 +63,7 @@ if (bookingPreview) {
   if (process.env.NODE_ENV !== 'test' || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true' ||
       environment.BACKEND_HOST !== '127.0.0.1' || db.hostname !== '127.0.0.1' || !db.port || db.port === '5432' ||
       db.search || db.hash || (clinicalPreview && environment.RELEASE_3_LOCAL === 'true') ||
-      db.pathname !== (photoPreview ? '/functional_release5' : clinicalPreview ? '/functional_release4' : '/functional_release3') || environment.DATABASE_URL !== process.env.AUTH_TEST_DATABASE_URL ||
+      db.pathname !== (messagingPreview ? '/functional_release6' : photoPreview ? '/functional_release5' : clinicalPreview ? '/functional_release4' : '/functional_release3') || environment.DATABASE_URL !== process.env.AUTH_TEST_DATABASE_URL ||
       (!photoPreview && (process.env.PRIVATE_PHOTO_WRITES !== 'paused' || environment.PATIENT_PHOTO_DIR)) ||
       environment.ACCOUNT_EMAIL_PROVIDER !== 'mock' || environment.ACCOUNT_RESEND_API_KEY ||
       environment.OPENAI_API_KEY || environment.WRITING_OPENAI_API_KEY ||
@@ -66,10 +74,10 @@ if (bookingPreview) {
   }
 }
 if (bookingPreview || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true') {
-  const disabledProviders = [environment.SMS_PROVIDER, bookingPreview ? 'disabled' : environment.ACCOUNT_EMAIL_PROVIDER,
+  const disabledProviders = [messagingPreview ? 'disabled' : environment.SMS_PROVIDER, bookingPreview ? 'disabled' : environment.ACCOUNT_EMAIL_PROVIDER,
     environment.WRITING_PROVIDER, environment.VOICE_PROVIDER].every(provider => provider === 'disabled')
   const disabledFlags = [environment.STRIPE_PAYMENTS_ENABLED, environment.STRIPE_LIVE_PAYMENTS_ENABLED,
-    environment.STRIPE_TAX_ENABLED, environment.DEV_CHECKOUT_ENABLED, environment.SMS_ENABLED,
+    environment.STRIPE_TAX_ENABLED, environment.DEV_CHECKOUT_ENABLED, messagingPreview ? 'false' : environment.SMS_ENABLED,
     environment.SMS_EXTERNAL_APPROVED, environment.ACCOUNT_EMAIL_APPROVED, environment.WRITING_CLINICAL_ENABLED,
     environment.WRITING_NONCLINICAL_ENABLED, environment.WRITING_EXTERNAL_APPROVED,
     environment.WRITING_PATIENT_DATA_APPROVED, environment.VOICE_EXTERNAL_APPROVED].every(flag => flag === 'false')

@@ -1,4 +1,4 @@
-import { usePhotoPreview } from '../../context/ReleaseContext'
+import { useMessagingPreview, usePhotoPreview } from '../../context/ReleaseContext'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
@@ -12,6 +12,7 @@ import history from '../../components/VisitHistory.module.scss'
 import styles from '../../components/PatientPhotos.module.scss'
 
 export function AdminPhotoSubmissions({ patientId }: { patientId: string }) {
+  const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const [approval, setApproval] = useState<string>()
   const section = useRef<HTMLElement>(null)
@@ -48,7 +49,7 @@ export function AdminPhotoSubmissions({ patientId }: { patientId: string }) {
         onClick={() => update.mutate({ id: photo.id, action: 'review' })}>Mark Reviewed</button>}
       {photo.status === 'REVIEWED' && <button type="button" className={actions.primary} disabled={update.isPending}
         onClick={() => setApproval(photo.id)}>Add to Timeline</button>}
-      {!photos && <Link className={styles.messageLink} to={`/admin/patients/${patientId}/messages`}>Reply in Messages</Link>}
+      {(!photos || communications) && <Link className={styles.messageLink} to={`/admin/patients/${patientId}/messages`}>Reply in Messages</Link>}
     </>} />}
     {approval && <ConfirmPhotoAction title="Add Photo to Timeline?"
       message="This will publish the approved photo to this patient’s private progress timeline. Submission comments stay in the review history."

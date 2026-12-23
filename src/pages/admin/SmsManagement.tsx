@@ -1,3 +1,4 @@
+import { useMessagingPreview } from '../../context/ReleaseContext'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, Clock3, FlaskConical, History, RotateCcw, Search, Send, Settings } from 'lucide-react'
@@ -48,6 +49,7 @@ function Feedback({ loading, error, subject, retry }: { loading: boolean; error:
 
 function SettingsEditor({ userId, initial }: { userId: string; initial: SmsSettings }) {
   const client = useQueryClient()
+  const preview = useMessagingPreview()
   const [settings, setSettings] = useState<SmsSettings>(() => ({
     reminders: initial.reminders, reminderHours: initial.reminderHours, quietStart: initial.quietStart,
     quietEnd: initial.quietEnd, enabledEvents: initial.enabledEvents, shortTemplates: initial.shortTemplates,
@@ -86,7 +88,7 @@ function SettingsEditor({ userId, initial }: { userId: string; initial: SmsSetti
           </label>)}
         </div>
       </section>
-      {eventGroups.map(({ label, events }) => <section key={label} className={sms.card}>
+      {eventGroups.filter(group => !preview || group.label !== 'Orders').map(({ label, events }) => <section key={label} className={sms.card}>
         <h2>{label}</h2>
         {events.map((type) => <details className={sms.event} key={type}>
           <summary><span>{statusLabel(type)}</span><span className={sms.eventState}>{settings.enabledEvents.includes(type) ? 'On' : 'Off'}</span><ChevronDown size={17} aria-hidden="true" /></summary>
@@ -195,6 +197,7 @@ function SendNotification({ userId }: { userId: string }) {
 }
 
 export function SmsManagement() {
+  const local = useMessagingPreview()
   const { user } = useAuth()
   const userId = user?.id ?? ''
   const [tab, setTab] = useState<typeof tabs[number]['id']>('history')
@@ -251,7 +254,7 @@ export function SmsManagement() {
             <option value="">All statuses</option>{smsStatuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
           </select></label>
           <label className={sms.field}>Notification<select value={eventType} onChange={(event) => { setEventType(event.target.value); setPage(1) }}>
-            <option value="">All notifications</option>{smsEvents.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
+            <option value="">All notifications</option>{smsEvents.filter(value => !local || !value.startsWith('ORDER_')).map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
           </select></label>
           {activeFilters && <button className={actions.secondary} type="button" onClick={() => { setStatus(''); setEventType(''); setInput(''); setSearch(''); setPage(1) }}>Clear filters</button>}
         </div>

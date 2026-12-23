@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
+import { useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -89,6 +89,7 @@ const accessAndBookingRoutes = <>
 export function App() {
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const publicOnly = usePublicRelease()
   if (useStaffPortal()) return <Routes>
@@ -107,6 +108,11 @@ export function App() {
         <Route index element={<RouteContent><PatientOverview /></RouteContent>} />
         <Route path="profile" element={<RouteContent><MyProfile /></RouteContent>} />
         <Route path="appointments" element={<RouteContent><MyAppointments /></RouteContent>} />
+        {communications && <>
+          <Route path="messages" element={<RouteContent><MyMessages /></RouteContent>} />
+          <Route path="notifications" element={<RouteContent><Notifications /></RouteContent>} />
+          <Route path="sms" element={<RouteContent><SmsPreferences /></RouteContent>} />
+        </>}
         {photos && <Route path="photos" element={<Suspense fallback={<p role="status">Loading photos…</p>}><MyPatientPhotos /></Suspense>} />}
         {clinical && <>
           <Route path="treatment-history" element={<RouteContent><TreatmentHistory /></RouteContent>} />
@@ -119,6 +125,11 @@ export function App() {
     <Route element={<ProtectedRoute role="ADMIN" />}>
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate replace to="/admin/appointments" />} />
+        {communications && <>
+          <Route path="patient-messages/:conversationId?" element={<RouteContent><AdminPatientMessages /></RouteContent>} />
+          <Route path="notifications" element={<RouteContent><Notifications /></RouteContent>} />
+          <Route path="sms" element={<RouteContent><SmsManagement /></RouteContent>} />
+        </>}
         {clinical && <>
           <Route path="patients" element={<RouteContent><AdminPatients /></RouteContent>} />
           <Route path="patients/new" element={<RouteContent><CreatePatient /></RouteContent>} />

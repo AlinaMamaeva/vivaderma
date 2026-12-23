@@ -1,7 +1,7 @@
 import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
-import { photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
+import { messagingPreview, photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
 import { inAppNotificationsRouter } from './patient-messaging.js'
 import { accountRouter } from './account.js'
 import { adminRouter } from './admin.js'
@@ -62,11 +62,31 @@ if (photoPreview) {
     /^POST \/admin\/patients\/[a-f0-9-]{36}\/photo-submissions\/[a-f0-9-]{36}\/(review|add-to-timeline)$/i,
   )
 }
+if (messagingPreview) {
+  for (const key of [
+    'GET /account/messages/conversation', 'POST /account/messages/verify-code',
+    'GET /admin/patient-messages/patients', 'GET /admin/patient-messages/conversations',
+    'GET /notifications', 'POST /notifications/read-all',
+    'GET /account/sms', 'PUT /account/sms', 'POST /account/sms/verification', 'POST /account/sms/verification/check',
+    'GET /admin/sms', 'GET /admin/sms/settings', 'PUT /admin/sms/settings', 'GET /admin/settings/schedule',
+    'POST /admin/sms/trigger',
+  ]) bookingEndpoints.add(key)
+  bookingDetails.push(
+    /^GET \/admin\/patient-messages\/patients\/[a-f0-9-]{36}$/i,
+    /^POST \/admin\/patient-messages\/patients\/[a-f0-9-]{36}\/(conversation|verify)$/i,
+    /^GET \/(admin\/patient-messages|account\/messages)\/conversations\/[a-f0-9-]{36}$/i,
+    /^POST \/(admin\/patient-messages|account\/messages)\/conversations\/[a-f0-9-]{36}\/(messages|read)$/i,
+    /^POST \/notifications\/[a-f0-9-]{36}\/read$/i,
+    /^GET \/admin\/sms\/preview\/[a-f0-9-]{36}$/i,
+    /^POST \/admin\/sms\/[a-f0-9-]{36}\/retry$/i,
+  )
+}
 bookingRouter.use((req, res, next) => {
   const key = req.method + ' ' + req.path
   if (bookingEndpoints.has(key) || bookingDetails.some(pattern => pattern.test(key))) return next()
   res.sendStatus(404)
 })
+if (messagingPreview) bookingRouter.use('/notifications', rateLimit('protectedIp', ipIdentity), inAppNotificationsRouter)
 bookingRouter.use('/', publicCatalogRouter)
 bookingRouter.use('/appointments', appointmentsRouter)
 bookingRouter.use('/auth', authRouter)
@@ -80,7 +100,7 @@ apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
-apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
+apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
 if (bookingPreview) {
   apiRouter.use(bookingRouter)
 } else if (environment.STAFF_PORTAL_ONLY === 'true') {

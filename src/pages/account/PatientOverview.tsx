@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { rate } from '../../components/RoutineProgress'
-import { usePhotoPreview, useClinicalPreview, useBookingPreview } from '../../context/ReleaseContext'
+import { useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview } from '../../context/ReleaseContext'
 import { useAuth } from '../../context/AuthContext'
 import { getConversation, getOwnMessaging, messagesKey } from '../../services/api/messaging'
 import { getPatientAppointments } from '../../services/api/patients'
@@ -48,9 +48,12 @@ const clinicalShortcuts = [...shortcuts.filter(item =>
 
 const photoShortcuts = [...clinicalShortcuts, ...shortcuts.filter(item => item.path === 'photos')]
 
+const communicationShortcuts = [...photoShortcuts, ...shortcuts.filter(item => item.path === 'messages')]
+
 export function PatientOverview() {
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const { user } = useAuth()
   const upcoming = useQuery({
@@ -66,13 +69,13 @@ export function PatientOverview() {
   const messaging = useQuery({
     queryKey: [...messagesKey, user?.id, 'own'],
     queryFn: ({ signal }) => getOwnMessaging(user!.id, signal),
-    enabled: !booking && !!user, refetchInterval: 15_000, retry: false,
+    enabled: (!booking || communications) && !!user, refetchInterval: 15_000, retry: false,
   })
   const conversationId = messaging.data?.conversationId
   const unread = useQuery({
     queryKey: [...messagesKey, user?.id, 'overview-unread', conversationId],
     queryFn: async ({ signal }) => (await getConversation(user!, conversationId!, null, signal)).unread,
-    enabled: !booking && !!user && !!conversationId, refetchInterval: 12_000, retry: false,
+    enabled: (!booking || communications) && !!user && !!conversationId, refetchInterval: 12_000, retry: false,
   })
   const firstName = user?.fullName.trim().split(/\s+/)[0]
   const appointment = upcoming.data?.items[0]
@@ -105,7 +108,7 @@ export function PatientOverview() {
     <section aria-labelledby="quick-access">
       <h2 id="quick-access">Quick access</h2>
       <ul className={styles.shortcuts}>
-        {(photos ? photoShortcuts : clinical ? clinicalShortcuts : booking ? bookingShortcuts : shortcuts).map(({ label, path, icon: Icon, description }) => <li key={path}>
+        {(communications ? communicationShortcuts : photos ? photoShortcuts : clinical ? clinicalShortcuts : booking ? bookingShortcuts : shortcuts).map(({ label, path, icon: Icon, description }) => <li key={path}>
           <Link to={`/account/${path}`}>
             <span className={styles.icon}><Icon size={21} strokeWidth={1.65} aria-hidden="true" /></span>
             <ArrowRight className={styles.arrow} size={18} aria-hidden="true" />

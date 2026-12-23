@@ -1,4 +1,4 @@
-import { bookingPreview } from '../config/environment.js'
+import { bookingPreview, messagingPreview } from '../config/environment.js'
 import { enqueueSms } from './sms-queue.js'
 import { prisma } from '../config/database.js'
 import { Prisma, type NotificationType, type UserRole } from '../generated/prisma/client.js'
@@ -8,7 +8,7 @@ type NotificationInput = { type: NotificationType; eventKey: string; resourceId:
 type Owner = { id: string; role: UserRole }
 
 export async function enqueueNotifications(tx: Prisma.TransactionClient, recipients: string[], data: NotificationInput) {
-  if (bookingPreview || !recipients.length) return
+  if ((bookingPreview && !messagingPreview) || !recipients.length) return
   await tx.notificationJob.createMany({ data: recipients.map((recipientId) => ({ recipientId, ...data })), skipDuplicates: true })
   const { type, eventKey, resourceId } = data
   if (type === 'PATIENT_MESSAGE' || type === 'VISIT_PUBLISHED' || type === 'SKINCARE_PLAN_PUBLISHED' ||

@@ -1,4 +1,4 @@
-import { usePhotoPreview, useClinicalPreview } from '../../context/ReleaseContext'
+import { useMessagingPreview, usePhotoPreview, useClinicalPreview } from '../../context/ReleaseContext'
 import { PatientInvitations } from './PatientInvitations'
 import { lazy, Suspense, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -120,6 +120,7 @@ function EditProfile({ profile, onClose }: { profile: PatientProfile; onClose: (
 }
 
 function PatientOverview({ profile, base }: { profile: PatientProfile; base: string }) {
+  const communications = useMessagingPreview()
   const clinical = useClinicalPreview()
   const query = useQuery({ queryKey: ['admin', 'patient', profile.id, 'overview'],
     queryFn: ({ signal }) => getAdminPatientOverview(profile.id, signal),
@@ -136,7 +137,7 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
           <div><dt>Profile created</dt><dd>{displayReceived(profile.createdAt)}</dd></div>
           <div><dt>Last updated</dt><dd>{displayReceived(profile.updatedAt)}</dd></div>
         </dl>
-        {!clinical && <MessagePatient patientId={profile.id} overview />}
+        {(!clinical || communications) && <MessagePatient patientId={profile.id} overview />}
       </section>
       <section className={workspace.summaryCard}>
         <h3>Upcoming appointments</h3>
@@ -161,9 +162,10 @@ function PatientOverview({ profile, base }: { profile: PatientProfile; base: str
 export function AdminPatientDetails() {
   const owner = useAuth().user?.staffRole === 'OWNER'
   const clinical = useClinicalPreview()
+  const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const available = sections.filter(item => (owner || item.path !== 'account-linking') &&
-    (!clinical || (item.path !== 'messages' && (photos || item.path !== 'photos'))))
+    (!clinical || ((communications || item.path !== 'messages') && (photos || item.path !== 'photos'))))
   const { id = '', section = '' } = useParams()
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()
