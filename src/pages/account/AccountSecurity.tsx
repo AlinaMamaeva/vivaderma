@@ -1,3 +1,4 @@
+import { useBookingPreview } from '../../context/ReleaseContext'
 import { useId, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, EyeOff, KeyRound, Mail, Monitor, ShieldCheck, type LucideIcon } from 'lucide-react'
@@ -66,6 +67,7 @@ function PasswordField({ label, name, current = false, invalid = false, describe
 type Section = 'email' | 'identity' | 'sessions' | 'password'
 
 function SecurityForAccount({ user }: { user: AuthUser }) {
+  const booking = useBookingPreview()
   const { endSession } = useAuth()
   const id = user.id
   const patient = user.role === 'PATIENT'
@@ -75,7 +77,7 @@ function SecurityForAccount({ user }: { user: AuthUser }) {
     queryFn: ({ signal }) => getAcceptedInvitations(id, signal),
   })
   const identity = useQuery({
-    queryKey: [...messagesKey, id, 'own'], enabled: patient && !!security.data?.emailVerifiedAt,
+    queryKey: [...messagesKey, id, 'own'], enabled: !booking && patient && !!security.data?.emailVerifiedAt,
     queryFn: ({ signal }) => getOwnMessaging(id, signal),
   })
   const [busy, setBusy] = useState<Section>()
@@ -143,7 +145,7 @@ function SecurityForAccount({ user }: { user: AuthUser }) {
       {patient && <section className={styles.card}>
         <CardHeading icon={ShieldCheck} title="Patient Identity Verification"
           description="Email verification confirms access to your inbox. The clinic confirms your identity in person before you can access private patient records." />
-        {security.data?.emailVerifiedAt && identity.data && <span className={styles.badge} data-verified={identity.data.eligible}>
+        {!booking && security.data?.emailVerifiedAt && identity.data && <span className={styles.badge} data-verified={identity.data.eligible}>
           {identity.data.eligible ? 'Identity verified by the clinic' : 'Identity not yet verified'}
         </span>}
         <AdminFeedback loading={invitations.isPending} error={invitations.error} retry={() => void invitations.refetch()} />

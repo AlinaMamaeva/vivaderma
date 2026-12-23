@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const suites = ['auth', 'admin', 'patients', 'clinical', 'photos', 'routine', 'management', 'shop', 'cart', 'orders', 'stripe', 'messaging', 'voice', 'sms', 'writing', 'account-security', 'database-driver', 'release-policies']
+const suites = ['release3', 'auth', 'admin', 'patients', 'clinical', 'photos', 'routine', 'management', 'shop', 'cart', 'orders', 'stripe', 'messaging', 'voice', 'sms', 'writing', 'account-security', 'database-driver', 'release-policies']
 let concurrency = 1
 let seed
 const selected = []
@@ -91,7 +91,9 @@ async function run(suite, url) {
   const start = performance.now()
   const child = spawn(process.execPath, [...shuffle, '--test', join(project, 'backend/test', `${suite}.test.mjs`)], {
     cwd, detached: true,
-    env: { ...cleanEnv, DATABASE_URL: databaseUrl, AUTH_TEST_DATABASE_URL: databaseUrl }, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...cleanEnv,
+      ...(suite === 'release3' && process.env.RELEASE3_BROWSER === '1' ? { RELEASE3_BROWSER: '1' } : {}),
+      DATABASE_URL: databaseUrl, AUTH_TEST_DATABASE_URL: databaseUrl }, stdio: ['ignore', 'pipe', 'pipe'],
   })
   const group = child.pid === undefined ? undefined : { pid: child.pid, cleanup: undefined }
   if (group) active.add(group)

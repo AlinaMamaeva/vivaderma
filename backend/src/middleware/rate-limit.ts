@@ -124,7 +124,23 @@ export function networkIdentity(value: string | undefined): string {
   return 'v6:' + numbers.slice(0, 4).map(part => part.toString(16)).join(':')
 }
 
-export const ipIdentity = (req: Request) => networkIdentity(req.ip ?? req.socket.remoteAddress)
+// Only the public Render edge validates this hint. Private traffic can
+// supply it too, so it may add a limit but never replace the hard ceiling.
+export const ipIdentity = (req: Request) => {
+  if (environment.STAFF_PORTAL_ONLY === 'true') return 'staff:all-ingress'
+  return networkIdentity(req.ip ?? req.socket.remoteAddress)
+}
+
+export async function limitNetwork(policy: PolicyName, req: Request, res: Response) {
+  await enforceRateLimit(policy, ipIdentity(req), res)
+  if (environment.STAFF_PORTAL_ONLY !== 'true') return
+  const hint = networkIdentity(req.get('cf-connecting-ip'))
+  const client = 'staff:edge:' + hint
+  // Never debit the same finite slot twice.
+  if (bucket(policy, client) !== bucket(policy, 'staff:all-ingress')) {
+    await enforceRateLimit(policy, client, res)
+  }
+}
 export function actorIdentity(req: Request, res: Response) {
   return res.locals.user?.id ? 'user:' + res.locals.user.id : ipIdentity(req)
 }
@@ -204,6 +220,7 @@ export async function enforceRateLimit(policy: PolicyName, identity: string, res
 
 export function rateLimit(policy: PolicyName, identify: Identity = actorIdentity): RequestHandler {
   return async (req, res, next) => {
+    if (identify === ipIdentity) { await limitNetwork(policy, req, res); next(); return }
     const identity = identify(req, res)
     if (identity) await enforceRateLimit(policy, identity, res)
     next()
@@ -220,7 +237,7 @@ export function credentialAccount(policy: 'loginAccount' | 'registrationAccount'
     const { enrollment: _enrollment, ...loginInput } = req.body ?? {}
     const result = policy === 'loginAccount' ? loginSchema.safeParse(loginInput) : registrationRequestSchema.safeParse(req.body)
     if (result.success) await enforceRateLimit(policy, 'email:' + result.data.email, res)
-    else await enforceRateLimit(policy === 'registrationAccount' ? 'registrationMalformed' : 'malformedCredentials', ipIdentity(req), res)
+    else await limitNetwork(policy === 'registrationAccount' ? 'registrationMalformed' : 'malformedCredentials', req, res)
     next()
   }
 }

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { clinicContact, clinicFooterDetails } from '../clinicContact'
-import { usePublicRelease } from '../context/ReleaseContext'
+import { useBookingPreview, usePublicRelease } from '../context/ReleaseContext'
 import { policyLinks, policyPreviewEnabled } from '../pages/policyPaths'
 import { clinicHoursKey, getClinicHours, type ClinicHours } from '../services/api/clinicHours'
 import styles from './Footer.module.scss'
@@ -75,8 +75,9 @@ function FooterNavigation({ title, links }: { title: string; links: { to: string
 }
 
 export function Footer() {
+  const booking = useBookingPreview()
   const publicOnly = usePublicRelease()
-  const previewPolicies = !publicOnly && policyPreviewEnabled
+  const previewPolicies = !booking && !publicOnly && policyPreviewEnabled
   const { data: hours } = useQuery({
     queryKey: clinicHoursKey, queryFn: ({ signal }) => getClinicHours(signal),
     staleTime: 5 * 60_000, retry: false, enabled: !publicOnly,
@@ -92,7 +93,7 @@ export function Footer() {
             {social.map(({ href, label }) => <li key={label}><a href={href}>{label}</a></li>)}
           </ul>}
         </section>
-        <FooterNavigation title="Explore" links={explore} />
+        <FooterNavigation title="Explore" links={booking ? [{ to: 'https://vivadermaclinic.com/', label: 'Home' }] : explore} />
         <section aria-label="Contact the clinic">
           <h2>Contact</h2>
           <address>
@@ -102,7 +103,7 @@ export function Footer() {
           </address>
           {!publicOnly && hours && hours.weekly.some((day) => day.length > 0) && <OpeningHours hours={hours} />}
         </section>
-        {publicOnly ? <FooterNavigation title="Website" links={[{ to: '/contact', label: 'Contact' }, { to: '/website-information', label: 'Website information' }]} /> : <FooterNavigation title="Account" links={account} />}
+        {publicOnly ? <FooterNavigation title="Website" links={[{ to: '/contact', label: 'Contact' }, { to: '/website-information', label: 'Website information' }]} /> : <FooterNavigation title="Account" links={booking ? account.filter(item => item.to !== '/account/orders') : account} />}
       </div>
       <div className={styles.bottom}>
         <small>© {new Date().getFullYear()} Viva Derma</small>

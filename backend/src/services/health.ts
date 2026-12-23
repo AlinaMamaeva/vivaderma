@@ -13,7 +13,7 @@ const database = cachedProbe(async () => {
 }, 1000, 900)
 const limiter = cachedProbe(probeRateLimits, 1000, 850)
 const publicOnly = environment.PUBLIC_RELEASE_ONLY === 'true'
-const storageRequired = !publicOnly && (process.env.NODE_ENV === 'production' || !!environment.PATIENT_PHOTO_DIR || process.env.PRIVATE_PHOTO_WRITES === 'integrity-v1')
+const storageRequired = environment.STAFF_PORTAL_ONLY !== 'true' && !publicOnly && (process.env.NODE_ENV === 'production' || !!environment.PATIENT_PHOTO_DIR || process.env.PRIVATE_PHOTO_WRITES === 'integrity-v1')
 const storage = cachedProbe(async () => {
   await patientPhotoStorage.probe(process.env.PRIVATE_PHOTO_WRITES === 'integrity-v1')
   return true
@@ -32,7 +32,7 @@ function configured() {
   if (environment.ACCOUNT_EMAIL_SECRET) secrets.push(environment.ACCOUNT_EMAIL_SECRET)
   const normalized = secrets.map(value => value?.toLowerCase())
   const independent = normalized.every(value => /^[a-f0-9]{64}$/.test(value ?? '')) && new Set(normalized).size === normalized.length
-  return independent && !!environment.PATIENT_PHOTO_DIR && environment.CORS_ORIGINS.length > 0 &&
+  return independent && (environment.STAFF_PORTAL_ONLY === 'true' || !!environment.PATIENT_PHOTO_DIR) && environment.CORS_ORIGINS.length > 0 &&
     environment.CORS_ORIGINS.every(origin => origin.startsWith('https://')) &&
     (environment.ACCOUNT_EMAIL_PROVIDER === 'disabled' || accountEmailMode() !== 'disabled')
 }

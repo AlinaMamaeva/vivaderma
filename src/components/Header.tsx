@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
 import { Mail, ShoppingBag, UserRound } from 'lucide-react'
 import { dashboardPath, useAuth } from '../context/AuthContext'
-import { usePublicRelease } from '../context/ReleaseContext'
+import { useBookingPreview, usePublicRelease } from '../context/ReleaseContext'
 import { useCart } from '../hooks/useCart'
 import { clinicContact } from '../clinicContact'
 import { ContactModal } from './ContactModal'
@@ -40,7 +40,15 @@ function InstagramIcon() {
 }
 
 export function Header() {
-  return usePublicRelease() ? <HeaderContent publicOnly /> : <AccountHeader />
+  const publicOnly = usePublicRelease()
+  if (useBookingPreview()) return <BookingHeader />
+  return publicOnly ? <HeaderContent publicOnly /> : <AccountHeader />
+}
+
+function BookingHeader() {
+  const { user } = useAuth()
+  return <HeaderContent publicOnly={false} booking
+    profilePath={user ? dashboardPath(user.role) : '/login'} profileLabel={user ? 'My account' : 'Sign in'} />
 }
 
 function AccountHeader() {
@@ -52,7 +60,7 @@ function AccountHeader() {
   return <HeaderContent publicOnly={false} count={count} profilePath={profilePath} profileLabel={profileLabel} />
 }
 
-function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileLabel = 'Sign in' }: { publicOnly: boolean; count?: number; profilePath?: string; profileLabel?: string }) {
+function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '/login', profileLabel = 'Sign in' }: { booking?: boolean; publicOnly: boolean; count?: number; profilePath?: string; profileLabel?: string }) {
   const [contactOpen, setContactOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
@@ -126,11 +134,11 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
           aria-label="Main navigation"
           className={`${styles.navigation} ${menuOpen ? styles.navigationOpen : ''}`}
         >
-          <NavLink to="/" end onClick={closeMenus}>Home</NavLink>
+          <NavLink to={booking ? "https://vivadermaclinic.com/" : "/"} end onClick={closeMenus}>Home</NavLink>
           {!publicOnly && <NavLink to="/book-appointment" className={styles.desktopBooking} onClick={closeMenus}>
             Book Now
           </NavLink>}
-          {menuGroups.map(({ label, links }, index) => (
+          {!booking && menuGroups.map(({ label, links }, index) => (
             <div key={label} ref={openGroup === label ? openGroupRef : null} className={styles.group} onBlur={(event) => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
                 setOpenGroup((current) => current === label ? null : current)
@@ -153,7 +161,7 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
               </div>
             </div>
           ))}
-          <NavLink to={shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>
+          {!booking && <NavLink to={shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>}
           {!publicOnly && <NavLink to={profilePath} className={styles.mobileProfile} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" /> {profileLabel}
           </NavLink>}
@@ -165,7 +173,7 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
           {!publicOnly && <NavLink to={profilePath} className={styles.profile} aria-label={profileLabel} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" />
           </NavLink>}
-          {publicOnly ? <NavLink to="/contact" className={styles.mail} aria-label="Contact Viva Derma" onClick={closeMenus}><Mail size={20} aria-hidden="true" /></NavLink> : <button
+          {booking ? null : publicOnly ? <NavLink to="/contact" className={styles.mail} aria-label="Contact Viva Derma" onClick={closeMenus}><Mail size={20} aria-hidden="true" /></NavLink> : <button
             type="button"
             className={styles.mail}
             aria-label="Open contact form"
@@ -181,10 +189,10 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
           <a href={clinicContact.instagramUrl} aria-label="Instagram" className={styles.instagram} onClick={closeMenus}>
             <InstagramIcon />
           </a>
-          {!publicOnly && <><NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
+          {!publicOnly && <>{!booking && <NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
             <ShoppingBag size={20} aria-hidden="true" />
             <span className={styles.cartCount} aria-hidden="true">{count > 99 ? '99+' : count}</span>
-          </NavLink>
+          </NavLink>}
           <NavLink to="/book-appointment" className={styles.booking} onClick={closeMenus}>Book Appointment</NavLink></>}
           <button
             id="menu-toggle"
@@ -207,9 +215,9 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
             <span aria-hidden="true" />
           </button>
         </div>
-        <NavLink to="/" className={styles.brand} onClick={closeMenus}>Viva Derma</NavLink>
+        <NavLink to={booking ? "https://vivadermaclinic.com/" : "/"} className={styles.brand} onClick={closeMenus}>Viva Derma</NavLink>
       </header>
-      {!publicOnly && <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />}
+      {!booking && !publicOnly && <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />}
     </>
   )
 }

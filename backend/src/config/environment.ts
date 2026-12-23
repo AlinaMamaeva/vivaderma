@@ -20,8 +20,37 @@ export const environment = result.data
 
 // A public-only deployment must never start with enabled financial, clinical,
 // test-mode or delivery providers. The API router also excludes private routes.
-if (environment.PUBLIC_RELEASE_ONLY === 'true') {
-  const disabledProviders = [environment.SMS_PROVIDER, environment.ACCOUNT_EMAIL_PROVIDER,
+export const staffPortal = environment.STAFF_PORTAL_ONLY === 'true'
+if (staffPortal) {
+  const secrets = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY]
+  if (environment.PUBLIC_RELEASE_ONLY === 'true' || process.env.PRIVATE_PHOTO_WRITES !== 'paused' ||
+      environment.AUTH_COOKIE_SECURE === 'false' || environment.CORS_ORIGINS.length !== 1 ||
+      !environment.CORS_ORIGINS[0]?.startsWith('https://') ||
+      secrets.some(key => !/^[a-f0-9]{64}$/i.test(key ?? '')) ||
+      new Set(secrets.map(key => key?.toLowerCase())).size !== secrets.length) {
+    throw new Error('Invalid staff portal configuration')
+  }
+}
+// Local rehearsal only. A production activation requires a separate reviewed mode.
+export const bookingPreview = environment.RELEASE_3_LOCAL === 'true'
+if (bookingPreview) {
+  const db = new URL(environment.DATABASE_URL)
+  const origin = environment.CORS_ORIGINS[0]
+  const keys = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY, environment.ACCOUNT_EMAIL_SECRET]
+  if (process.env.NODE_ENV !== 'test' || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true' ||
+      environment.BACKEND_HOST !== '127.0.0.1' || db.hostname !== '127.0.0.1' || !db.port || db.port === '5432' ||
+      db.search || db.hash || db.pathname !== '/functional_release3' || environment.DATABASE_URL !== process.env.AUTH_TEST_DATABASE_URL ||
+      process.env.PRIVATE_PHOTO_WRITES !== 'paused' || environment.PATIENT_PHOTO_DIR ||
+      environment.ACCOUNT_EMAIL_PROVIDER !== 'mock' || environment.ACCOUNT_RESEND_API_KEY ||
+      environment.OPENAI_API_KEY || environment.WRITING_OPENAI_API_KEY ||
+      environment.AUTH_COOKIE_SECURE === 'false' || environment.CORS_ORIGINS.length !== 1 ||
+      !origin || !/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || environment.ACCOUNT_EMAIL_ORIGIN !== origin ||
+      keys.some(key => !/^[a-f0-9]{64}$/i.test(key ?? '')) || new Set(keys.map(k => k?.toLowerCase())).size !== keys.length) {
+    throw new Error('Booking preview requires isolated local test settings')
+  }
+}
+if (bookingPreview || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true') {
+  const disabledProviders = [environment.SMS_PROVIDER, bookingPreview ? 'disabled' : environment.ACCOUNT_EMAIL_PROVIDER,
     environment.WRITING_PROVIDER, environment.VOICE_PROVIDER].every(provider => provider === 'disabled')
   const disabledFlags = [environment.STRIPE_PAYMENTS_ENABLED, environment.STRIPE_LIVE_PAYMENTS_ENABLED,
     environment.STRIPE_TAX_ENABLED, environment.DEV_CHECKOUT_ENABLED, environment.SMS_ENABLED,
