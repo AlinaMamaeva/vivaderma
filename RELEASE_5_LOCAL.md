@@ -32,3 +32,5 @@ The functional runner creates its own temporary database and private files. The 
 ## Before hosted use
 
 Require separate approval for hosted clinical access and photo writes. Confirm role assignments, identity verification, photo consent and retention procedures, vendor safeguards, private durable storage capacity, key custody, encrypted off-site recovery and audit monitoring. Validate compatible readers and a coordinated restore before any write activation. Rollback must fence writes and retain compatible readers. No public marketing rights are implied.
+
+Manual acceptance passed on December 23, 2026, including private photo preview and patient gallery refresh. This approval covers local testing only.

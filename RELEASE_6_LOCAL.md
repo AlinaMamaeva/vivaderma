@@ -1,6 +1,6 @@
 # Release 6 local rehearsal
 
-Manual acceptance is pending for Releases 5 and 6. The starting snapshot preserves the reviewed Release 5 worktree. No production or public activation is authorized.
+Manual acceptance passed for Releases 5 and 6 on December 23, 2026. The starting snapshot preserves the reviewed Release 5 worktree. No production or public activation is authorized.
 
 RELEASE_6_LOCAL extends the isolated clinical and private photo modes. Use the functional runner with Docker PostgreSQL 17 and a clean checkout. Run npm run backend:build, npm run build and npm run backend:test:functional -- release6 messaging sms --concurrency=2.
 
