@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ClipboardList, LockKeyhole, Moon, NotebookPen, Plus, ShieldAlert, Sparkles, Sun, Trash2 } from 'lucide-react'
+import { ClinicalScribe } from '../../components/ClinicalScribe'
 import { AssistedTextarea } from '../../components/WritingAssistant'
 import type { WritingContext } from '../../services/api/writing'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -53,6 +54,10 @@ export function VisitEditor({ patientId, record, appointments, timeZone, pending
     onDirtyChange(false)
   }
 
+  const destinations = {
+    Reason: 'reason', Assessment: 'skinAssessment', Treatment: 'treatment', Progress: 'progress',
+    Recommendations: 'recommendations', 'Private note': 'privateNote',
+  } as const
   function assisted(name: VisitText, label: string, placeholder: string) {
     return <AssistedTextarea compact scope={scope} label={label} name={name} rows={3} maxLength={3000}
       placeholder={placeholder} value={draft[name]} onValue={(value) => change(name, value)} />
@@ -72,6 +77,16 @@ export function VisitEditor({ patientId, record, appointments, timeZone, pending
           </select>
         </label>
       </div>
+      <ClinicalScribe scope={scope} disabled={pending}
+        labels={Object.entries(destinations).filter(([, key]) => !draft[key]).map(([label]) => label)}
+        apply={fields => {
+          const next = { ...draft }
+          for (const [label, key] of Object.entries(destinations)) {
+            if (fields[label] && !next[key]) next[key] = fields[label]
+          }
+          setDraft(next)
+          onDirtyChange(true)
+        }} />
       {assisted('reason', 'Reason for visit', 'What brought the patient in today?')}
     </fieldset>
     <fieldset className={history.formCard} disabled={pending} aria-labelledby="visit-assessment-heading">
@@ -240,6 +255,21 @@ export function PlanEditor({ patientId, record, visits, pending, save, cancel, o
   return <form className={history.visitForm} onSubmit={submit} aria-busy={pending}>
     <fieldset className={history.formCard} disabled={pending} aria-labelledby="plan-details-heading">
       <h3 id="plan-details-heading" className={history.formHeading}><ClipboardList size={20} aria-hidden="true" />Care Plan Details</h3>
+      <ClinicalScribe scope={scope} disabled={pending}
+        labels={[...(!instructions ? ['Instructions'] : []), ...(!precautions ? ['Precautions'] : []), 'Morning', 'Evening']}
+        apply={fields => {
+          if (fields.Instructions) setInstructions(fields.Instructions)
+          if (fields.Precautions) setPrecautions(fields.Precautions)
+          for (const period of ['Morning', 'Evening']) {
+            if (!fields[period]) continue
+            const [product, amount, frequency, instructions] = fields[period].split('|').map(value => value.trim())
+            const step = { key: crypto.randomUUID(), product, amount: amount || null, frequency, instructions,
+              weekdays: [0, 1, 2, 3, 4, 5, 6], repeatEveryDays: null }
+            const append = period === 'Morning' ? setMorning : setEvening
+            append(current => [...current, step])
+          }
+          onDirtyChange()
+        }} />
       <div className={history.shortFields}>
         <label>Plan title<input name="title" required maxLength={120} defaultValue={record?.title} onChange={onDirtyChange} /></label>
         <label>Associated visit

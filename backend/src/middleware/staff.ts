@@ -90,6 +90,7 @@ export const matrix =
   "POST /admin/sms/trigger": "owner",
   "POST /admin/treatment-categories": "owner",
   "POST /admin/treatments": "owner",
+  "POST /admin/writing/scribe": "owner",
   "POST /admin/writing/suggestions": "owner",
   "POST /notifications/:id/read": "care",
   "POST /notifications/read-all": "care",

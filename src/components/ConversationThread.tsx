@@ -1,4 +1,4 @@
-import { useMessagingPreview } from '../context/ReleaseContext'
+import { useAssistantPreview, useMessagingPreview } from '../context/ReleaseContext'
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -10,6 +10,7 @@ import { getConversation, markConversationRead, messagesKey, notificationsKey, s
 import styles from './PatientMessaging.module.scss'
 import panels from './ComposerPanels.module.scss'
 
+const ClinicalScribe = lazy(() => import('./ClinicalScribe').then(({ ClinicalScribe }) => ({ default: ClinicalScribe })))
 const WritingAssistant = lazy(() => import('./WritingAssistant').then(({ WritingAssistant }) => ({ default: WritingAssistant })))
 
 const VoiceComposer = lazy(() => import('./VoiceComposer').then(({ VoiceComposer }) => ({ default: VoiceComposer })))
@@ -34,6 +35,7 @@ function visibleAnchor(panel: HTMLElement) {
 
 export function ConversationThread({ actor, id }: { actor: MessagingIdentity; id: string }) {
   const client = useQueryClient()
+  const assistant = useAssistantPreview()
   const communications = useMessagingPreview()
   const key = [...messagesKey, actor.id, 'thread', id]
   const [draft, setDraft] = useState('')
@@ -220,6 +222,10 @@ export function ConversationThread({ actor, id }: { actor: MessagingIdentity; id
       </div>}
       {read.error && <p role="alert">{authErrorMessage(read.error, 'Could not update read status.')} <button
         className={actions.secondary} type="button" onClick={() => resetRead()}>Retry read status</button></p>}
+      {assistant && actor.role === 'ADMIN' && <Suspense fallback={null}>
+        <ClinicalScribe scope={{ context: 'message', id }} labels={['Message']}
+          disabled={send.isPending || !!draft} apply={fields => editDraft(fields.Message)} />
+      </Suspense>}
       <form className={styles.composer} onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <label className={styles.visuallyHidden} htmlFor="private-message">Message</label>
         <div className={styles.composerRow}>
@@ -232,7 +238,7 @@ export function ConversationThread({ actor, id }: { actor: MessagingIdentity; id
             }
           }}
           value={draft} onSelect={(event) => setSelection({ start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd })} onChange={(event) => editDraft(event.target.value)} />
-          {!communications && actor.role === 'ADMIN' && <Suspense fallback={null}>
+          {(!communications || assistant) && actor.role === 'ADMIN' && <Suspense fallback={null}>
             <VoiceComposer key={actor.id + id} userId={actor.id} conversation={id} draft={draft} changeDraft={editDraft} disabled={send.isPending}
               focusDraft={() => draftInput.current?.focus({ preventScroll: true })} />
             <WritingAssistant compactLabel="Message" scope={{ context: 'message', id }} value={draft} change={editDraft}

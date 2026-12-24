@@ -2,13 +2,13 @@ import { rateLimit, writingWork } from '../middleware/rate-limit.js'
 import { Router, json, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/database.js'
-import { environment } from '../config/environment.js'
+import { assistantPreview, environment } from '../config/environment.js'
 import { requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 import { assertMessagingConversation } from '../services/patient-messaging.js'
 import { writingInput, writingOverview, writeSuggestion, type WritingInput } from '../services/writing.js'
 
-async function authorize(input: WritingInput, userId: string) {
+async function authorize(input: Pick<WritingInput, 'context' | 'id' | 'patientId'>, userId: string) {
   const { id, context, patientId } = input
   const missing = () => new HttpError(404, 'WRITING_RESOURCE', 'This editor resource is unavailable.')
   const uuid = z.uuid()
@@ -53,6 +53,15 @@ writingRouter.patch('/settings', requireTrustedOrigin, json({ limit: '1kb' }), a
     } })
   })
   res.json(await writingOverview())
+})
+// Authorize the destination, never the note body. Scribe parsing stays on device.
+if (assistantPreview) writingRouter.post('/scribe', requireTrustedOrigin, rateLimit('writing'), json({ limit: '1kb' }), async (req, res) => {
+  const scope = writingInput.pick({ context: true, id: true, patientId: true }).parse(req.body)
+  if (!['visit', 'plan', 'message'].includes(scope.context)) throw new HttpError(400, 'WRITING_RESOURCE', 'Invalid destination.')
+  await authorize(scope, res.locals.user.id)
+  await prisma.accessEvent.create({ data: { actor: res.locals.user.id, action: 'SCRIBE_REVIEW',
+    resource: scope.context, target: scope.patientId ?? scope.id, outcome: 'AUTHORIZED' } })
+  res.sendStatus(204)
 })
 writingRouter.post('/suggestions', requireTrustedOrigin, rateLimit('writing'), json({ limit: '32kb' }), writingWork(async (req, res) => {
   const input = writingInput.parse(req.body)

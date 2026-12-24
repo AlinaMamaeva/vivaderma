@@ -1,3 +1,4 @@
+import { useAssistantPreview } from '../context/ReleaseContext'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AudioLines, Mic, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
@@ -45,6 +46,7 @@ function dispose(pending: Pending) {
 export function VoiceComposer({ userId, conversation, draft, changeDraft, disabled, focusDraft }: {
   userId: string; conversation: string; draft: string; changeDraft: (text: string) => void; disabled: boolean; focusDraft: () => void
 }) {
+  const reviewFirst = useAssistantPreview()
   const fieldId = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const transcribeButton = useRef<HTMLButtonElement>(null)
@@ -168,6 +170,11 @@ export function VoiceComposer({ userId, conversation, draft, changeDraft, disabl
       if (operation.current !== pending || controller.signal.aborted) return
       if (!transcript) throw new Error('Transcription returned no text. Try again.')
       const value = appendTranscript(latestDraft.current, transcript)
+      if (reviewFirst) {
+        setPhase('preview')
+        setText(transcript)
+        return
+      }
       if (!append || value.length > 4000) {
         setPhase('preview')
         setText(transcript)

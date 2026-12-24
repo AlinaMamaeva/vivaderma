@@ -1,6 +1,6 @@
 import OpenAI from 'openai'
 import { z } from 'zod'
-import { environment as env } from '../config/environment.js'
+import { assistantPreview, environment as env } from '../config/environment.js'
 import { prisma } from '../config/database.js'
 import { HttpError } from '../middleware/errors.js'
 
@@ -69,8 +69,28 @@ const mock: WritingProvider = {
       english: fixed === 'Здравствуйте, запись подтверждена.' ? 'Hello, your appointment is confirmed.' : fixed,
       russian: fixed === 'Hello, your appointment is confirmed.' ? 'Здравствуйте, запись подтверждена.' : fixed,
     }
+    if (assistantPreview) {
+      if ((action === 'english' || action === 'russian') && examples[action] === fixed) {
+        throw new HttpError(422, 'WRITING_EXAMPLE', 'Mock translation supports only the sample appointment confirmation.')
+      }
+      const suggestion = action === 'clarity' ? fixed.replace(/\bin order to\b/gi, 'to') : examples[action]
+      return decodeMockWriting(env.RELEASE_9_MOCK_FORMAT === 'claude'
+        ? { content: [{ type: 'text', text: suggestion }] }
+        : { output_text: suggestion }, suggestion)
+    }
     return { suggestion: examples[action] }
   },
+}
+
+// Local fixtures have an exact expected transformation. Reject any extra clinical content.
+export function decodeMockWriting(response: unknown, expected: string) {
+  const envelope = z.union([
+    z.strictObject({ output_text: z.string() }),
+    z.strictObject({ content: z.tuple([z.strictObject({ type: z.literal('text'), text: z.string() })]) }),
+  ]).parse(response)
+  const suggestion = 'output_text' in envelope ? envelope.output_text : envelope.content[0].text
+  if (suggestion !== expected) throw new HttpError(422, 'WRITING_UNEXPECTED', 'Unexpected mock content.')
+  return { suggestion }
 }
 
 const resultShape = z.strictObject({ suggestion: z.string(), clarify: z.boolean() })
@@ -165,6 +185,12 @@ export async function writeSuggestion(input: WritingInput, signal: AbortSignal, 
       .suggest({ action: input.action, language: input.language, text: protectedText?.masked ?? input.text }, combined)
     combined.throwIfAborted()
     const suggestion = (protectedText?.restore(raw) ?? raw).trim()
+    if (assistantPreview && provider && suggestion !== (await mock.suggest(input, combined)).suggestion) {
+      throw new HttpError(422, 'WRITING_UNEXPECTED', 'The result differs from the approved local transformation.')
+    }
+    if (assistantPreview && clinical.has(input.context) && writingWarnings(input.text, suggestion, true).length) {
+      throw new HttpError(422, 'WRITING_PROTECTED_TERMS', 'Keep the source quantities, units and warnings unchanged.')
+    }
     if (!suggestion || suggestion.includes('\0') || suggestion.length > env.WRITING_MAX_OUTPUT) {
       throw new HttpError(422, 'WRITING_OUTPUT_LIMIT', 'The suggestion did not fit the selected editor.')
     }

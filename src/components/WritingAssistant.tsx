@@ -1,4 +1,4 @@
-import { useClinicalPreview } from '../context/ReleaseContext'
+import { useAssistantPreview, useClinicalPreview } from '../context/ReleaseContext'
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
@@ -46,7 +46,9 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
     enabled: open, staleTime: 30000, retry: false })
   const mode = scope.context === 'contact' ? status.data?.contact : clinical ? status.data?.clinical : status.data?.nonclinical
   const stale = !!source && value !== source.draft
-  const numericChange = numbers(original) !== numbers(text)
+  const preview = useAssistantPreview()
+  const dates = (s: string) => JSON.stringify(s.toLowerCase().match(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b|(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр|сегодня|вчера|завтра)\p{L}*/gu) ?? [])
+  const numericChange = numbers(original) !== numbers(text) || (preview && dates(original) !== dates(text))
   const limit = Math.min(maxLength - value.length + original.length, status.data?.maxOutput ?? maxLength)
   const updatedDraft = source ? source.draft.slice(0, source.start) + text.trim() + source.draft.slice(source.end) : text.trim()
   useEffect(() => () => {
@@ -208,7 +210,8 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
 
 export function WritingAssistant(props: Omit<ComponentProps<typeof Editor>, 'userId'>) {
   const { user } = useAuth()
-  if (useClinicalPreview() || user?.staffRole !== 'OWNER') return null
+  const assistant = useAssistantPreview()
+  if ((useClinicalPreview() && !assistant) || user?.staffRole !== 'OWNER') return null
   return <Editor key={[user.id, props.scope.context, props.scope.patientId, props.scope.id].join(':')} userId={user.id} {...props} />
 }
 
