@@ -1,3 +1,4 @@
+import { ImagePreview } from '../../components/LocalPhotoPreview'
 import { AssistedTextarea } from '../../components/WritingAssistant'
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -40,16 +41,6 @@ function priceInCents(value: string) {
   if (!moneyPattern.test(value)) return NaN
   const [whole, fraction = ''] = value.split('.')
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
-}
-
-function ImagePreview({ file }: { file: File }) {
-  const [url, setUrl] = useState('')
-  useEffect(() => {
-    const objectUrl = URL.createObjectURL(file)
-    setUrl(objectUrl)
-    return () => URL.revokeObjectURL(objectUrl)
-  }, [file])
-  return url ? <img src={url} alt="" /> : null
 }
 
 function IconAction({ icon: Icon, label, tooltip = label, disabled, danger, onClick }: {
@@ -468,7 +459,7 @@ function ProductForm({ product, categories, saved, cancel, adjust, requestDelete
       stockReason: value('stockReason') || undefined, lowStockThreshold: Number(value('lowStockThreshold')),
       status, featured: form.has('featured'), displayOrder,
     }
-    if (status === 'ACTIVE' || product?.status === 'ACTIVE') {
+    if (status === 'ACTIVE' || (status === 'ARCHIVED' && product?.status === 'ACTIVE')) {
       reviewButton.current = submitter instanceof HTMLButtonElement ? submitter : null
       setReview(payload)
     } else save(payload)
@@ -561,7 +552,7 @@ function ProductForm({ product, categories, saved, cancel, adjust, requestDelete
       aria-describedby="shop-publish-detail" onCancel={(event) => { event.preventDefault(); closeReview() }}>
       <h2 id="shop-publish-title">{publishing ? 'Confirm publication' : 'Remove from the shop?'}</h2>
       <p id="shop-publish-detail">{publishing ? <>Publish <strong>{review.name}</strong> at {dollars.format(review.priceCents / 100)} in the public shop?</>
-        : <>Saving <strong>{review.name}</strong> as {review.status === 'DRAFT' ? 'a draft' : 'archived'} removes it from the public shop.</>}</p>
+        : <>Saving <strong>{review.name}</strong> as archived removes it from the public shop.</>}</p>
       {mutation.isPending && <p className={shop.muted} role="status">{publishing ? 'Publishing…' : 'Saving…'}</p>}
       {mutation.error && <p className={styles.error} role="alert">{stockChanged
         ? 'Inventory changed while you were editing. Choose Keep editing, then confirm again using the refreshed stock.'
@@ -572,7 +563,7 @@ function ProductForm({ product, categories, saved, cancel, adjust, requestDelete
         <button type="button" className={actions.primary} disabled={mutation.isPending || stockChanged} onClick={() => save(review)}>
           {mutation.isPending ? (publishing ? 'Publishing…' : 'Saving…')
             : mutation.isError ? (publishing ? 'Retry publication' : 'Retry')
-            : publishing ? 'Confirm and publish' : 'Confirm status change'}
+            : publishing ? 'Confirm publication' : 'Confirm status change'}
         </button>
       </div>
     </dialog>, document.body)}
