@@ -17,6 +17,10 @@ export function MyPatientPhotos() {
     queryFn: ({ signal }) => getPatientPhotos(signal),
     retry: retryClinicalRead,
     refetchOnMount: 'always',
+    // Publication occurs in a separate staff session. Refresh only the visible timeline.
+    enabled: !!user,
+    refetchInterval: ({ state }) => state.status === 'success' ? 15_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   return (
