@@ -1,3 +1,4 @@
+import { usePaymentPreview } from '../context/ReleaseContext'
 import { useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,6 +20,7 @@ export function PaymentResult() {
 }
 
 function PaymentStatus({ id }: { id: string }) {
+  const simulated = usePaymentPreview()
   const [parameters] = useSearchParams()
   const { user, loading, failed, credentialEpoch, credentialsCurrent } = useAuth()
   const client = useQueryClient()
@@ -96,7 +98,7 @@ function PaymentStatus({ id }: { id: string }) {
     </form>}
     {order && <section className={checkout.panel}>
       <h2>{order.number}</h2>
-      {paid && <p role="status">{order.paymentStatus === 'REFUNDED' ? 'Stripe confirmed a full refund.' : 'Stripe confirmed your payment.'}</p>}
+      {paid && <p role="status">{simulated ? 'Local payment simulation. No money moved.' : order.paymentStatus === 'REFUNDED' ? 'Stripe confirmed a full refund.' : 'Stripe confirmed your payment.'}</p>}
       {terminal && <p role="status">This session expired or was cancelled. Your cart is available for a new checkout.</p>}
       {!paid && !terminal && (returned === 'cancel'
         ? <p role="status">You left Stripe Checkout. You can resume payment or close this session.</p>

@@ -1,4 +1,4 @@
-import { useShopPreview } from '../context/ReleaseContext'
+import { usePaymentPreview, useShopPreview } from '../context/ReleaseContext'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -59,6 +59,7 @@ function CartLine({ item, busy, target, adjust, change, error }: {
 
 export function CartPage() {
   const shopPreview = useShopPreview()
+  const payments = usePaymentPreview()
   const cart = useCart()
   const mutation = useCartChange()
   const submitting = useRef(false)
@@ -129,8 +130,8 @@ export function CartPage() {
       <aside className={styles.summary} aria-label="Order summary">
         <h2>Order Summary</h2>
         <dl><dt>Subtotal</dt><dd>{money(cart.data.subtotalCents)}</dd></dl>
-        <p>{shopPreview ? 'Checkout is unavailable in this preview.' : 'Shipping and taxes are calculated at checkout.'}</p>
-        {shopPreview || busy || blocked || cart.isError || cart.authFailed
+        <p>{shopPreview && !payments ? 'Checkout is unavailable in this preview.' : 'Shipping and taxes are calculated at checkout.'}</p>
+        {(shopPreview && !payments) || busy || blocked || cart.isError || cart.authFailed
           ? <button type="button" className={styles.primary} disabled>Proceed to Checkout</button>
           : <Link className={styles.primary} to="/checkout">Proceed to Checkout<ArrowRight size={18} /></Link>}
         <div role="status">{busy ? 'Updating your bag…' : blocked ? 'Resolve unavailable items or quantities to continue.' : ''}</div>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
+import { usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -90,6 +90,7 @@ export function App() {
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
   const shop = useShopPreview()
+  const payments = usePaymentPreview()
   const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const publicOnly = usePublicRelease()
@@ -127,6 +128,8 @@ export function App() {
     <Route element={<ProtectedRoute role="ADMIN" />}>
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate replace to="/admin/appointments" />} />
+        {payments && <Route path="settings/shipping" element={<RouteContent><ShippingSettingsPage /></RouteContent>} />}
+        {payments && <Route path="settings" element={<Navigate replace to="/admin/settings/shipping" />} />}
         {shop && <>
           <Route path="shop" element={<RouteContent><AdminShop /></RouteContent>} />
           <Route path="orders" element={<RouteContent><AdminOrders /></RouteContent>} />
@@ -147,6 +150,10 @@ export function App() {
     </Route>
     <Route element={<MainLayout />}>
       <Route index element={<Navigate replace to="/book-appointment" />} />
+      {payments && <>
+        <Route path="/checkout" element={<RouteContent><Checkout /></RouteContent>} />
+        <Route path="/checkout/payment/:id" element={<RouteContent><PaymentResult /></RouteContent>} />
+      </>}
       {shop && <>
         <Route path="/shop" element={<RouteContent><Shop /></RouteContent>} />
         <Route path="/shop/:slug" element={<RouteContent><ProductPage /></RouteContent>} />

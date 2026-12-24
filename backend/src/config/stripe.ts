@@ -1,8 +1,15 @@
 import Stripe from 'stripe'
-import { environment } from './environment.js'
+import { randomBytes } from 'node:crypto'
+import { localStripe } from './stripe-preview.js'
+import { paymentPreview, environment } from './environment.js'
 import { HttpError } from '../middleware/errors.js'
 
+const localSigning = paymentPreview ? randomBytes(32).toString('hex') : ''
 export function stripeConfiguration() {
+  if (paymentPreview) return {
+    configured: true, live: false, secret: localSigning, frontendOrigin: environment.CORS_ORIGINS[0],
+    taxCode: 'txcd_99999999', enabled: true,
+  }
   const key = environment.STRIPE_SECRET_KEY ?? ''
   const live = key.startsWith('sk_live_')
   const secret = environment.STRIPE_WEBHOOK_SECRET ?? ''
@@ -47,5 +54,6 @@ export function createStripeHttpClient(): ReturnType<typeof Stripe.createNodeHtt
 let client: Stripe | undefined
 export function stripeClient() {
   if (!stripeConfiguration().configured) throw new HttpError(503, 'STRIPE_UNAVAILABLE', 'Payments are temporarily unavailable.')
+  if (paymentPreview) return client ??= localStripe()
   return client ??= new Stripe(environment.STRIPE_SECRET_KEY!, { maxNetworkRetries: 0, timeout: 8_000, httpClient: createStripeHttpClient() })
 }
