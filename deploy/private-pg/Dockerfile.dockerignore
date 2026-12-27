@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!deploy/
+!deploy/private-pg/
+!deploy/private-pg/*.sql
+!deploy/private-pg/*.conf
+!deploy/private-pg/*.mjs
+!deploy/private-pg/entry.sh
+!deploy/private-pg/backup.sh
+!deploy/private-pg/migrate.sh
+!backend/
+!backend/prisma/
+!backend/prisma/schema.prisma
+!backend/prisma/migrations/
+!backend/prisma/migrations/**/migration.sql
+!backend/prisma/migrations/migration_lock.toml

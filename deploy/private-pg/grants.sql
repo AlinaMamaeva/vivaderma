@@ -1,0 +1,11 @@
+BEGIN;
+REVOKE ALL ON DATABASE vd_staff FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT CONNECT ON DATABASE vd_staff TO vd_runtime;
+GRANT USAGE ON SCHEMA public TO vd_runtime;
+GRANT SELECT, UPDATE(password_hash,session_version,updated_at) ON users TO vd_runtime;
+GRANT SELECT, UPDATE("lastStep",recovery,secret,"grantHash","grantUntil","pendingSecret","challengeHash","challengeUntil","challengeVersion",failures,"lockedUntil") ON "StaffAccess" TO vd_runtime;
+GRANT SELECT,INSERT,UPDATE,DELETE ON auth_sessions,rate_limit_buckets TO vd_runtime;
+GRANT SELECT,INSERT ON "AccessEvent" TO vd_runtime;
+GRANT SELECT,UPDATE(state) ON account_actions TO vd_runtime;
+COMMIT;

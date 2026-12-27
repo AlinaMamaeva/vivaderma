@@ -1,0 +1,12 @@
+NODE_ENV=production
+STAFF_PORTAL_ONLY=true
+PUBLIC_RELEASE_ONLY=false
+PRIVATE_PHOTO_WRITES=paused
+AUTH_COOKIE_SECURE=true
+DATABASE_POOL_MAX=4
+NODE_EXTRA_CA_CERTS=/etc/secrets/root.crt
+# Set individually via protected configuration. No defaults.
+# DATABASE_URL=postgresql://vd_runtime:<url-encoded-random-password>@<exact-internal-host>:5432/vd_staff?sslmode=verify-full
+# CORS_ORIGINS=https://<exact-existing-service-host>
+# TRUSTED_PROXY_CIDRS=<verified-ingress-only>
+# AUTH_JWT_SECRET, RATE_LIMIT_SECRET, ADMIN_MFA_KEY each independent 32 random bytes encoded as hex

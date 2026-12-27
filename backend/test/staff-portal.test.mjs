@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const hex = length => randomBytes(length).toString('hex')
+
+test('Restricted staff portal login and isolation', async t => {
+  assert.equal(process.env.NODE_ENV, undefined)
+  assert.equal(process.env.DATABASE_URL, undefined)
+  assert.equal((await import('node:fs')).existsSync('backend/.env'), false)
+  const cwd = mkdtempSync(join(tmpdir(), 'vd-staff-'))
+  const cleanup = [() => rmSync(cwd, { recursive: true, force: true })]
+  t.after(async () => {
+    const errors = []
+    for (const stop of cleanup.reverse()) {
+      try { await stop() } catch { errors.push('cleanup failed') }
+    }
+    assert.equal(errors.length, 0)
+  })
+  const name = 'vd-r2-probe-' + hex(8)
+  const password = hex(24)
+  const dockerHome = process.env.HOME
+  function docker(...args) {
+    const result = spawnSync('docker', args, { encoding: 'utf8', env: {
+      HOME: dockerHome, PATH: process.env.PATH, POSTGRES_PASSWORD: password, POSTGRES_DB: 'h3_probe',
+    } })
+    assert.equal(result.status, 0, 'Docker ' + args[0] + ' failed')
+    return result.stdout.trim()
+  }
+  docker('run', "--pull=never", '-d', '--name', name, '--log-driver', 'none', '--tmpfs', '/var/lib/postgresql/data',
+    '-e', 'POSTGRES_PASSWORD', '-e', 'POSTGRES_DB', '-p', '127.0.0.1::5432', 'postgres:17')
+  cleanup.push(() => docker('rm', '-f', name))
+  for (let i = 0; i < 60; i++) {
+    try { docker('exec', name, 'pg_isready', '-U', 'postgres', '-d', 'h3_probe', '-h', '127.0.0.1'); break }
+    catch { if (i === 59) assert.fail('PostgreSQL readiness timeout'); await wait(500) }
+  }
+  const address = docker('port', name, '5432/tcp')
+  assert.ok(/^127\.0\.0\.1:\d+$/.test(address) && address !== '127.0.0.1:5432')
+  const env = {
+    PATH: process.env.PATH, HOME: cwd, NODE_ENV: 'test', H3_ADDRESS: address,
+    DATABASE_URL: 'postgresql://postgres:' + password + '@' + address + '/h3_probe',
+    CORS_ORIGINS: 'https://clinic.example.test', AUTH_JWT_SECRET: hex(32), H3_MARKER: hex(16), ADMIN_MFA_KEY: hex(32), ACCOUNT_EMAIL_SECRET: hex(32),
+  }
+  const migration = spawnSync(join(root, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--config', join(root, 'backend/prisma.config.ts')],
+    {cwd,env,stdio:"pipe"})
+  assert.equal(migration.status,0)
+  const restricted = hex(24)
+  const {Client} = await import('pg')
+  const owner = new Client({connectionString:env.DATABASE_URL})
+  await owner.connect()
+  try {
+    await owner.query(`CREATE ROLE portal_runtime LOGIN PASSWORD '${restricted}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+      GRANT SELECT, UPDATE(password_hash,session_version,updated_at) ON users TO portal_runtime;
+      GRANT SELECT, UPDATE("lastStep",recovery,secret,"grantHash","grantUntil","pendingSecret","challengeHash","challengeUntil","challengeVersion",failures,"lockedUntil") ON "StaffAccess" TO portal_runtime;
+      GRANT SELECT,INSERT,UPDATE,DELETE ON auth_sessions,rate_limit_buckets TO portal_runtime;
+      GRANT SELECT,INSERT ON "AccessEvent" TO portal_runtime;
+      GRANT SELECT,UPDATE(state) ON account_actions TO portal_runtime;`)
+    const {randomUUID}=await import('node:crypto')
+    const bcrypt = await import('bcryptjs')
+    const hash=await bcrypt.hash(env.H3_MARKER,10)
+    const id=randomUUID()
+    const email=hex(8)+'@example.test'
+    const patient='other-'+email
+    await owner.query("INSERT INTO users(id,full_name,email,password_hash,role,updated_at) VALUES ($1,'Example',$2,$3,'ADMIN',now()),($4,'Example',$5,$3,'PATIENT',now())",[id,email,hash,randomUUID(),patient])
+    const operator=spawnSync(process.execPath,['--input-type=module','-e',`
+      const {grantEnrollment}=await import('${new URL('../dist/services/staff.js',import.meta.url)}')
+      const {prisma}=await import('${new URL('../dist/config/database.js',import.meta.url)}')
+      const {writeSync}=await import('node:fs')
+      writeSync(3,await grantEnrollment(process.env.TEST_ID))
+      await prisma.$disconnect()`],{cwd,env:{...env,TEST_ID:id},stdio:['ignore','ignore','ignore','pipe']})
+    assert.equal(operator.status,0)
+    Object.assign(process.env,env,{STAFF_PORTAL_ONLY:'true',PRIVATE_PHOTO_WRITES:'paused',RATE_LIMIT_SECRET:hex(32),
+      DATABASE_URL:'postgresql://portal_runtime:'+restricted+'@'+address+'/h3_probe'})
+    assert.equal(process.env.NODE_ENV,"test")
+    const {app}=await import('../dist/app.js')
+    const {prisma}=await import('../dist/config/database.js')
+    const {closeRateLimits}=await import('../dist/middleware/rate-limit.js')
+    const server=app.listen(0,'127.0.0.1')
+    await new Promise(resolve=>server.once('listening',resolve))
+    cleanup.push(async()=>{server.close(); await prisma.$disconnect();await closeRateLimits()})
+    const call=(path,body,cookie='',origin=env.CORS_ORIGINS)=>fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{
+      method:body?'POST':'GET',headers:{origin,cookie,'X-Private-Identity':id,'content-type':'application/json'},body:body&&JSON.stringify(body)})
+    const loginPage=await fetch('http://127.0.0.1:'+server.address().port+'/login')
+    assert.equal(loginPage.status,200)
+    assert.ok(loginPage.headers.get('content-security-policy').includes("frame-ancestors 'none'"))
+    assert.ok((await loginPage.text()).includes('/assets/'))
+    const password=env.H3_MARKER
+    assert.equal((await call('ready')).status,200)
+    const bad=await call('auth/login',{email,password},'','https://outside.example.test')
+    assert.equal(bad.status,403)
+    assert.equal(bad.headers.has('access-control-allow-origin'),false)
+    assert.equal((await call('auth/login',{email:patient,password})).status,401)
+    const start=await call('auth/login',{email,password,enrollment:operator.output[3].toString()})
+    assert.equal(start.status,202)
+    const challenge=start.headers.get('set-cookie').split(';')[0]
+    assert.equal((await call('auth/me',null,challenge)).status,401)
+    const {TOTP}=await import('otpauth')
+    const {manual}=await start.json()
+    const verified=await call('auth/staff/verify',{code:new TOTP({secret:manual}).generate()},challenge)
+    assert.equal(verified.status,200)
+    const result=await verified.json()
+    assert.equal(result.user.staffRole,'OWNER')
+    assert.equal(result.recoveryCodes.length,8)
+    const session=verified.headers.getSetCookie()[0]
+    assert.ok(['HttpOnly','Secure','SameSite=Lax','Path=/','__Host-'].every(x=>session.includes(x)))
+    const cookie=session.split(';')[0]
+    for(const path of ['auth/me','auth/security/settings'])assert.equal((await call(path,null,cookie)).status,200)
+    for(const path of ['admin/patients','admin/dashboard','account','shop','orders'])assert.equal((await call(path,null,cookie)).status,404)
+    for(const path of ['auth/register','auth/security/forgot-password','auth/staff/manage/'+id,'appointments','checkout','account/photos','stripe','callbacks'])assert.equal((await call(path,{},cookie)).status,404)
+    await assert.rejects(prisma.$queryRawUnsafe('SELECT 1 FROM patient_photos LIMIT 0'))
+    await assert.rejects(prisma.$executeRawUnsafe('DELETE FROM "AccessEvent" WHERE false'))
+    const stored=(await owner.query('SELECT secret,recovery FROM "StaffAccess"')).rows[0]
+    assert.ok(stored.secret && !stored.secret.includes(manual) && !stored.recovery.includes(result.recoveryCodes[0]))
+    assert.equal((await call('auth/logout',{},cookie)).status,204)
+    assert.equal((await call('auth/me',null,cookie)).status,401)
+  } finally {await owner.end()}
+})

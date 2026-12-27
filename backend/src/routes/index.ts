@@ -138,9 +138,7 @@ apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
 apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(claudeScribe ? { claudeScribe: true } : {}), ...(assistantPreview ? { assistantPreview: true } : {}), ...(paymentPreview ? { paymentPreview: true } : {}), ...(shopPreview ? { shopPreview: true } : {}), ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
-if (bookingPreview) {
-  apiRouter.use(bookingRouter)
-} else if (environment.STAFF_PORTAL_ONLY === 'true') {
+if (environment.STAFF_PORTAL_ONLY === 'true') {
   const allowed = new Set([
     'GET /me', 'GET /security/settings', 'POST /login', 'POST /logout',
     'POST /staff/verify', 'POST /staff/activity', 'POST /staff/step', 'POST /staff/codes',
@@ -151,6 +149,8 @@ if (bookingPreview) {
         (req.method === 'DELETE' && /^\/security\/sessions\/[a-f0-9-]{36}$/i.test(req.path))) return next()
     res.sendStatus(404)
   }, authRouter)
+} else if (bookingPreview) {
+  apiRouter.use(bookingRouter)
 } else {
   apiRouter.use('/', publicCatalogRouter)
   apiRouter.use('/shop', publicShopRouter)

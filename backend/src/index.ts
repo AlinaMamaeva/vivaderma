@@ -43,7 +43,9 @@ const server = app.listen(environment.BACKEND_PORT, environment.BACKEND_HOST, ()
   diagnostic('process', 'SERVER_STARTED', 'info')
   limiter.start(false)
   if (!publicOnly) callback.start()
-  for (const worker of workers) worker.start()
+  if (!publicOnly || messagingPreview) {
+    for (const worker of workers) worker.start()
+  }
   if (!publicOnly || bookingPreview) {
     tickAccountEmail(performance.now())
     let accountDue = performance.now() + 10_000
