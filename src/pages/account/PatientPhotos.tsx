@@ -1,3 +1,4 @@
+import { retryClinicalRead } from '../../services/api/clinical'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { PatientPhotoGallery } from '../../components/PatientPhotoGallery'
@@ -14,7 +15,12 @@ export function MyPatientPhotos() {
   const query = useQuery({
     queryKey: ['account', user?.id, 'photos'],
     queryFn: ({ signal }) => getPatientPhotos(signal),
+    retry: retryClinicalRead,
     refetchOnMount: 'always',
+    // Publication occurs in a separate staff session. Refresh only the visible timeline.
+    enabled: !!user,
+    refetchInterval: ({ state }) => state.status === 'success' ? 15_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   return (
@@ -25,7 +31,7 @@ export function MyPatientPhotos() {
       </header>
         <AdminFeedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
         {query.data && record && !query.data.some(({ id }) => id === record) && <p>The requested photo is unavailable in your account.</p>}
-        {user && <PatientPhotoSubmissions key={user.id} userId={user.id} />}
+        {user && query.isSuccess && <PatientPhotoSubmissions key={user.id} userId={user.id} />}
         {query.isSuccess && <PatientPhotoGallery key={record} photos={query.data} initialPhoto={query.data.find(({ id }) => id === record)} />}
     </section>
   )

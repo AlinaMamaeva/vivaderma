@@ -1,3 +1,4 @@
+import { useMessagingPreview } from '../../context/ReleaseContext'
 import { useId, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../context/AuthContext'
@@ -18,6 +19,7 @@ function PreferenceForm({ userId, data }: { userId: string; data: SmsPreference 
   const formId = useId()
   const [phone, setPhone] = useState(data.phone)
   const [language, setLanguage] = useState(data.language)
+  const preview = useMessagingPreview()
   const [categories, setCategories] = useState(data.categories)
   const [consent, setConsent] = useState(false)
   const [requested, setRequested] = useState(false)
@@ -115,7 +117,7 @@ function PreferenceForm({ userId, data }: { userId: string; data: SmsPreference 
       <section className={styles.card} aria-labelledby={formId + '-categories'}>
         <h2 id={formId + '-categories'}>Notification Preferences</h2>
         <div className={styles.categories}>
-          {smsCategories.map((category) => {
+          {smsCategories.filter(value => !preview || value !== 'ORDERS').map((category) => {
             const { label, description, icon: Icon } = categoryDetails[category]
             const id = formId + '-' + category
             return <label className={styles.category} key={category}>

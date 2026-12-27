@@ -7,7 +7,7 @@ import { processAccountEmails } from './services/account-email.js'
 import { processSmsQueue } from './services/sms-queue.js'
 import { app } from './app.js'
 import { prisma } from './config/database.js'
-import { environment } from './config/environment.js'
+import { messagingPreview, bookingPreview, environment } from './config/environment.js'
 import { createCallbackWorker } from './services/callback-notifications.js'
 import { dispatchNotifications } from './services/in-app-notifications.js'
 import { maintainPayments } from './services/payment-maintenance.js'
@@ -17,7 +17,7 @@ import { closeMonitoringPool } from './operations/queues.js'
 import { closePaymentPool } from './operations/payment-lock.js'
 import { waitForPhotoOperations } from './routes/photos.js'
 
-const publicOnly = environment.PUBLIC_RELEASE_ONLY === 'true'
+const publicOnly = bookingPreview || environment.PUBLIC_RELEASE_ONLY === 'true' || environment.STAFF_PORTAL_ONLY === 'true'
 const callback = createCallbackWorker(process.env, fetch, !publicOnly)
 const workers = [
   createPeriodicWorker('payments', 60_000, async () => {
@@ -25,11 +25,11 @@ const workers = [
     if (result.failures) diagnostic('worker', 'PAYMENT_RETRY', 'error')
     return result
   }, 'RESERVATION_CLEANUP_FAILED', !publicOnly),
-  createPeriodicWorker('notifications', 10_000, async () => { await dispatchNotifications() }, 'NOTIFICATION_DISPATCH_FAILED', !publicOnly),
-  createPeriodicWorker('sms', 10_000, () => processSmsQueue(), 'SMS_QUEUE_FAILED', !publicOnly && environment.SMS_WORKER_ENABLED === 'true'),
+  createPeriodicWorker('notifications', 10_000, async () => { await dispatchNotifications() }, 'NOTIFICATION_DISPATCH_FAILED', !publicOnly || messagingPreview),
+  createPeriodicWorker('sms', 10_000, () => processSmsQueue(), 'SMS_QUEUE_FAILED', (!publicOnly || messagingPreview) && environment.SMS_WORKER_ENABLED === 'true'),
 ]
-const intake = createPeriodicWorker('accountIntake', 10_000, () => processAccountIntake(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly)
-const delivery = createPeriodicWorker('accountEmail', 10_000, () => processAccountEmails(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly)
+const intake = createPeriodicWorker('accountIntake', 10_000, () => processAccountIntake(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly || bookingPreview)
+const delivery = createPeriodicWorker('accountEmail', 10_000, () => processAccountEmails(), 'ACCOUNT_EMAIL_QUEUE_FAILED', !publicOnly || bookingPreview)
 let accountTimer: ReturnType<typeof setInterval> | undefined
 let accountCycle: Promise<void> | undefined
 function tickAccountEmail(scheduledAt: number) {
@@ -42,9 +42,11 @@ const server = app.listen(environment.BACKEND_PORT, environment.BACKEND_HOST, ()
   if (shuttingDown) return
   diagnostic('process', 'SERVER_STARTED', 'info')
   limiter.start(false)
-  if (!publicOnly) {
-    callback.start()
+  if (!publicOnly) callback.start()
+  if (!publicOnly || messagingPreview) {
     for (const worker of workers) worker.start()
+  }
+  if (!publicOnly || bookingPreview) {
     tickAccountEmail(performance.now())
     let accountDue = performance.now() + 10_000
     accountTimer = setInterval(() => {

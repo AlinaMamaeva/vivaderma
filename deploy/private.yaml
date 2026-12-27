@@ -1,0 +1,19 @@
+services:
+  - type: pserv
+    name: vd-staff-pg
+    runtime: docker
+    region: ohio
+    plan: 0.5c-512mb
+    branch: release/staff-2a
+    autoDeployTrigger: "off"
+    dockerContext: .
+    dockerfilePath: ./deploy/private-pg/Dockerfile
+    disk:
+      name: vd-staff-data
+      mountPath: /var/lib/postgresql/data
+      sizeGB: 2
+    envVars:
+      - key: VD_HOST
+        sync: false
+      - key: VD_INITIALIZE
+        value: "no"

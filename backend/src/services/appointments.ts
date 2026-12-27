@@ -1,3 +1,5 @@
+import { hostedBooking } from '../config/environment.js'
+import { enqueueAppointmentNotice } from './account-email.js'
 import { lockAccount } from './account-security.js'
 import { enqueueSms, smsReminder } from './sms-queue.js'
 import { prisma } from '../config/database.js'
@@ -123,6 +125,7 @@ export async function requestAppointment(input: AppointmentInput, patientUserId?
       },
       select: { id: true, status: true, treatmentName: true, startsAt: true },
     })
+    if (hostedBooking && patientUserId) await enqueueAppointmentNotice(tx, appointment.id)
     await enqueueSms(tx, patientUserId, 'APPOINTMENT_REQUESTED', appointment.id, 'appointment-request:' + appointment.id)
     return { ...appointment, timeZone: settings.timeZone }
   })
@@ -160,15 +163,16 @@ export async function rescheduleAppointment(id: string, date: string, startsAt: 
         data: { ...slot, appointmentDate: new Date(date + 'T00:00:00Z') },
       })
       if (!updated.count) throw slotUnavailable()
-      await tx.smsJob.updateMany({ where: { resourceId: id, event: { in: ['APPOINTMENT_REMINDER', 'APPOINTMENT_RESCHEDULED'] }, status: 'PENDING' },
+      if (!hostedBooking) await tx.smsJob.updateMany({ where: { resourceId: id, event: { in: ['APPOINTMENT_REMINDER', 'APPOINTMENT_RESCHEDULED'] }, status: 'PENDING' },
         data: { status: 'CANCELLED', failure: 'APPOINTMENT_CHANGED' } })
       const userId = appointment.patientProfile?.userId
       const change = await tx.adminStatusChange.create({ data: {
         resource: 'APPOINTMENT', recordId: id, adminId, previousStatus: 'CONFIRMED', nextStatus: 'CONFIRMED',
         changedFields: ['appointmentDate', 'startsAt', 'endsAt'],
       } })
+      await enqueueAppointmentNotice(tx, id)
       await enqueueSms(tx, userId, 'APPOINTMENT_RESCHEDULED', id, 'reschedule:' + change.id)
-      await smsReminder(tx, id, userId, slot.startsAt, change.id)
+      if (!hostedBooking) await smsReminder(tx, id, userId, slot.startsAt, change.id)
     })
   } catch (error) {
     if (isOverlapViolation(error)) throw slotUnavailable()

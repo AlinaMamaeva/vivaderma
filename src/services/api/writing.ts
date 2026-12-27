@@ -1,11 +1,11 @@
 import { apiClient } from './client'
 
 export const writingLabels = {
-  grammar: 'Fix Grammar', clarity: 'Improve Clarity', professional: 'Make Professional', friendly: 'Make Friendly',
+  draft: 'Draft Message', grammar: 'Fix Grammar', clarity: 'Improve Clarity', professional: 'Make Professional', friendly: 'Make Friendly',
   shorter: 'Make Shorter', english: 'Translate to English', russian: 'Translate to Russian',
 } as const
 export type WritingAction = keyof typeof writingLabels
-type WritingProvider = 'disabled' | 'mock' | 'openai'
+type WritingProvider = 'disabled' | 'mock' | 'claude'
 export type WritingContext = {
   context: 'message' | 'visit' | 'plan' | 'contact' | 'product' | 'treatment' | 'treatmentInstructions'
   id?: string

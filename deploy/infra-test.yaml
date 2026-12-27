@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: vivaderma-staff-check
+    region: ohio
+    plan: 0.5c-512mb
+    runtime: docker
+    branch: release/staff-2a
+    autoDeployTrigger: "off"
+    dockerfilePath: ./deploy/Render.Dockerfile
+    healthCheckPath: /api/ready

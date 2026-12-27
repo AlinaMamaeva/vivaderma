@@ -20,8 +20,8 @@ export async function requestAccountEmail(email: string, kind: 'VERIFY', languag
     const account = await tx.user.findUnique({ where: { email }, select: { id: true } })
     if (!account) return
     await lockAccount(tx, account.id)
-    const user = await tx.user.findUnique({ where: { id: account.id }, select: { id: true, email: true, emailVerifiedAt: true } })
-    if (!user || user.email !== email || kind === 'VERIFY' && user.emailVerifiedAt) return
+    const user = await tx.user.findUnique({ where: { id: account.id }, select: { id: true, role: true, email: true, emailVerifiedAt: true } })
+    if (!user || user.role !== 'PATIENT' || user.email !== email || kind === 'VERIFY' && user.emailVerifiedAt) return
     const recent = await tx.accountAction.count({ where: { kind, userId: user.id, createdAt: { gt: new Date(Date.now() - 60_000) } } })
     if (recent) return
     await tx.accountAction.updateMany({ where: { kind, userId: user.id, state: 'PENDING' }, data: { state: 'REVOKED' } })
@@ -32,7 +32,8 @@ export async function requestAccountEmail(email: string, kind: 'VERIFY', languag
 export async function verifyAccountEmail(userId: string, token: string) {
   await prisma.$transaction(async (tx) => {
     await lockAccount(tx, userId)
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })
+    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, role: true } })
+    if (user.role !== 'PATIENT') throw invalidAccountLink()
     const action = await tx.accountAction.findUnique({ where: { digest: digestAction(token) } })
     if (!action || !currentAccountDigest(action)) throw invalidAccountLink()
     const result = await tx.accountAction.updateMany({
@@ -59,7 +60,8 @@ export async function resetAccountPassword(token: string, password: string) {
   const hash = await hashPassword(password)
   await prisma.$transaction(async (tx) => {
     await lockAccount(tx, userId)
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })
+    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, role: true } })
+    if (user.role !== 'PATIENT') throw invalidAccountLink()
     const result = await tx.accountAction.updateMany({
       where: { id: action.id, email: user.email, state: 'PENDING', expiresAt: { gt: new Date() } },
       data: { state: 'ACCEPTED', acceptedAt: new Date() },

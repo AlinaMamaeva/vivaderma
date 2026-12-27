@@ -10,7 +10,8 @@ import { prisma } from '../config/database.js'
 import { whereCartOwner } from '../services/cart.js'
 import { authorizePaymentOrder, guestAccess } from '../services/orders.js'
 import { cancelStripeCheckout, loadPayment, paymentStatus, resumeStripeSession, startStripeCheckout } from '../services/stripe-payments.js'
-import { requestStripeRefund } from '../services/stripe-refunds.js'
+import { paymentPreview } from '../config/environment.js'
+import { sendStripeRefund, requestStripeRefund } from '../services/stripe-refunds.js'
 import { handleStripeEvent } from '../services/stripe-webhooks.js'
 import { resolveCartOwner } from './cart.js'
 
@@ -90,5 +91,7 @@ const refundRequest = z.strictObject({
   requestKey: z.uuid(),
 })
 adminStripeRouter.post('/orders/:id/refunds', ...update, rateLimit('paymentWrite'), async (req, res) => {
-  res.status(202).json(await requestStripeRefund(shopId.parse(req.params.id), res.locals.user.id, refundRequest.parse(req.body), res.locals.sessionId))
+  const result = await requestStripeRefund(shopId.parse(req.params.id), res.locals.user.id, refundRequest.parse(req.body), res.locals.sessionId)
+  if (paymentPreview) await sendStripeRefund(result.id)
+  res.status(202).json(result)
 })

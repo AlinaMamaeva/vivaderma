@@ -5,7 +5,7 @@ import { callbackEmailSettings, callbackSmsSettings } from '../schemas/environme
 export function sendResendEmail(apiKey: string, idempotencyKey: string,
   message: { from: string; to: string[]; subject: string; text: string }, fetchRequest = fetch) {
   return fetchRequest('https://api.resend.com/emails', {
-    method: 'POST',
+    method: 'POST', redirect: 'error',
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(message),
     signal: AbortSignal.timeout(10000),

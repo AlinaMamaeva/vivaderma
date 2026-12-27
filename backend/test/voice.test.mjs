@@ -101,6 +101,36 @@ test('admin dictation validates audio, gates providers and saves only explicit m
     environment.OPENAI_API_KEY = 'unused-test-key'
     environment.OPENAI_PROJECT_ID = 'unused-test-project'
     await upload(recording(), 503)
+    // Exercise the SDK multipart encoding without allowing any outbound traffic.
+    const localFetch = globalThis.fetch
+    const requests = []
+    try {
+      globalThis.fetch = async (url, init) => {
+        const request = new Request(url, init)
+        assert.equal(request.url, 'https://api.openai.com/v1/audio/transcriptions')
+        assert.equal(request.headers.get('OpenAI-Project'), 'unused-test-project')
+        const form = await request.formData()
+        assert.equal(form.get('model'), 'gpt-transcribe')
+        assert.equal(form.has('language'), false)
+        assert.equal(form.get('file').name, 'recording.wav')
+        requests.push(form.getAll('languages[]'))
+        return Response.json({ text: 'Synthetic test' })
+      }
+      environment.VOICE_EXTERNAL_APPROVED = 'true'
+      environment.VOICE_DATA_APPROVED = 'true'
+      environment.VOICE_DAILY_LIMIT = 3
+      const provider = configuredSpeechProvider()
+      for (const language of ['en', 'ru', 'auto']) {
+        assert.equal(await provider.transcribe(tone(0.4), language, new AbortController().signal), 'Synthetic test')
+      }
+      await assert.rejects(provider.transcribe(tone(0.4), 'en', new AbortController().signal), { code: 'PROVIDER_LIMIT' })
+      assert.deepEqual(requests, [['en'], ['ru'], []])
+    } finally {
+      globalThis.fetch = localFetch
+      environment.VOICE_EXTERNAL_APPROVED = 'false'
+      environment.VOICE_DATA_APPROVED = 'false'
+      environment.VOICE_DAILY_LIMIT = 0
+    }
     environment.VOICE_PROVIDER = 'mock'
     process.env.NODE_ENV = 'production'
     assert.equal((await json(voice, 200, { cookie: admin })).mode, 'disabled')

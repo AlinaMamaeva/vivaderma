@@ -1,3 +1,5 @@
+import { clinicalPreview } from '../config/environment.js'
+import { verifiedProfile } from '../middleware/clinical-access.js'
 import { requestPublicAccountEmail } from '../services/account-intake.js'
 import { rateLimit, ipIdentity, emailIdentity, authenticatedLimit, resetIdentity, credentialWork, intakeWork } from '../middleware/rate-limit.js'
 import { authorize } from '../middleware/staff.js'
@@ -55,16 +57,19 @@ accountSecurityRouter.get('/settings', authenticatedLimit, async (_req, res) => 
   const { id, emailVerifiedAt } = res.locals.user
   const sessions = await prisma.authSession.findMany({ where: { userId: id, expiresAt: { gt: new Date() } },
     select: { id: true, createdAt: true, expiresAt: true }, orderBy: { createdAt: 'desc' } })
-  res.json({ emailVerifiedAt, provider: accountEmailMode(), sessions: sessions.map((session) =>
+  const clinical = clinicalPreview && res.locals.user.role === 'PATIENT'
+    ? { identityVerified: !!emailVerifiedAt && !!(await verifiedProfile(id)) } : {}
+  res.json({ ...clinical, emailVerifiedAt, provider: accountEmailMode(), sessions: sessions.map((session) =>
     ({ ...session, current: session.id === res.locals.sessionId })) })
 })
-accountSecurityRouter.post('/resend-verification', ...write, resendLimit, async (req, res) => {
+accountSecurityRouter.post('/resend-verification', requireRole('PATIENT'), ...write, resendLimit, async (req, res) => {
   const input = z.strictObject({ language }).parse(req.body)
+  if (!res.locals.user) throw new HttpError(401, "AUTH_REQUIRED", "Please sign in.")
   await requestAccountEmail(res.locals.user.email, 'VERIFY', input.language)
   res.sendStatus(204)
 })
-accountSecurityRouter.post('/verify-email', ...write, tokenLimit, async (req, res) => {
-  await verifyAccountEmail(res.locals.user.id, z.strictObject({ token }).parse(req.body).token)
+accountSecurityRouter.post('/verify-email', requireRole('PATIENT'), ...write, tokenLimit, async (req, res) => {
+  await verifyAccountEmail(requiredActor(res.locals.user), z.strictObject({ token }).parse(req.body).token)
   res.sendStatus(204)
 })
 accountSecurityRouter.post('/password', ...write, passwordLimit, credentialWork(async (req, res) => {

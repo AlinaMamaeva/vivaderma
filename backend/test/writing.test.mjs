@@ -116,6 +116,8 @@ test('admin writing assistance isolates resources and preserves explicit save wo
     await assert.rejects(writeSuggestion(direct, signal, { suggest: (_input, cancellation) => new Promise((_resolve, reject) => {
       cancellation.addEventListener('abort', () => reject(cancellation.reason), { once: true })
     }) }), { code: 'WRITING_TIMEOUT' })
+    assert.match(JSON.stringify(await json('/admin/writing', 200, { actor: admin })), /WRITING_TIMEOUT/)
+    environment.WRITING_TIMEOUT_MS = 16000
     const cancelled = new AbortController()
     cancelled.abort()
     await assert.rejects(writeSuggestion(direct, cancelled.signal), { name: 'AbortError' })
@@ -126,13 +128,13 @@ test('admin writing assistance isolates resources and preserves explicit save wo
     assert.equal(writingMode('product'), 'disabled')
     process.env.NODE_ENV = 'test'
     environment.WRITING_CLINICAL_ENABLED = 'true'
-    environment.WRITING_PROVIDER = 'openai'
-    environment.WRITING_OPENAI_API_KEY = 'stub'
-    environment.WRITING_OPENAI_PROJECT_ID = 'stub'
-    environment.WRITING_MODEL = 'stub'
+    environment.WRITING_PROVIDER = 'claude'
+    environment.ANTHROPIC_API_KEY = 'stub'
     assert.equal(writingMode('product'), 'disabled')
     environment.WRITING_EXTERNAL_APPROVED = 'true'
-    assert.equal(writingMode('product'), 'openai')
+    assert.equal(writingMode('product'), 'disabled')
+    environment.CLAUDE_DATA_APPROVED = 'true'
+    assert.equal(writingMode('product'), 'claude')
     assert.equal(writingMode('contact'), 'disabled')
     assert.equal(writingMode('message'), 'disabled')
     environment.WRITING_PATIENT_DATA_APPROVED = 'true'
@@ -145,9 +147,42 @@ test('admin writing assistance isolates resources and preserves explicit save wo
       },
     })
     assert.equal(restored.suggestion, critical)
+    await assert.rejects(writeSuggestion({ ...direct, action: 'draft', context: 'product' }, signal), { code: 'WRITING_RESOURCE' })
+    const originalFetch = globalThis.fetch
+    let attempts = 0
+    let reply = text => ({ suggestion: text, clarify: false })
+    try {
+      globalThis.fetch = async (url, init) => {
+        attempts++
+        assert.equal(url, 'https://api.anthropic.com/v1/messages')
+        assert.equal(init.redirect, 'error')
+        const body = JSON.parse(init.body)
+        assert.equal(body.messages.length, 1)
+        assert.equal(body.messages[0].role, 'user')
+        assert.equal(body.output_config.format.type, 'json_schema')
+        assert.ok(!init.body.includes(direct.id) && !init.body.includes(patientId))
+        assert.ok(!init.body.includes('2027-01-02'))
+        const output = reply(body.messages[0].content)
+        if (!output) return new Response('Sensitive provider failure', { status: 429 })
+        return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(output) }],
+          usage: { input_tokens: 10, output_tokens: 5 } })
+      }
+      for (const action of ['grammar', 'clarity', 'friendly', 'professional', 'shorter', 'english', 'russian', 'draft']) {
+        assert.equal((await sample(critical, action)).suggestion, critical)
+      }
+      reply = () => ({ suggestion: 'Changed 123', clarify: false })
+      await assert.rejects(sample(critical, 'draft'), { code: 'WRITING_PROTECTED_TERMS' })
+      reply = text => ({ suggestion: text.replace('not ', ''), clarify: false })
+      await assert.rejects(sample(critical, 'grammar'), { code: 'WRITING_PROTECTED_TERMS' })
+      reply = text => ({ suggestion: text, clarify: true })
+      await assert.rejects(sample(critical, 'draft'), { code: 'WRITING_CLARIFY' })
+      reply = () => null
+      await assert.rejects(sample(critical, 'draft'), { code: 'WRITING_PROVIDER_FAILED' })
+      assert.equal(attempts, 12)
+    } finally { globalThis.fetch = originalFetch }
     environment.WRITING_PROVIDER = 'mock'
     const metrics = await json('/admin/writing', 200, { actor: admin })
-    assert.match(JSON.stringify(metrics), /WRITING_TIMEOUT/)
+    assert.match(JSON.stringify(metrics), /WRITING_PROVIDER_FAILED/)
     assert.doesNotMatch(JSON.stringify(metrics), /Synthetic sensitive sentinel|Private source text|Fictional-SKU/)
     await request('/admin/writing/settings', 200, { actor: admin, method: 'PATCH', data: { dailyLimit: 1 } })
     await assert.rejects(writeSuggestion(direct, signal), { code: 'WRITING_DAILY_LIMIT' })

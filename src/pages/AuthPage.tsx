@@ -1,3 +1,4 @@
+import { useStaffPortal } from '../context/ReleaseContext'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router'
 import { dashboardPath, useAuth } from '../context/AuthContext'
@@ -5,6 +6,7 @@ import { authErrorMessage, requestRegistration } from '../services/api/auth'
 import styles from './AuthPages.module.scss'
 
 export function AuthPage({ mode, stay, onMode }: { mode: 'login' | 'register'; stay?: boolean; onMode?: () => void }) {
+  const staffOnly = useStaffPortal()
   const { user, login } = useAuth()
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -87,12 +89,12 @@ export function AuthPage({ mode, stay, onMode }: { mode: 'login' | 'register'; s
           </fieldset>
         </form>}
         {error && <p className={styles.error} role="alert">{error}</p>}
-        <p className={styles.switch}>
+        {!staffOnly && <><p className={styles.switch}>
           {registering ? 'Already have an account? ' : 'New to Viva Derma? '}
           {onMode ? <button type="button" onClick={onMode}>{registering ? 'Sign in' : 'Create an account'}</button>
             : <Link to={registering ? '/login' : '/register'}>{registering ? 'Sign in' : 'Create an account'}</Link>}
         </p>
-        {!registering && !stay && <p className={styles.recoveryFooter}><Link className={styles.textLink} to="/forgot-password">Forgot your password?</Link></p>}
+        {!registering && !stay && <p className={styles.recoveryFooter}><Link className={styles.textLink} to="/forgot-password">Forgot your password?</Link></p>}</>}
       </section>
     </main>
   )

@@ -1,3 +1,4 @@
+import { useAssistantPreview, useClinicalPreview } from '../context/ReleaseContext'
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
@@ -45,7 +46,8 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
     enabled: open, staleTime: 30000, retry: false })
   const mode = scope.context === 'contact' ? status.data?.contact : clinical ? status.data?.clinical : status.data?.nonclinical
   const stale = !!source && value !== source.draft
-  const numericChange = numbers(original) !== numbers(text)
+  const dates = (s: string) => JSON.stringify(s.toLowerCase().match(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b|(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр|сегодня|вчера|завтра)\p{L}*/gu) ?? [])
+  const numericChange = numbers(original) !== numbers(text) || (dates(original) !== dates(text))
   const limit = Math.min(maxLength - value.length + original.length, status.data?.maxOutput ?? maxLength)
   const updatedDraft = source ? source.draft.slice(0, source.start) + text.trim() + source.draft.slice(source.end) : text.trim()
   useEffect(() => () => {
@@ -126,12 +128,12 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
       onClick={() => setOpen(!open)}><Sparkles size={18} aria-hidden="true" /></button>
     {open && !review && <div id={field + '-actions'} className={styles.actionMenu} role="group" aria-label="AI writing actions">
       {mode === 'mock' && <small>Development mock · Fictional text only</small>}
-      {mode === 'openai' && <small>Remove names, contact details, and other identifiers before requesting a suggestion.</small>}
+      {mode === 'claude' && <small>Claude · Fictional text only. Remove all identifiers.</small>}
       {status.isPending && <p role="status">Checking availability…</p>}
       {status.isError && <p role="alert">Could not check availability. <button type="button" onClick={() => void status.refetch()}>Try again</button></p>}
       {mode === 'disabled' && <p>Writing assistance is turned off.</p>}
       {mode && mode !== 'disabled' && <>
-        {!selectionText && <p>Write a message to see suggestions.</p>}
+        {!selectionText && <p>Enter your points to draft a message or edit your text.</p>}
         {selectionText.length > (status.data?.maxInput ?? maxLength) && <p>Shorten the draft or select a smaller excerpt.</p>}
         {Object.entries(writingLabels).map(([key, label]) => <button type="button" key={key}
           disabled={!selectionText || selectionText.length > (status.data?.maxInput ?? maxLength)}
@@ -179,14 +181,14 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
       {mode === 'disabled' && <p>Writing assistance is turned off for this editor. You can still write and send your own text.</p>}
       {mode && mode !== 'disabled' && <>
         {mode === 'mock' && <p>Development mock · Use fictional content only. Translation uses fixed examples.</p>}
-        {mode === 'openai' && <p>Only this draft field is sent for editing. Remove names, contact details and other unnecessary identifiers.</p>}
+        {mode === 'claude' && <p>Claude receives only the selected draft text. Use fictional content without identifiers.</p>}
         {useSelection && !result && !pending && <p>Editing selected text: {selectionText}</p>}
         {clinical && <p>Review names, quantities, frequency, warnings and all instructions before applying.</p>}
         <div className={styles.actions}>
           <label htmlFor={field + '-action'}>Writing action</label>
           <select id={field + '-action'} value={action} disabled={pending} onChange={(event) => {
             discard(); setAction(event.target.value as WritingAction)
-          }}>{Object.entries(writingLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+          }}>{Object.entries(writingLabels).filter(([key]) => key !== 'draft').map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
           <button type="button" disabled={pending || disabled || !selectionText.trim() || selectionText.trim().length > status.data!.maxInput}
             onClick={() => void generate()}>{result || error ? 'Regenerate' : 'Get suggestion'}</button>
           {(pending || result || error) && <button type="button" onClick={() => discard()}>{pending ? 'Cancel request' : 'Discard'}</button>}
@@ -207,7 +209,8 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
 
 export function WritingAssistant(props: Omit<ComponentProps<typeof Editor>, 'userId'>) {
   const { user } = useAuth()
-  if (user?.staffRole !== 'OWNER') return null
+  const assistant = useAssistantPreview()
+  if ((useClinicalPreview() && !assistant) || user?.staffRole !== 'OWNER') return null
   return <Editor key={[user.id, props.scope.context, props.scope.patientId, props.scope.id].join(':')} userId={user.id} {...props} />
 }
 

@@ -94,6 +94,10 @@ test('shared admission, trusted proxies, identities, bounded keys, cleanup and f
   const denied = await post(q, '/auth/security/forgot-password', { email: target }, '198.51.100.99')
   assert.equal(denied.status, 429)
   assert.equal((await post(q, '/auth/security/forgot-password', { email: 'another@example.test' }, '198.51.100.99')).status, 204)
+  // Finish the saturation scenario before testing independently generated accounts.
+  // A different address can use the same bounded slot as the exhausted target.
+  assert.equal(sql("SELECT count(*) FROM rate_limit_buckets WHERE policy='recoveryAccount' AND next_at>extract(epoch from clock_timestamp())*1000+787500"), '1')
+  sql("DELETE FROM rate_limit_buckets WHERE policy='recoveryAccount'")
   let sessionCookie, knownEmail
   for (let i = 0; i < 2; i++) {
     const email = 'patient-' + i + '-' + randomBytes(4).toString('hex') + '@example.test'
@@ -112,6 +116,19 @@ test('shared admission, trusted proxies, identities, bounded keys, cleanup and f
     knownEmail = email
     assert.equal((await post(q, '/auth/login', { email, password: body.password }, '192.0.2.20')).status, 200)
     assert.equal((await post(q, '/auth/security/forgot-password', { email }, '192.0.2.20')).status, 204)
+    if (i === 0) {
+      // Model a previously saturated account slot in the disposable DB only.
+      const active = "policy='recoveryAccount'"
+      assert.equal(sql('SELECT count(*) FROM rate_limit_buckets WHERE '+active), '1')
+      const before = sql('SELECT next_at FROM rate_limit_buckets WHERE '+active)
+      assert.match(before,/^[0-9]+$/)
+      sql('UPDATE rate_limit_buckets SET next_at=(extract(epoch from clock_timestamp())*1000)::bigint+900000 WHERE '+active)
+      const busy = await post(p, '/auth/security/forgot-password', {email}, '192.0.2.20')
+      assert.equal(busy.status,429)
+      assert.equal(busy.headers.get('retry-after'),'113')
+      sql('UPDATE rate_limit_buckets SET next_at='+before+' WHERE '+active)
+      assert.equal((await post(q, '/auth/security/forgot-password', {email}, '192.0.2.20')).status,204)
+    }
   }
 
   const wrongKnown = await post(p,'/auth/login',{email:knownEmail,password:'Incorrect-fictional-password'},'192.0.2.70')

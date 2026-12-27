@@ -3,7 +3,7 @@ import { apiClient } from './client'
 const path = '/auth/security'
 const identity = (id: string, signal?: AbortSignal) => ({ headers: { 'X-Private-Identity': id }, signal })
 export type SessionInfo = { id: string; current: boolean; createdAt: string; expiresAt: string }
-export type AccountSecurityInfo = { emailVerifiedAt: string | null; provider: 'disabled' | 'mock' | 'resend'; sessions: SessionInfo[] }
+export type AccountSecurityInfo = { identityVerified?: boolean; emailVerifiedAt: string | null; provider: 'disabled' | 'mock' | 'resend'; sessions: SessionInfo[] }
 export type Invitation = { id: string; state: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED'; createdAt: string;
   expiresAt: string; acceptedAt: string | null; linkedAt: string | null; delivery: { status: string } | null }
 export type PatientInvitations = { email: string | null; emailVerified: boolean; linked: boolean; identityVerified: boolean;

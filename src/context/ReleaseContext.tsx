@@ -3,6 +3,29 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../services/api/client'
 import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 
+const ClaudeContext = createContext(false)
+export function useClaudeScribe() { return useContext(ClaudeContext) }
+const AssistantContext = createContext(false)
+export function useAssistantPreview() { return useContext(AssistantContext) }
+const PaymentContext = createContext(false)
+export function usePaymentPreview() { return useContext(PaymentContext) }
+const ShopContext = createContext(false)
+export function useShopPreview() { return useContext(ShopContext) }
+const MessagingContext = createContext(false)
+export function useMessagingPreview() { return useContext(MessagingContext) }
+
+const PhotoContext = createContext(false)
+export function usePhotoPreview() { return useContext(PhotoContext) }
+
+const ClinicalContext = createContext(false)
+export function useClinicalPreview() { return useContext(ClinicalContext) }
+
+const BookingContext = createContext(false)
+export function useBookingPreview() { return useContext(BookingContext) }
+
+const StaffContext = createContext(false)
+export function useStaffPortal() { return useContext(StaffContext) }
+
 const ReleaseContext = createContext(false)
 
 export function usePublicRelease() {
@@ -13,16 +36,31 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const mode = useQuery({
     queryKey: ['site-mode'],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<{ publicOnly: boolean }>('/site-mode', { signal })
+      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean; paymentPreview?: boolean; assistantPreview?: boolean; claudeScribe?: boolean }>('/site-mode', { signal })
       if (typeof data?.publicOnly !== 'boolean') throw new Error('Invalid site mode.')
-      return data.publicOnly
+      if (data.assistantPreview !== undefined && (data.assistantPreview !== true || data.paymentPreview !== true)) throw new Error('Invalid site mode.')
+      if (data.paymentPreview !== undefined && (data.paymentPreview !== true || data.shopPreview !== true)) throw new Error('Invalid site mode.')
+      if (data.shopPreview !== undefined && (data.shopPreview !== true || data.messagingPreview !== true)) throw new Error('Invalid site mode.')
+      if (data.messagingPreview !== undefined && (data.messagingPreview !== true || data.photoPreview !== true)) throw new Error('Invalid site mode.')
+      if (data.photoPreview !== undefined && (data.photoPreview !== true || data.clinicalPreview !== true)) {
+        throw new Error('Invalid site mode.')
+      }
+      if (data.clinicalPreview !== undefined) {
+        if (data.clinicalPreview !== true || data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
+        return data.assistantPreview ? 'assistant' : data.paymentPreview ? 'payments' : data.shopPreview ? 'shop' : data.messagingPreview ? 'messaging' : data.photoPreview ? 'photos' : 'clinical'
+      }
+      if (data.bookingPreview !== undefined) {
+        if (data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
+        return 'booking'
+      }
+      return data.publicOnly ? 'public' : data.staffOnly === true ? 'staff' : data.claudeScribe === true ? 'claude' : 'full'
     },
     retry: false, staleTime: Infinity, refetchOnWindowFocus: false,
   })
   // An unavailable or invalid configuration cannot enable private features.
-  const publicOnly = !mode.isSuccess || mode.data !== false
+  const publicOnly = !mode.isSuccess || mode.data === 'public'
   useEffect(() => {
-    if (mode.isSuccess && mode.data === true) clearGuestOrderCodes()
+    if (mode.isSuccess && mode.data === 'public') clearGuestOrderCodes()
     else if (!mode.isPending) pruneGuestOrderCodes()
   }, [mode.isPending, mode.isSuccess, mode.data])
   useEffect(() => {
@@ -34,5 +72,15 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
     return () => channel.close()
   }, [publicOnly])
   if (mode.isPending) return <main role="status">Loading website…</main>
-  return <ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider>
+  const assistant = mode.data === 'assistant'
+  const payments = assistant || mode.data === 'payments'
+  const shop = payments || mode.data === 'shop'
+  const messaging = shop || mode.data === 'messaging'
+  const photos = messaging || mode.data === 'photos'
+  const clinical = photos || mode.data === 'clinical'
+  return <ClaudeContext.Provider value={mode.data === 'claude'}><AssistantContext.Provider value={assistant}><PaymentContext.Provider value={payments}><ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
+    <ClinicalContext.Provider value={clinical}>
+    <BookingContext.Provider value={mode.data === 'booking' || clinical}>
+    <StaffContext.Provider value={mode.data === 'staff'}><ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider></StaffContext.Provider>
+  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider></PaymentContext.Provider></AssistantContext.Provider></ClaudeContext.Provider>
 }

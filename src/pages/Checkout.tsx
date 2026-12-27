@@ -1,3 +1,4 @@
+import { usePaymentPreview } from '../context/ReleaseContext'
 import { ArrowLeft, ImageOff, Store, Truck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -23,6 +24,7 @@ export function Checkout() {
   return <CheckoutForm key={`${user?.id ?? 'guest'}:${credentialEpoch}`} />
 }
 function CheckoutForm() {
+  const simulated = usePaymentPreview()
   const { user, loading, failed, credentialEpoch, credentialsCurrent } = useAuth()
   const cart = useCart()
   const client = useQueryClient()
@@ -99,6 +101,7 @@ function CheckoutForm() {
   return <main className={`${shop.page} ${styles.checkout}`}><div className={shop.content}>
     <Link to="/cart" className={styles.back}><ArrowLeft size={17} />Back to Shopping Bag</Link>
     <h1>Checkout</h1>
+    {simulated && <p role="status">Local simulation only. Tax is fictional and no money will be charged.</p>}
     {pendingPayment.isPending && !failed && <p role="status">Checking for pending orders…</p>}
     {pendingPayment.isError && <p role="alert">We couldn’t check for pending orders. <button onClick={() => void pendingPayment.refetch()}>Try again</button></p>}
     {pending && <p role="status">
@@ -209,7 +212,7 @@ function CheckoutForm() {
             }
             catch { /* The mutation provides feedback below. */ }
             finally { inFlight.current = false }
-          }}>{order.isPending || hosted.isPending ? 'Submitting…' : options.data.stripe ? 'Continue to secure payment' : 'Create unpaid test order'}</button></>}
+          }}>{order.isPending || hosted.isPending ? 'Submitting…' : simulated ? 'Simulate payment' : options.data.stripe ? 'Continue to secure payment' : 'Create unpaid test order'}</button></>}
           {(order.isError || hosted.isError) && <p role="alert">{authErrorMessage(hosted.error ?? order.error, 'Could not create the order.')}</p>}
         </>}
       </section>
