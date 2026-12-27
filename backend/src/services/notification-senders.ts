@@ -3,7 +3,7 @@ import type { NotificationChannel } from '../generated/prisma/client.js'
 import { callbackEmailSettings, callbackSmsSettings } from '../schemas/environment.js'
 
 export function sendResendEmail(apiKey: string, idempotencyKey: string,
-  message: { from: string; to: string[]; subject: string; text: string }, fetchRequest = fetch) {
+  message: { from: string; reply_to?: string; to: string[]; subject: string; text: string }, fetchRequest = fetch) {
   return fetchRequest('https://api.resend.com/emails', {
     method: 'POST', redirect: 'error',
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },

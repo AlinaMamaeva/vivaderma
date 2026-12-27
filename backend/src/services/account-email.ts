@@ -92,7 +92,7 @@ type EmailSender = (id: string, message: ReturnType<typeof accountEmailTemplate>
 async function resend(id: string, message: ReturnType<typeof accountEmailTemplate>) {
   await chargeAttempt('resend', env.RESEND_DAILY_LIMIT)
   return sendResendEmail(env.ACCOUNT_RESEND_API_KEY!, 'account-email/' + id,
-    { ...message, from: env.ACCOUNT_EMAIL_FROM!, to: [message.to] })
+    { ...message, ...(hostedBooking ? { reply_to: 'vivadermanyc@gmail.com' } : {}), from: env.ACCOUNT_EMAIL_FROM!, to: [message.to] })
 }
 
 export async function processAccountEmails(limit = 10, sender?: EmailSender) {

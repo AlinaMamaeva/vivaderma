@@ -31,7 +31,7 @@ export function Treatments({ program }: { program: 'all' | 'acne' }) {
                 {hasImage && <img className={styles.image} src={treatmentImageUrl(id, false, catalog.dataUpdatedAt)} alt={`Treatment image for ${name}`} loading="lazy" />}
                 <div className={styles.cardHeading}>
                   <h2>{name}</h2>
-                  <span className={styles.price}>{duration} min{priceCents !== null && ` · ${currency.format(priceCents / 100)}`}</span>
+                  <span className={styles.price}>{duration} min{priceCents === null ? ' · Contact for pricing' : ` · ${currency.format(priceCents / 100)}`}</span>
                 </div>
                 {summary && <p>{summary}</p>}
                 {(details || (!publicOnly && (preparation || aftercare))) && <details className={styles.details}>

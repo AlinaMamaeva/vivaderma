@@ -121,7 +121,7 @@ export function BookingPage() {
                 }}>
                   <option value="" disabled>Choose a treatment</option>
                   {treatments.data?.map(({ id, name, priceCents }) => (
-                    <option key={id} value={id}>{priceCents === null ? name : `${name} · ${currency.format(priceCents / 100)}`}</option>
+                    <option key={id} value={id}>{priceCents === null ? `${name} · Contact for pricing` : `${name} · ${currency.format(priceCents / 100)}`}</option>
                   ))}
                 </select>
               </label>
@@ -194,9 +194,9 @@ export function BookingPage() {
               <div><dt>Date</dt><dd>{date && schedule ? new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: schedule.timeZone }).format(date) : 'Choose a date'}</dd></div>
               <div><dt>Time</dt><dd>{selectedTime ? formatTime(selectedTime.startsAt) : 'Choose a time'}</dd></div>
               {treatment && <div><dt>Duration</dt><dd>{treatment.duration} min</dd></div>}
-              {treatment?.priceCents != null && <div><dt>Price</dt><dd>{currency.format(treatment.priceCents / 100)}</dd></div>}
+              {treatment && <div><dt>Price</dt><dd>{treatment.priceCents === null ? 'Contact for pricing — Angura will quote the price before confirmation.' : currency.format(treatment.priceCents / 100)}</dd></div>}
             </dl>
-            <p id="booking-notice" className={styles.notice}>Appointment requests are pending until confirmed by the clinic.</p>
+            <p id="booking-notice" className={styles.notice}>Online requests are for adults 18+. For minors, a parent or legal guardian must call +1 (929) 627-2128. Angura reviews requests the same day. Please wait for confirmation. A $50 fee applies to no-shows and cancellations with less than 24 hours’ notice. <a href="https://vivadermaclinic.com/terms-and-conditions">Booking and cancellation terms</a></p>
             <button ref={submitButtonRef} className={styles.submit} type="submit" aria-describedby="booking-notice" disabled={booking.isPending}>
               {booking.isPending ? 'Submitting…' : 'Book Appointment'}
             </button>
