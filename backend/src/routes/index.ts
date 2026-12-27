@@ -1,7 +1,7 @@
 import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
-import { assistantPreview, paymentPreview, shopPreview, messagingPreview, photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
+import { claudeScribe, assistantPreview, paymentPreview, shopPreview, messagingPreview, photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
 import { inAppNotificationsRouter } from './patient-messaging.js'
 import { accountRouter } from './account.js'
 import { adminRouter } from './admin.js'
@@ -137,7 +137,7 @@ apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
-apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(assistantPreview ? { assistantPreview: true } : {}), ...(paymentPreview ? { paymentPreview: true } : {}), ...(shopPreview ? { shopPreview: true } : {}), ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
+apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(claudeScribe ? { claudeScribe: true } : {}), ...(assistantPreview ? { assistantPreview: true } : {}), ...(paymentPreview ? { paymentPreview: true } : {}), ...(shopPreview ? { shopPreview: true } : {}), ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
 if (bookingPreview) {
   apiRouter.use(bookingRouter)
 } else if (environment.STAFF_PORTAL_ONLY === 'true') {

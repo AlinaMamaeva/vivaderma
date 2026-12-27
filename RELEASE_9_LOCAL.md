@@ -1,6 +1,6 @@
 # Release 9 local rehearsal
 
-Manual acceptance is pending for Releases 8 and 9. Use only synthetic information and fictional audio. The combined test preview retains the Release 7 database and requires RELEASE_7_LOCAL, RELEASE_8_LOCAL and RELEASE_9_LOCAL set to true. Set WRITING_PROVIDER and VOICE_PROVIDER to mock, enable WRITING_CLINICAL_ENABLED and WRITING_NONCLINICAL_ENABLED, and leave all external approvals disabled. FFmpeg and FFprobe are required. The local operator launcher owns credentials outside Git. Never rerun the original database seeder.
+Manual acceptance passed for Releases 8 and 9. This approval covers the isolated mock workflows only. Use only synthetic information and fictional audio. The combined test preview retains the Release 7 database and requires RELEASE_7_LOCAL, RELEASE_8_LOCAL and RELEASE_9_LOCAL set to true. Set WRITING_PROVIDER and VOICE_PROVIDER to mock, enable WRITING_CLINICAL_ENABLED and WRITING_NONCLINICAL_ENABLED, and leave all external approvals disabled. FFmpeg and FFprobe are required. The local operator launcher owns credentials outside Git. Never rerun the original database seeder.
 
 ## Review
 

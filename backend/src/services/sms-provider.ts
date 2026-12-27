@@ -1,3 +1,4 @@
+import { chargeAttempt } from './provider-budget.js'
 import { randomBytes } from 'node:crypto'
 import twilio from 'twilio'
 import { environment as env } from '../config/environment.js'
@@ -38,6 +39,7 @@ export function smsProvider() {
   const service = client.verify.v2.services(env.SMS_TWILIO_VERIFY_SERVICE_SID!)
   return {
     async send(phone: string, body: string, attempt: string) {
+      await chargeAttempt('twilio', env.TWILIO_DAILY_LIMIT)
       const message = await client.messages.create({
         to: phone, body, messagingServiceSid: env.SMS_TWILIO_MESSAGING_SERVICE_SID!,
         statusCallback: httpsBase(env.SMS_WEBHOOK_BASE_URL) + '/api/sms/twilio/status/' + attempt,
@@ -45,8 +47,9 @@ export function smsProvider() {
       })
       return message.sid
     },
-    async start(phone: string) { await service.verifications.create({ to: phone, channel: 'sms' }) },
+    async start(phone: string) { await chargeAttempt('twilio', env.TWILIO_DAILY_LIMIT); await service.verifications.create({ to: phone, channel: 'sms' }) },
     async check(phone: string, code: string) {
+      await chargeAttempt('twilio', env.TWILIO_DAILY_LIMIT)
       try { return (await service.verificationChecks.create({ to: phone, code })).status === 'approved' }
       catch (error) {
         if (providerStatus(error) === 404 || providerStatus(error) === 400) return false

@@ -1,3 +1,4 @@
+import { enqueueAppointmentNotice } from './account-email.js'
 import { lockAccount } from './account-security.js'
 import { enqueueSms, smsReminder } from './sms-queue.js'
 import { prisma } from '../config/database.js'
@@ -167,6 +168,7 @@ export async function rescheduleAppointment(id: string, date: string, startsAt: 
         resource: 'APPOINTMENT', recordId: id, adminId, previousStatus: 'CONFIRMED', nextStatus: 'CONFIRMED',
         changedFields: ['appointmentDate', 'startsAt', 'endsAt'],
       } })
+      await enqueueAppointmentNotice(tx, id)
       await enqueueSms(tx, userId, 'APPOINTMENT_RESCHEDULED', id, 'reschedule:' + change.id)
       await smsReminder(tx, id, userId, slot.startsAt, change.id)
     })

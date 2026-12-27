@@ -1049,6 +1049,7 @@ enum AccountActionKind {
   PASSWORD_CHANGED
   REGISTER
   ACCOUNT_ACCESS
+  APPOINTMENT_NOTICE
 }
 
 enum AccountActionState {

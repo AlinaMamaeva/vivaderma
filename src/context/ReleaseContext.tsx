@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../services/api/client'
 import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 
+const ClaudeContext = createContext(false)
+export function useClaudeScribe() { return useContext(ClaudeContext) }
 const AssistantContext = createContext(false)
 export function useAssistantPreview() { return useContext(AssistantContext) }
 const PaymentContext = createContext(false)
@@ -34,7 +36,7 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const mode = useQuery({
     queryKey: ['site-mode'],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean; paymentPreview?: boolean; assistantPreview?: boolean }>('/site-mode', { signal })
+      const { data } = await apiClient.get<{ publicOnly: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean; paymentPreview?: boolean; assistantPreview?: boolean; claudeScribe?: boolean }>('/site-mode', { signal })
       if (typeof data?.publicOnly !== 'boolean') throw new Error('Invalid site mode.')
       if (data.assistantPreview !== undefined && (data.assistantPreview !== true || data.paymentPreview !== true)) throw new Error('Invalid site mode.')
       if (data.paymentPreview !== undefined && (data.paymentPreview !== true || data.shopPreview !== true)) throw new Error('Invalid site mode.')
@@ -51,7 +53,7 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
         if (data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
         return 'booking'
       }
-      return data.publicOnly ? 'public' : data.staffOnly === true ? 'staff' : 'full'
+      return data.publicOnly ? 'public' : data.staffOnly === true ? 'staff' : data.claudeScribe === true ? 'claude' : 'full'
     },
     retry: false, staleTime: Infinity, refetchOnWindowFocus: false,
   })
@@ -76,9 +78,9 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const messaging = shop || mode.data === 'messaging'
   const photos = messaging || mode.data === 'photos'
   const clinical = photos || mode.data === 'clinical'
-  return <AssistantContext.Provider value={assistant}><PaymentContext.Provider value={payments}><ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
+  return <ClaudeContext.Provider value={mode.data === 'claude'}><AssistantContext.Provider value={assistant}><PaymentContext.Provider value={payments}><ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
     <ClinicalContext.Provider value={clinical}>
     <BookingContext.Provider value={mode.data === 'booking' || clinical}>
     <StaffContext.Provider value={mode.data === 'staff'}><ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider></StaffContext.Provider>
-  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider></PaymentContext.Provider></AssistantContext.Provider>
+  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider></PaymentContext.Provider></AssistantContext.Provider></ClaudeContext.Provider>
 }

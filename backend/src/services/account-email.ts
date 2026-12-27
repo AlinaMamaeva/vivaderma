@@ -1,3 +1,4 @@
+import { chargeAttempt } from './provider-budget.js'
 import { diagnostic } from '../logging.js'
 import { sendResendEmail } from './notification-senders.js'
 import { createHash, createHmac, randomUUID } from 'node:crypto'
@@ -19,7 +20,7 @@ export function accountEmailMode() {
   return 'disabled'
 }
 
-const linkless = (kind: AccountActionKind) => kind === 'PASSWORD_CHANGED' || kind === 'ACCOUNT_ACCESS'
+const linkless = (kind: AccountActionKind) => kind === 'APPOINTMENT_NOTICE' || kind === 'PASSWORD_CHANGED' || kind === 'ACCOUNT_ACCESS'
 
 export const digestAction = (token: string) => createHash('sha256').update(token).digest('hex')
 export function deriveAccountToken(id: string, kind: AccountActionKind, email?: string) {
@@ -39,7 +40,7 @@ export async function enqueueAccountEmail(tx: Prisma.TransactionClient, input: {
 }) {
   const id = randomUUID()
   const { kind } = input
-  const minutes = kind === 'VERIFY' ? env.ACCOUNT_VERIFY_MINUTES : kind === 'RESET' ? env.ACCOUNT_RESET_MINUTES
+  const minutes = kind === 'APPOINTMENT_NOTICE' ? 30 : kind === 'VERIFY' ? env.ACCOUNT_VERIFY_MINUTES : kind === 'RESET' ? env.ACCOUNT_RESET_MINUTES
     : kind === 'INVITE' ? 60 * env.ACCOUNT_INVITE_HOURS : (kind === 'REGISTER' || kind === 'ACCOUNT_ACCESS') ? 30 : 360
   return tx.accountAction.create({ data: {
     ...input, id, expiresAt: new Date(Date.now() + minutes * 60000),
@@ -50,6 +51,7 @@ export async function enqueueAccountEmail(tx: Prisma.TransactionClient, input: {
 
 export function accountEmailTemplate(action: Pick<AccountAction, 'id' | 'kind' | 'email' | 'language'>) {
   const english = {
+    APPOINTMENT_NOTICE: ['Account update', 'Sign in to your account to review a new update.'],
     VERIFY: ['Verify your email', 'Confirm your email address to continue.'],
     RESET: ['Reset your password', 'Use the link below to choose a new password.'],
     INVITE: ['Your account invitation', 'Sign in or create an account to accept your invitation.'],
@@ -58,6 +60,7 @@ export function accountEmailTemplate(action: Pick<AccountAction, 'id' | 'kind' |
     PASSWORD_CHANGED: ['Your password changed', 'Your password was changed and active sessions were signed out. Contact the clinic if you did not make this change.'],
   } as const
   const russian = {
+    APPOINTMENT_NOTICE: ['Обновление', 'Войдите в личный кабинет, чтобы посмотреть обновление.'],
     VERIFY: ['Подтвердите почту', 'Подтвердите адрес электронной почты, чтобы продолжить.'],
     RESET: ['Сброс пароля', 'Откройте ссылку, чтобы задать новый пароль.'],
     INVITE: ['Приглашение в личный кабинет', 'Войдите или создайте аккаунт, чтобы принять приглашение.'],
@@ -72,8 +75,22 @@ export function accountEmailTemplate(action: Pick<AccountAction, 'id' | 'kind' |
   return { to: action.email, subject: 'Viva Derma — ' + subject, text: body + link + '\n\nViva Derma' }
 }
 
+export async function enqueueAppointmentNotice(tx: Prisma.TransactionClient, appointmentId: string) {
+  if (env.APPOINTMENT_EMAIL_APPROVED !== 'true' || accountEmailMode() !== 'resend') return
+  const record = await tx.appointment.findUnique({ where: { id: appointmentId },
+    select: { patientProfile: { select: { id: true, retiredAt: true, user: { select: {
+      id: true, email: true, role: true, emailVerifiedAt: true,
+    } } } } } })
+  const patient = record?.patientProfile
+  const user = patient?.user
+  if (patient && !patient.retiredAt && user?.role === 'PATIENT' && user.emailVerifiedAt) {
+    await enqueueAccountEmail(tx, { kind: 'APPOINTMENT_NOTICE', userId: user.id, patientId: patient.id, email: user.email })
+  }
+}
+
 type EmailSender = (id: string, message: ReturnType<typeof accountEmailTemplate>) => Promise<Response>
-function resend(id: string, message: ReturnType<typeof accountEmailTemplate>) {
+async function resend(id: string, message: ReturnType<typeof accountEmailTemplate>) {
+  await chargeAttempt('resend', env.RESEND_DAILY_LIMIT)
   return sendResendEmail(env.ACCOUNT_RESEND_API_KEY!, 'account-email/' + id,
     { ...message, from: env.ACCOUNT_EMAIL_FROM!, to: [message.to] })
 }
@@ -99,6 +116,10 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
     const where = { actionId: job.action_id, leaseId }
     const action = await prisma.accountAction.findUnique({ where: { id: job.action_id } })
     if (!action || action.state !== 'PENDING' || action.expiresAt <= new Date() ||
+      (action.kind === 'APPOINTMENT_NOTICE' && (mode !== 'resend' || env.APPOINTMENT_EMAIL_APPROVED !== 'true' ||
+        !action.userId || !action.patientId || !await prisma.patientProfile.count({ where: {
+          id: action.patientId, retiredAt: null, userId: action.userId, user: { email: action.email, role: 'PATIENT', emailVerifiedAt: { not: null } },
+        } }))) ||
       (!linkless(action.kind) && !currentAccountDigest(action))) {
       await prisma.accountEmailJob.updateMany({ where, data: { status: 'CANCELLED', leaseId: null } })
       continue

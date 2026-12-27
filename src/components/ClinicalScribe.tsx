@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../context/AuthContext'
-import { useAssistantPreview } from '../context/ReleaseContext'
+import { useAssistantPreview, useClaudeScribe } from '../context/ReleaseContext'
 import { useModalDialog } from '../hooks/useModalDialog'
 import { apiClient } from '../services/api/client'
 import type { WritingContext } from '../services/api/writing'
@@ -36,7 +36,8 @@ function parse(source: string, labels: string[]) {
 }
 
 export function ClinicalScribe(props: Props) {
-  const enabled = useAssistantPreview()
+  const claude = useClaudeScribe()
+  const enabled = useAssistantPreview() || claude
   const { user } = useAuth()
   if (!enabled || user?.staffRole !== 'OWNER') return null
   return <Draft key={[user.id, props.scope.context, props.scope.patientId, props.scope.id].join(':')} {...props} actor={user.id} />
@@ -63,6 +64,29 @@ function Draft({ actor, scope, labels, disabled, apply }: Props & { actor: strin
     setReviewed(false)
     setBusy(false)
     setFailed(false)
+  }
+  const external = useClaudeScribe() && scope.context !== 'message'
+  async function classify() {
+    if (!external || request.current || disabled) return
+    const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(true)
+    setReviewed(false)
+    setFailed(false)
+    try {
+      const { data } = await apiClient.post<{ labels: string[] }>('/admin/writing/classify', { ...scope, lines }, {
+        signal: controller.signal, headers: { 'X-Private-Identity': actor },
+      })
+      if (controller.signal.aborted) return
+      const proposal = lines.map((line, i) => data.labels[i] + ': ' + line).join('\n')
+      if (!parse(proposal, labels)) throw new Error()
+      setSource(proposal)
+    } catch {
+      if (!controller.signal.aborted) setFailed(true)
+    } finally {
+      if (request.current === controller) { request.current = null; setBusy(false) }
+    }
   }
   async function insert() {
     if (!fields || !reviewed || disabled || request.current) return
@@ -95,13 +119,16 @@ function Draft({ actor, scope, labels, disabled, apply }: Props & { actor: strin
       <label>Fictional clinician notes<textarea ref={field} rows={6} maxLength={8000} value={source}
         placeholder={labels[0] + ': …'} disabled={busy}
         onChange={e => { setSource(e.target.value); setReviewed(false); setFailed(false) }} /></label>
+      {external && !fields && <><p>Send only fictional, unlabelled lines to Claude. Exclude identifiers, private notes and routines. Review each suggested label.</p>
+        <button type="button" className={actions.secondary} disabled={busy || disabled || !source.trim() || source.includes(':')}
+          onClick={() => void classify()}>Send to Claude for labels</button></>}
       {source && !fields && <p role="status">Check the labels and values. Use each label once and separate it from the text with a colon.</p>}
       {fields && <><dl>{Object.entries(fields).map(([key, value]) => <div key={key}>
         <dt><strong>{key}</strong></dt><dd style={{ overflowWrap: 'anywhere' }}>{value}</dd>
       </div>)}</dl>
       <label><input type="checkbox" checked={reviewed} disabled={busy} onChange={e => setReviewed(e.target.checked)} />
         I checked the patient, facts, dates, amounts and private fields.</label></>}
-      {failed && <p role="alert">Could not verify this destination. Check your access and try again.</p>}
+      {failed && <p role="alert">Could not verify the draft. Check access and label each available field manually.</p>}
       <div className={panels.actions}>
         <button type="button" className={actions.secondary} onClick={close}>Cancel</button>
         <button type="button" className={actions.primary} disabled={!fields || !reviewed || busy || disabled}

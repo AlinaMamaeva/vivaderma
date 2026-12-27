@@ -2,7 +2,9 @@ import { rateLimit, writingWork } from '../middleware/rate-limit.js'
 import { Router, json, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/database.js'
-import { assistantPreview, environment } from '../config/environment.js'
+import { classify, scribeLines } from '../services/claude-scribe.js'
+import { reserve } from '../services/writing.js'
+import { assistantPreview, claudeScribe, environment } from '../config/environment.js'
 import { requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 import { assertMessagingConversation } from '../services/patient-messaging.js'
@@ -55,7 +57,7 @@ writingRouter.patch('/settings', requireTrustedOrigin, json({ limit: '1kb' }), a
   res.json(await writingOverview())
 })
 // Authorize the destination, never the note body. Scribe parsing stays on device.
-if (assistantPreview) writingRouter.post('/scribe', requireTrustedOrigin, rateLimit('writing'), json({ limit: '1kb' }), async (req, res) => {
+if (assistantPreview || claudeScribe) writingRouter.post('/scribe', requireTrustedOrigin, rateLimit('writing'), json({ limit: '1kb' }), async (req, res) => {
   const scope = writingInput.pick({ context: true, id: true, patientId: true }).parse(req.body)
   if (!['visit', 'plan', 'message'].includes(scope.context)) throw new HttpError(400, 'WRITING_RESOURCE', 'Invalid destination.')
   await authorize(scope, res.locals.user.id)
@@ -63,9 +65,37 @@ if (assistantPreview) writingRouter.post('/scribe', requireTrustedOrigin, rateLi
     resource: scope.context, target: scope.patientId ?? scope.id, outcome: 'AUTHORIZED' } })
   res.sendStatus(204)
 })
+if (claudeScribe) writingRouter.post('/classify', requireTrustedOrigin, rateLimit('writing'), json({ limit: '12kb' }), writingWork(async (req, res) => {
+  const { lines, ...scope } = writingInput.pick({ id: true, patientId: true }).extend({
+    context: z.enum(['visit', 'plan']), lines: scribeLines,
+  }).strict().parse(req.body)
+  const actor = res.locals.user.id
+  await authorize(scope, actor)
+  const controller = new AbortController()
+  res.once('close', () => controller.abort())
+  const where = await reserve('scribe')
+  await prisma.accessEvent.create({ data: { actor, action: 'SCRIBE_REQUEST',
+    resource: scope.context, target: scope.patientId, outcome: 'AUTHORIZED' } })
+  let labels
+  try {
+    if (res.destroyed) return
+    labels = await classify(scope.context, lines, environment.ANTHROPIC_API_KEY!,
+      AbortSignal.any([controller.signal, AbortSignal.timeout(environment.WRITING_TIMEOUT_MS)]))
+  } catch {
+    await prisma.writingUsage.update({ where, data: { failed: { increment: 1 }, lastError: 'SCRIBE_FAILED' } })
+    throw new HttpError(502, 'SCRIBE_FAILED', 'Could not classify safely. Label the lines manually.')
+  }
+  await authorize(scope, actor)
+  if (!res.destroyed) res.json({ labels })
+}))
 writingRouter.post('/suggestions', requireTrustedOrigin, rateLimit('writing'), json({ limit: '32kb' }), writingWork(async (req, res) => {
   const input = writingInput.parse(req.body)
   await authorize(input, res.locals.user.id)
+  if (environment.WRITING_PROVIDER === 'claude') {
+    await prisma.accessEvent.create({ data: { actor: res.locals.user.id, action: 'WRITING_REQUEST',
+      resource: input.context, target: input.patientId ?? (input.context === 'message' ? input.id : undefined),
+      outcome: 'AUTHORIZED' } })
+  }
   const cancellation = new AbortController()
   const cancel = () => cancellation.abort()
   res.once('close', cancel)

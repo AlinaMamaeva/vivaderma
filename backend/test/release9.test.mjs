@@ -24,7 +24,7 @@ test('Release 9: reviewed mock writing, voice identity and scoped audit', async 
     AUTH_COOKIE_SECURE: 'true', CORS_ORIGINS: origin, PRIVATE_PHOTO_WRITES: 'integrity-v1',
   })
   const config = new URL('../dist/config/environment.js', import.meta.url).href
-  for (const override of [{ VOICE_PROVIDER: 'openai' }, { WRITING_PROVIDER: 'openai' },
+  for (const override of [{ VOICE_PROVIDER: 'openai' }, { WRITING_PROVIDER: 'openai' }, { WRITING_PROVIDER: 'claude' },
     { VOICE_EXTERNAL_APPROVED: 'true' }, { WRITING_EXTERNAL_APPROVED: 'true' }, { RELEASE_8_LOCAL: 'false' },
     { NODE_ENV: 'production' }, { RELEASE_5_LOCAL: 'true' }, { SMS_PROVIDER: 'twilio' },
     { SMS_EXTERNAL_APPROVED: 'true' }, { RELEASE_3_LOCAL: 'true' }, { STAFF_PORTAL_ONLY: 'true' },

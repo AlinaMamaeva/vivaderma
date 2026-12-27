@@ -1,10 +1,11 @@
-import OpenAI from 'openai'
+import { claudeJson } from './claude-scribe.js'
 import { z } from 'zod'
 import { assistantPreview, environment as env } from '../config/environment.js'
 import { prisma } from '../config/database.js'
 import { HttpError } from '../middleware/errors.js'
 
 export const writingActions = {
+  draft: 'Turn only the supplied clinician points into a concise patient message. Do not add a greeting with a name, signature, promises, clinical facts or advice.',
   grammar: 'Fix grammar and spelling.',
   clarity: 'Improve readability and preserve all facts.',
   professional: 'Use a courteous professional tone.',
@@ -34,9 +35,9 @@ export function writingMode(context: WritingInput['context']) {
   const scope = writingScope(context)
   if ((scope === 'clinical' ? env.WRITING_CLINICAL_ENABLED : env.WRITING_NONCLINICAL_ENABLED) !== 'true') return 'disabled'
   if (env.WRITING_PROVIDER === 'mock' && ['development', 'test'].includes(process.env.NODE_ENV ?? '')) return 'mock'
-  if (env.WRITING_PROVIDER === 'openai' && env.WRITING_EXTERNAL_APPROVED === 'true' &&
+  if (env.WRITING_PROVIDER === 'claude' && env.WRITING_EXTERNAL_APPROVED === 'true' &&
     (scope !== 'clinical' && context !== 'contact' || env.WRITING_PATIENT_DATA_APPROVED === 'true') &&
-    env.WRITING_OPENAI_API_KEY && env.WRITING_OPENAI_PROJECT_ID && env.WRITING_MODEL) return 'openai'
+    env.ANTHROPIC_API_KEY && env.CLAUDE_DATA_APPROVED === 'true') return 'claude'
   return 'disabled'
 }
 
@@ -64,7 +65,7 @@ const mock: WritingProvider = {
     signal.throwIfAborted()
     const fixed = text.replaceAll('teh ', 'the ').replaceAll('We is ', 'We are ').replace(/ {2,}/g, ' ')
     const examples: Record<WritingInput['action'], string> = {
-      grammar: fixed, clarity: fixed, professional: fixed.replace(/^Hi\b/, 'Hello'),
+      draft: fixed, grammar: fixed, clarity: fixed, professional: fixed.replace(/^Hi\b/, 'Hello'),
       friendly: fixed.replace(/^Hello\b/, 'Hi'), shorter: fixed.replace(/^Just to let you know, /i, ''),
       english: fixed === 'Здравствуйте, запись подтверждена.' ? 'Hello, your appointment is confirmed.' : fixed,
       russian: fixed === 'Hello, your appointment is confirmed.' ? 'Здравствуйте, запись подтверждена.' : fixed,
@@ -94,13 +95,10 @@ export function decodeMockWriting(response: unknown, expected: string) {
 }
 
 const resultShape = z.strictObject({ suggestion: z.string(), clarify: z.boolean() })
-export const openAiWritingProvider: WritingProvider = {
+export const claudeWritingProvider: WritingProvider = {
   async suggest({ action, text, language }, signal) {
-    const client = new OpenAI({ apiKey: env.WRITING_OPENAI_API_KEY, project: env.WRITING_OPENAI_PROJECT_ID,
-      baseURL: 'https://api.openai.com/v1', maxRetries: 1, timeout: 9000, logLevel: 'off' })
-    const response = await client.responses.create({
-      model: env.WRITING_MODEL!, store: false, max_output_tokens: Math.min(5000, env.WRITING_MAX_OUTPUT + 250),
-      instructions: [
+    const response = await claudeJson(env.ANTHROPIC_API_KEY!, signal,
+      [
         'You are a copy editor for an aesthetic clinic. Perform only this requested editing action: ' + writingActions[action],
         'Supported languages are English and Russian. Declared source language: ' + language + '.',
         'Preserve every [[VD_…]] marker exactly once and in the original order. They represent protected source values and names.',
@@ -110,13 +108,11 @@ export const openAiWritingProvider: WritingProvider = {
         'Never add information not present in the supplied text. If faithful editing is ambiguous or unsafe, set clarify true and return the original.',
         'Return only the edited text as suggestion and the boolean clarify.',
       ].join('\n'),
-      input: text,
-      text: { format: { type: 'json_schema', name: 'writing_suggestion', strict: true, schema: {
+      text, {
         type: 'object', properties: { suggestion: { type: 'string' }, clarify: { type: 'boolean' } },
         required: ['suggestion', 'clarify'], additionalProperties: false,
-      } } },
-    }, { signal })
-    const decoded = response.status === 'completed' && resultShape.safeParse(JSON.parse(response.output_text || 'null'))
+      }, Math.min(5000, env.WRITING_MAX_OUTPUT + 250))
+    const decoded = resultShape.safeParse(response.value)
     if (!decoded || !decoded.success || decoded.data.clarify) throw new HttpError(422, 'WRITING_CLARIFY', 'Revise the selected text before trying again.')
     return { suggestion: decoded.data.suggestion, inputTokens: response.usage?.input_tokens, outputTokens: response.usage?.output_tokens }
   },
@@ -148,12 +144,12 @@ function protectTerms(text: string) {
 
 function utcDay() { return new Date(new Date().toISOString().slice(0, 10)) }
 
-async function reserve(scope: Scope) {
+export async function reserve(scope: Scope | 'scribe') {
   const day = utcDay()
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(740911)`
     const config = await tx.writingSettings.findUnique({ where: { id: 'clinic' } })
-    const usage = await tx.writingUsage.aggregate({ where: { day }, _sum: { requests: true } })
+    const usage = await tx.writingUsage.aggregate({ where: { day, scope: { in: ['clinical', 'nonclinical', 'scribe'] } }, _sum: { requests: true } })
     if ((usage._sum.requests ?? 0) >= Math.min(config?.dailyLimit ?? env.WRITING_DAILY_LIMIT, env.WRITING_DAILY_LIMIT)) {
       throw new HttpError(429, 'WRITING_DAILY_LIMIT', 'The daily writing request limit has been reached.')
     }
@@ -164,11 +160,14 @@ async function reserve(scope: Scope) {
 }
 
 export async function writeSuggestion(input: WritingInput, signal: AbortSignal, provider?: WritingProvider) {
+  if (input.action === 'draft' && input.context !== 'message') {
+    throw new HttpError(400, 'WRITING_RESOURCE', 'Drafting requires a patient conversation.')
+  }
   const mode = writingMode(input.context)
   if (mode === 'disabled') throw new HttpError(503, 'WRITING_DISABLED', 'Writing assistance is unavailable for this editor.')
   if (input.text.length > env.WRITING_MAX_INPUT) throw new HttpError(400, 'WRITING_INPUT_LIMIT', 'The selected text is too long.')
   // Catch common contact and account identifiers before requests leave the application.
-  if (mode === 'openai' && /[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/\S+|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/i.test(input.text)) {
+  if (mode === 'claude' && /[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/\S+|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/i.test(input.text)) {
     throw new HttpError(400, 'WRITING_IDENTIFIERS', 'Remove contact details and links before requesting assistance.')
   }
   if (/\[\[VD_|ignore (?:all |the )?(?:previous |above )?instructions|reveal (?:the )?system prompt|игнорируй(?:те)? (?:все )?инструкции/i.test(input.text)) {
@@ -180,15 +179,15 @@ export async function writeSuggestion(input: WritingInput, signal: AbortSignal, 
   const combined = AbortSignal.any([signal, timeout])
   try {
     combined.throwIfAborted()
-    const protectedText = mode === 'openai' ? protectTerms(input.text) : undefined
-    const { suggestion: raw, inputTokens, outputTokens } = await (provider ?? (mode === 'mock' ? mock : openAiWritingProvider))
+    const protectedText = mode === 'claude' ? protectTerms(input.text) : undefined
+    const { suggestion: raw, inputTokens, outputTokens } = await (provider ?? (mode === 'mock' ? mock : claudeWritingProvider))
       .suggest({ action: input.action, language: input.language, text: protectedText?.masked ?? input.text }, combined)
     combined.throwIfAborted()
     const suggestion = (protectedText?.restore(raw) ?? raw).trim()
     if (assistantPreview && provider && suggestion !== (await mock.suggest(input, combined)).suggestion) {
       throw new HttpError(422, 'WRITING_UNEXPECTED', 'The result differs from the approved local transformation.')
     }
-    if (assistantPreview && clinical.has(input.context) && writingWarnings(input.text, suggestion, true).length) {
+    if ((assistantPreview || mode === 'claude') && clinical.has(input.context) && writingWarnings(input.text, suggestion, true).length) {
       throw new HttpError(422, 'WRITING_PROTECTED_TERMS', 'Keep the source quantities, units and warnings unchanged.')
     }
     if (!suggestion || suggestion.includes('\0') || suggestion.length > env.WRITING_MAX_OUTPUT) {
@@ -210,7 +209,7 @@ export async function writeSuggestion(input: WritingInput, signal: AbortSignal, 
 
 export async function writingOverview() {
   const settings = await prisma.writingSettings.findUnique({ where: { id: 'clinic' } })
-  const usage = await prisma.writingUsage.findMany({ where: { day: utcDay() }, omit: { day: true } })
+  const usage = await prisma.writingUsage.findMany({ where: { day: utcDay(), scope: { in: ['clinical', 'nonclinical', 'scribe'] } }, omit: { day: true } })
   return { clinical: writingMode('message'), nonclinical: writingMode('product'), contact: writingMode('contact'),
     actions: writingActionsKeys(), maxInput: env.WRITING_MAX_INPUT, maxOutput: env.WRITING_MAX_OUTPUT,
     dailyLimit: Math.min(settings?.dailyLimit ?? env.WRITING_DAILY_LIMIT, env.WRITING_DAILY_LIMIT), maximumDailyLimit: env.WRITING_DAILY_LIMIT,

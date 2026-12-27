@@ -170,7 +170,7 @@ export function VoiceComposer({ userId, conversation, draft, changeDraft, disabl
       if (operation.current !== pending || controller.signal.aborted) return
       if (!transcript) throw new Error('Transcription returned no text. Try again.')
       const value = appendTranscript(latestDraft.current, transcript)
-      if (reviewFirst) {
+      if (reviewFirst || mode === 'openai') {
         setPhase('preview')
         setText(transcript)
         return

@@ -85,7 +85,7 @@ if (bookingPreview) {
       db.pathname !== '/functional_' + localRelease || environment.DATABASE_URL !== process.env.AUTH_TEST_DATABASE_URL ||
       (!photoPreview && (process.env.PRIVATE_PHOTO_WRITES !== 'paused' || environment.PATIENT_PHOTO_DIR)) ||
       environment.ACCOUNT_EMAIL_PROVIDER !== 'mock' || environment.ACCOUNT_RESEND_API_KEY ||
-      environment.OPENAI_API_KEY || environment.WRITING_OPENAI_API_KEY ||
+      environment.OPENAI_API_KEY || environment.ANTHROPIC_API_KEY ||
       environment.AUTH_COOKIE_SECURE === 'false' || environment.CORS_ORIGINS.length !== 1 ||
       !origin || !/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || environment.ACCOUNT_EMAIL_ORIGIN !== origin ||
       keys.some(key => !/^[a-f0-9]{64}$/i.test(key ?? '')) || new Set(keys.map(k => k?.toLowerCase())).size !== keys.length) {
@@ -104,4 +104,18 @@ if (bookingPreview || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true')
   if (!disabledProviders || !disabledFlags || callbackApproved || environment.STRIPE_SECRET_KEY || environment.STRIPE_WEBHOOK_SECRET) {
     throw new Error('Public release requires disabled payment and external/mock provider settings.')
   }
+}
+
+export const claudeScribe = environment.CLAUDE_SCRIBE_ENABLED === 'true'
+if (claudeScribe || environment.WRITING_PROVIDER === 'claude') {
+  const db = new URL(environment.DATABASE_URL)
+  if (process.env.NODE_ENV !== 'test' || environment.BACKEND_HOST !== '127.0.0.1' ||
+      db.hostname !== '127.0.0.1' || !db.port || db.port === '5432' || db.pathname !== '/functional_release10' ||
+      environment.CORS_ORIGINS.some(origin => new URL(origin).hostname !== '127.0.0.1')) {
+    throw new Error('Claude onboarding requires the isolated local synthetic test environment.')
+  }
+}
+if (claudeScribe && (bookingPreview || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true' ||
+    environment.CLAUDE_DATA_APPROVED !== 'true' || !environment.ANTHROPIC_API_KEY)) {
+  throw new Error('Scribe requires a separate approved provider configuration.')
 }

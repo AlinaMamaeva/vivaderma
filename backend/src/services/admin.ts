@@ -1,3 +1,4 @@
+import { enqueueAppointmentNotice } from './account-email.js'
 import { clinicTimeZone } from './clinic-schedule.js'
 import { unreadPatientMessageCount } from './patient-messaging.js'
 import { ordersToFulfill } from './orders.js'
@@ -183,6 +184,7 @@ export function updateAppointmentStatus(id: string, status: AppointmentStatus, a
     ensureUpdated(result.count)
     await audit(tx, 'APPOINTMENT', id, adminId, appointment.status, status)
     const type = status === 'CONFIRMED' ? 'APPOINTMENT_CONFIRMED' : status === 'CANCELLED' ? 'APPOINTMENT_CANCELLED' : 'APPOINTMENT_UPDATED'
+    if (status === 'CONFIRMED' || status === 'CANCELLED') await enqueueAppointmentNotice(tx, id)
     await notifyPatient(tx, appointment.patientProfileId, { type, eventKey: 'appointment:' + id + ':' + status, resourceId: id })
     if (status === 'CONFIRMED') await smsReminder(tx, id, appointment.patientProfile?.userId, appointment.startsAt)
     else await tx.smsJob.updateMany({ where: { resourceId: id, event: 'APPOINTMENT_REMINDER', status: 'PENDING' },

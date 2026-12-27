@@ -1,5 +1,5 @@
 import { rateLimit, authenticatedLimit } from '../middleware/rate-limit.js'
-import { assistantPreview } from '../config/environment.js'
+import { assistantPreview, environment } from '../config/environment.js'
 import { gate } from '../middleware/staff.js'
 import { Router, json, type RequestHandler } from 'express'
 import { requireAuth, requireTrustedOrigin } from '../middleware/auth.js'
@@ -53,7 +53,7 @@ accountMessagingRouter.post('/verify-code', ...write, verificationLimit, async (
   res.status(201).json(await issueMessagingChallenge(res.locals.user.id))
 })
 
-if (assistantPreview) adminMessagingRouter.use('/conversations/:id/voice', (req, res, next) => {
+if (assistantPreview || environment.VOICE_PROVIDER === 'openai') adminMessagingRouter.use('/conversations/:id/voice', (req, res, next) => {
   if (req.get('X-Private-Identity') !== res.locals.user.id) throw new HttpError(409, 'PRIVATE_IDENTITY_CHANGED', 'Refresh your account.')
   next()
 })
@@ -93,7 +93,7 @@ adminMessagingRouter.post('/conversations/:id/voice', requireTrustedOrigin, rate
       if (!req.file) throw new HttpError(400, 'VOICE_REQUIRED', 'Select a recording to transcribe.')
       const { language } = voiceInput.parse(req.body)
       const result = await transcribeVoice(req.file.buffer, req.file.mimetype, language, cancellation.signal)
-      if (assistantPreview) await assertMessagingConversation(res.locals.user, messageUuid.parse(req.params.id))
+      if (assistantPreview || environment.VOICE_PROVIDER === 'openai') await assertMessagingConversation(res.locals.user, messageUuid.parse(req.params.id))
       if (!res.destroyed) res.json(result)
     } catch (error) {
       if (!cancellation.signal.aborted) throw error

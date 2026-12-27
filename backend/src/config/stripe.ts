@@ -21,7 +21,7 @@ export function stripeConfiguration() {
       && environment.CORS_ORIGINS.includes(url.origin)) frontendOrigin = url.origin
   } catch { /* Missing or malformed return origin. */ }
   const configured = environment.PUBLIC_RELEASE_ONLY !== 'true' && /^(sk_test_|sk_live_)[A-Za-z0-9_]+$/.test(key) && /^whsec_[A-Za-z0-9_]+$/.test(secret)
-    && (!live || environment.STRIPE_LIVE_PAYMENTS_ENABLED === 'true')
+    && (!live || (environment.STRIPE_TEST_ONLY === 'false' && environment.STRIPE_LIVE_PAYMENTS_ENABLED === 'true'))
   const taxCode = environment.STRIPE_TAX_ENABLED === 'true' && /^txcd_(?!00000000)\d{8}$/.test(environment.STRIPE_PRODUCT_TAX_CODE ?? '')
     ? environment.STRIPE_PRODUCT_TAX_CODE : undefined
   return {
