@@ -2,7 +2,7 @@ import { isDraining, observeRequests } from './operations/metrics.js'
 import { requestCorrelation } from './logging.js'
 import cors from 'cors'
 import express from 'express'
-import { environment } from './config/environment.js'
+import { hostedBooking, environment } from './config/environment.js'
 import { handleError, notFound } from './middleware/errors.js'
 import { apiRouter } from './routes/index.js'
 
@@ -23,11 +23,15 @@ app.use((_req, res, next) => {
   })
   next()
 })
-if (environment.STAFF_PORTAL_ONLY === 'true') {
+if (hostedBooking || environment.STAFF_PORTAL_ONLY === 'true') {
   const root = process.cwd() + '/dist'
   app.use('/assets', express.static(root + '/assets', { index: false, redirect: false, cacheControl: false }))
   app.get('/favicon.ico', (_req, res) => res.sendFile('favicon.ico', { root }))
-  app.get(['/', '/login', '/admin', '/admin/security'], (_req, res) => {
+  const pages = ['/', '/login', '/admin', '/admin/security']
+  if (hostedBooking) pages.push('/register', '/complete-registration', '/forgot-password', '/reset-password',
+    '/verify-email', '/book-appointment', '/account', '/account/profile', '/account/security',
+    '/account/appointments', '/admin/appointments', '/admin/settings', '/admin/settings/schedule')
+  app.get(pages, (_req, res) => {
     res.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
     res.set('X-Robots-Tag', 'noindex, nofollow')
     res.sendFile('index.html', { root })

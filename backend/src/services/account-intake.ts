@@ -85,8 +85,8 @@ async function handleIntake(tx: Prisma.TransactionClient, job: Intake) {
   const account = await tx.user.findUnique({ where: { email: job.email }, select: { id: true } })
   if (!account) return
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${account.id}::uuid FOR UPDATE`
-  const current = await tx.user.findUnique({ where: { id: account.id }, select: { id: true, email: true } })
-  if (current?.email !== job.email) return
+  const current = await tx.user.findUnique({ where: { id: account.id }, select: { id: true, email: true, role: true } })
+  if (current?.email !== job.email || current.role !== 'PATIENT') return
   const recent = await tx.accountAction.count({ where: { kind: 'RESET', userId: current.id,
     createdAt: { gt: new Date(+now - cooldown) } } })
   // Do not revoke active reset links in response to an unauthenticated

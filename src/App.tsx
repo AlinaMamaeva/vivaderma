@@ -128,6 +128,8 @@ export function App() {
     <Route element={<ProtectedRoute role="ADMIN" />}>
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate replace to="/admin/appointments" />} />
+        <Route path="settings/schedule" element={<Suspense fallback={<p role="status">Loading…</p>}><AdminClinicSchedule /></Suspense>} />
+        {!payments && <Route path="settings" element={<Navigate replace to="/admin/settings/schedule" />} />}
         {payments && <Route path="settings/shipping" element={<RouteContent><ShippingSettingsPage /></RouteContent>} />}
         {payments && <Route path="settings" element={<Navigate replace to="/admin/settings/shipping" />} />}
         {shop && <>

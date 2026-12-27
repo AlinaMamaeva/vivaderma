@@ -1,8 +1,8 @@
-import { staffPortal } from '../config/environment.js'
+import { hostedBooking, staffPortal } from '../config/environment.js'
 import { currentAccountDigest, digestAction } from './account-email.js'
 import { lockRegistrationEmail } from './account-intake.js'
 import { openFactor } from './staff-crypto.js'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
 import { z } from 'zod'
@@ -58,10 +58,20 @@ export async function completeRegistration(input: z.infer<typeof registrationCom
         state: 'PENDING', userId: null, patientId: null, expiresAt: { gt: now },
       }, data: { state: 'ACCEPTED', acceptedAt: now } })
       if (accepted.count !== 1) throw invalidRegistration()
-      const user = await tx.user.create({ data: {
-        email: action.email, fullName: input.fullName, passwordHash, role: 'PATIENT',
-        emailVerifiedAt: now, patientProfile: { create: {} },
-      }, select: credentialUser })
+      // Prisma includes role even when omitted. Hosted SQL privileges deliberately
+      // exclude it, so use the database PATIENT default and check it in this transaction.
+      const id = randomUUID()
+      if (hostedBooking) {
+        await tx.$executeRaw`INSERT INTO users(id,full_name,email,password_hash,email_verified_at,updated_at)
+          VALUES (${id}::uuid,${input.fullName},${action.email},${passwordHash},${now},${now})`
+        await tx.patientProfile.create({ data: { userId: id }, select: { id: true } })
+      }
+      const user = hostedBooking ? await tx.user.findUniqueOrThrow({ where: { id }, select: credentialUser })
+        : await tx.user.create({ data: {
+          email: action.email, fullName: input.fullName, passwordHash, role: 'PATIENT',
+          emailVerifiedAt: now, patientProfile: { create: {} },
+        }, select: credentialUser })
+      if (user.role !== 'PATIENT') throw invalidRegistration()
       await tx.accountAction.update({ where: { id: action.id }, data: { userId: user.id } })
       await tx.accountAction.updateMany({ where: { kind: 'REGISTER', email: action.email, userId: null, state: 'PENDING' },
         data: { state: 'REVOKED' } })

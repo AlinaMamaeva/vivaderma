@@ -27,18 +27,20 @@ const bookingEndpoints = new Set([
   'GET /auth/security/settings', 'POST /auth/security/password', 'DELETE /auth/security/sessions',
   'POST /auth/security/forgot-password', 'POST /auth/security/reset-password',
   'POST /auth/security/resend-verification', 'POST /auth/security/verify-email',
-  'GET /auth/security/invitations', 'POST /auth/security/invitations/accept',
+  'GET /admin/settings/schedule', 'POST /admin/settings/schedule/preview', 'PUT /admin/settings/schedule',
   'GET /account/profile', 'PATCH /account/profile', 'GET /account/appointments', 'GET /admin/appointments',
 ])
 const bookingDetails = [
   /^GET \/treatments\/[a-z0-9-]+\/image$/i,
   /^DELETE \/auth\/security\/sessions\/[a-f0-9-]{36}$/i,
-  /^POST \/auth\/security\/invitations\/[a-f0-9-]{36}\/code$/i,
   /^GET \/admin\/appointments\/[a-f0-9-]{36}(\/schedule)?$/i,
   /^PATCH \/admin\/appointments\/[a-f0-9-]{36}\/(schedule|status)$/i,
 ]
 // Only these additional method/path pairs reach the original staff and patient gates.
 if (clinicalPreview) {
+  bookingEndpoints.add('GET /auth/security/invitations')
+  bookingEndpoints.add('POST /auth/security/invitations/accept')
+  bookingDetails.push(/^POST \/auth\/security\/invitations\/[a-f0-9-]{36}\/code$/i)
   for (const endpoint of ['GET /account/visits', 'GET /account/care-plans', 'GET /account/routine',
     'GET /admin/patients', 'POST /admin/patients']) bookingEndpoints.add(endpoint)
   bookingDetails.push(

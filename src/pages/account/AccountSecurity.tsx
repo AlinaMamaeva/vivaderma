@@ -1,4 +1,4 @@
-import { useBookingPreview } from '../../context/ReleaseContext'
+import { useClinicalPreview, useBookingPreview } from '../../context/ReleaseContext'
 import { useId, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, EyeOff, KeyRound, Mail, Monitor, ShieldCheck, type LucideIcon } from 'lucide-react'
@@ -68,12 +68,14 @@ type Section = 'email' | 'identity' | 'sessions' | 'password'
 
 function SecurityForAccount({ user }: { user: AuthUser }) {
   const booking = useBookingPreview()
+  const clinical = useClinicalPreview()
+  const linking = !booking || clinical
   const { endSession } = useAuth()
   const id = user.id
   const patient = user.role === 'PATIENT'
   const security = useQuery({ queryKey: [...accountSecurityKey, id], queryFn: ({ signal }) => getSecurity(id, signal) })
   const invitations = useQuery({
-    queryKey: [...accountSecurityKey, id, 'invitations'], enabled: patient,
+    queryKey: [...accountSecurityKey, id, 'invitations'], enabled: patient && linking,
     queryFn: ({ signal }) => getAcceptedInvitations(id, signal),
   })
   const identity = useQuery({
@@ -135,14 +137,14 @@ function SecurityForAccount({ user }: { user: AuthUser }) {
           <div className={styles.identity}><strong>{user.email}</strong>
             <span className={styles.badge} data-verified={!!security.data.emailVerifiedAt}>{security.data.emailVerifiedAt ? 'Verified' : 'Not Verified'}</span>
           </div>
-          {!security.data.emailVerifiedAt && (security.data.provider === 'disabled' ? <p className={styles.banner}>Account email is currently unavailable.</p>
+          {patient && !security.data.emailVerifiedAt && (security.data.provider === 'disabled' ? <p className={styles.banner}>Account email is currently unavailable.</p>
             : <button className={styles.secondary} type="button" disabled={!!busy} onClick={() => void run('email', () => resendVerification(id),
               'If your account can receive verification email, a link will be sent.')}>{busy === 'email' ? 'Requesting…' : 'Resend Verification Email'}</button>)}
         </>}
         {notice('email')}
       </section>
 
-      {patient && <section className={styles.card}>
+      {patient && linking && <section className={styles.card}>
         <CardHeading icon={ShieldCheck} title="Patient Identity Verification"
           description="Email verification confirms access to your inbox. The clinic confirms your identity in person before you can access private patient records." />
         {security.data?.identityVerified !== undefined && <span className={styles.badge} data-verified={security.data.identityVerified}>

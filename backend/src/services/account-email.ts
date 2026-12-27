@@ -2,7 +2,7 @@ import { chargeAttempt } from './provider-budget.js'
 import { diagnostic } from '../logging.js'
 import { sendResendEmail } from './notification-senders.js'
 import { createHash, createHmac, randomUUID } from 'node:crypto'
-import { environment as env } from '../config/environment.js'
+import { hostedBooking, environment as env } from '../config/environment.js'
 import { prisma } from '../config/database.js'
 import type { AccountAction, AccountActionKind, Prisma } from '../generated/prisma/client.js'
 import { HttpError } from '../middleware/errors.js'
@@ -115,7 +115,11 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
     if (!job) break
     const where = { actionId: job.action_id, leaseId }
     const action = await prisma.accountAction.findUnique({ where: { id: job.action_id } })
-    if (!action || action.state !== 'PENDING' || action.expiresAt <= new Date() ||
+    const forbidden = hostedBooking && action && (
+      action.kind === 'INVITE' ||
+      (action.kind !== 'REGISTER' && action.kind !== 'PASSWORD_CHANGED' &&
+        (!action.userId || !await prisma.user.count({ where: { id: action.userId, role: 'PATIENT', email: action.email } }))))
+    if (!action || forbidden || action.state !== 'PENDING' || action.expiresAt <= new Date() ||
       (action.kind === 'APPOINTMENT_NOTICE' && (mode !== 'resend' || env.APPOINTMENT_EMAIL_APPROVED !== 'true' ||
         !action.userId || !action.patientId || !await prisma.patientProfile.count({ where: {
           id: action.patientId, retiredAt: null, userId: action.userId, user: { email: action.email, role: 'PATIENT', emailVerifiedAt: { not: null } },

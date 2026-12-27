@@ -127,13 +127,13 @@ export function networkIdentity(value: string | undefined): string {
 // Only the public Render edge validates this hint. Private traffic can
 // supply it too, so it may add a limit but never replace the hard ceiling.
 export const ipIdentity = (req: Request) => {
-  if (environment.STAFF_PORTAL_ONLY === 'true') return 'staff:all-ingress'
+  if (environment.PATIENT_BOOKING_ONLY === 'true' || environment.STAFF_PORTAL_ONLY === 'true') return 'staff:all-ingress'
   return networkIdentity(req.ip ?? req.socket.remoteAddress)
 }
 
 export async function limitNetwork(policy: PolicyName, req: Request, res: Response) {
   await enforceRateLimit(policy, ipIdentity(req), res)
-  if (environment.STAFF_PORTAL_ONLY !== 'true') return
+  if (environment.PATIENT_BOOKING_ONLY !== 'true' && environment.STAFF_PORTAL_ONLY !== 'true') return
   const hint = networkIdentity(req.get('cf-connecting-ip'))
   const client = 'staff:edge:' + hint
   // Never debit the same finite slot twice.

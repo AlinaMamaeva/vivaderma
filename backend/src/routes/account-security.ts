@@ -62,13 +62,14 @@ accountSecurityRouter.get('/settings', authenticatedLimit, async (_req, res) => 
   res.json({ ...clinical, emailVerifiedAt, provider: accountEmailMode(), sessions: sessions.map((session) =>
     ({ ...session, current: session.id === res.locals.sessionId })) })
 })
-accountSecurityRouter.post('/resend-verification', ...write, resendLimit, async (req, res) => {
+accountSecurityRouter.post('/resend-verification', requireRole('PATIENT'), ...write, resendLimit, async (req, res) => {
   const input = z.strictObject({ language }).parse(req.body)
+  if (!res.locals.user) throw new HttpError(401, "AUTH_REQUIRED", "Please sign in.")
   await requestAccountEmail(res.locals.user.email, 'VERIFY', input.language)
   res.sendStatus(204)
 })
-accountSecurityRouter.post('/verify-email', ...write, tokenLimit, async (req, res) => {
-  await verifyAccountEmail(res.locals.user.id, z.strictObject({ token }).parse(req.body).token)
+accountSecurityRouter.post('/verify-email', requireRole('PATIENT'), ...write, tokenLimit, async (req, res) => {
+  await verifyAccountEmail(requiredActor(res.locals.user), z.strictObject({ token }).parse(req.body).token)
   res.sendStatus(204)
 })
 accountSecurityRouter.post('/password', ...write, passwordLimit, credentialWork(async (req, res) => {

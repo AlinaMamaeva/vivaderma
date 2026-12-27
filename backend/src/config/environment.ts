@@ -24,8 +24,20 @@ export const environment = result.data
 // A public-only deployment must never start with enabled financial, clinical,
 // test-mode or delivery providers. The API router also excludes private routes.
 export const staffPortal = environment.STAFF_PORTAL_ONLY === 'true'
-if (staffPortal) {
-  const secrets = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY]
+export const hostedBooking = environment.PATIENT_BOOKING_ONLY === 'true'
+if (hostedBooking && (staffPortal || process.env.NODE_ENV !== 'production' ||
+    environment.CORS_ORIGINS[0] !== 'https://portal.vivadermaclinic.com' ||
+    environment.ACCOUNT_EMAIL_ORIGIN !== environment.CORS_ORIGINS[0] ||
+    environment.AUTH_COOKIE_SECURE !== 'true' || environment.ACCOUNT_EMAIL_PROVIDER !== 'resend' ||
+    environment.ACCOUNT_EMAIL_APPROVED !== 'true' || !environment.ACCOUNT_RESEND_API_KEY?.trim() ||
+    environment.ACCOUNT_EMAIL_FROM !== 'noreply@mail.vivadermaclinic.com' || !environment.RESEND_DAILY_LIMIT ||
+    environment.OPENAI_API_KEY || environment.ANTHROPIC_API_KEY || environment.SMS_WORKER_ENABLED === 'true' ||
+    environment.DATABASE_POOL_MAX > 6 || environment.CLINIC_TIME_ZONE !== 'America/New_York' ||
+    environment.PATIENT_PHOTO_DIR || new URL(environment.DATABASE_URL).search !== '?sslmode=verify-full')) {
+  throw new Error('Invalid patient booking portal configuration')
+}
+if (staffPortal || hostedBooking) {
+  const secrets = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY, ...(hostedBooking ? [environment.ACCOUNT_EMAIL_SECRET] : [])]
   if (environment.PUBLIC_RELEASE_ONLY === 'true' || process.env.PRIVATE_PHOTO_WRITES !== 'paused' ||
       environment.AUTH_COOKIE_SECURE === 'false' || environment.CORS_ORIGINS.length !== 1 ||
       !environment.CORS_ORIGINS[0]?.startsWith('https://') ||
@@ -74,8 +86,10 @@ if (photoPreview) {
     throw new Error('Private photo preview requires disposable storage')
   }
 }
-export const bookingPreview = clinicalPreview || environment.RELEASE_3_LOCAL === 'true'
-if (bookingPreview) {
+const localBooking = clinicalPreview || environment.RELEASE_3_LOCAL === 'true'
+// Share the restricted router and UI contract. Local credentials remain test-only.
+export const bookingPreview = hostedBooking || localBooking
+if (localBooking) {
   const db = new URL(environment.DATABASE_URL)
   const origin = environment.CORS_ORIGINS[0]
   const keys = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY, environment.ACCOUNT_EMAIL_SECRET]
@@ -97,7 +111,7 @@ if (bookingPreview || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true')
     ...(assistantPreview ? [] : [environment.WRITING_PROVIDER, environment.VOICE_PROVIDER])].every(provider => provider === 'disabled')
   const disabledFlags = [environment.STRIPE_PAYMENTS_ENABLED, environment.STRIPE_LIVE_PAYMENTS_ENABLED,
     environment.STRIPE_TAX_ENABLED, environment.DEV_CHECKOUT_ENABLED, messagingPreview ? 'false' : environment.SMS_ENABLED,
-    environment.SMS_EXTERNAL_APPROVED, environment.ACCOUNT_EMAIL_APPROVED,
+    environment.SMS_EXTERNAL_APPROVED, hostedBooking ? 'false' : environment.ACCOUNT_EMAIL_APPROVED,
     ...(assistantPreview ? [] : [environment.WRITING_CLINICAL_ENABLED, environment.WRITING_NONCLINICAL_ENABLED]), environment.WRITING_EXTERNAL_APPROVED,
     environment.WRITING_PATIENT_DATA_APPROVED, environment.VOICE_EXTERNAL_APPROVED].every(flag => flag === 'false')
   const callbackApproved = process.env.CALLBACK_EMAIL_APPROVED === 'true' || process.env.CALLBACK_SMS_APPROVED === 'true'

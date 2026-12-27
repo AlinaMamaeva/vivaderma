@@ -42,7 +42,10 @@ function queueSql(value: Queue) {
     'failed', ${count(value.table,value.failed)}, 'quarantined', ${count(value.table,value.quarantined)}, 'stale', ${count(value.table,value.stale)})
     FROM (SELECT ${value.due} AS due, ${value.created ?? value.due} AS created FROM ${value.table} WHERE (${value.pending}) ORDER BY ${value.due} LIMIT ${cap}) pending)`
 }
-const sql = `SELECT jsonb_build_object(${Object.entries(queues).map(([name,value]) => `'${name}', ${queueSql(value)}`).join(',')},
+const monitored = Object.entries(queues).filter(([name]) =>
+  environment.STAFF_PORTAL_ONLY !== 'true' && (environment.PATIENT_BOOKING_ONLY !== 'true' ||
+    ['registration', 'recovery', 'accountEmail'].includes(name)))
+const sql = `SELECT jsonb_build_object(${monitored.map(([name,value]) => `'${name}', ${queueSql(value)}`).join(',')}${monitored.length ? ',' : ''}
  'rateCleanup', (SELECT jsonb_build_object('expired', count(*)::int) FROM (SELECT 1 FROM rate_limit_buckets WHERE next_at <= (extract(epoch FROM clock_timestamp())*1000)::bigint LIMIT ${cap}) expired)) AS queues,
  (SELECT jsonb_build_object('connections', count(*) FILTER (WHERE backend_type='client backend'), 'active', count(*) FILTER (WHERE state='active' AND backend_type='client backend'),
  'lockWaits', count(*) FILTER (WHERE wait_event_type='Lock'), 'maxConnections', current_setting('max_connections')::int,
