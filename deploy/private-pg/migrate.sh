@@ -8,7 +8,7 @@ psql -X -v ON_ERROR_STOP=1 -d postgres -f operator.sql
 export CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1
 node node_modules/prisma/build/index.js migrate deploy --config prisma.config.mjs
 node node_modules/prisma/build/index.js migrate status --config prisma.config.mjs
-test "$(psql -XAt -d vd_staff -c 'select count(*) from _prisma_migrations where finished_at is not null and rolled_back_at is null')" = 23
+test "$(psql -XAt -d vd_staff -c 'select count(*) from _prisma_migrations where finished_at is not null and rolled_back_at is null')" = 24
 for file in backend/prisma/migrations/*/migration.sql; do
   name=$(basename "$(dirname "$file")")
   [[ "$name" =~ ^[a-z0-9_]+$ ]]

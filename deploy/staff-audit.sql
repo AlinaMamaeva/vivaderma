@@ -16,5 +16,7 @@ SELECT
   has_table_privilege('"AccessEvent"','INSERT') AND NOT has_table_privilege('"AccessEvent"','DELETE,TRUNCATE')
     AND NOT has_any_column_privilege('"AccessEvent"','UPDATE') AS append_audit,
   has_table_privilege('auth_sessions','DELETE') AND has_table_privilege('rate_limit_buckets','UPDATE') AS session_controls,
-  NOT EXISTS (SELECT FROM users WHERE role <> 'ADMIN') AS staff_data_only
+  NOT EXISTS (SELECT FROM users WHERE role NOT IN ('ADMIN','PATIENT')) AND
+    NOT has_any_column_privilege('users','INSERT') AND
+    NOT EXISTS (SELECT FROM "StaffAccess" s JOIN users u ON u.id=s."userId" WHERE u.role <> 'ADMIN') AS valid_account_roles
 FROM r;

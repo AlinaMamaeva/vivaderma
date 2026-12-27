@@ -127,7 +127,7 @@ test('Independent cluster transfer and restored OWNER access', async t => {
     const sql=(await import('node:fs')).readFileSync(join(root,'deploy/staff-audit.sql'),'utf8')
     const [controls]=await prisma.$queryRawUnsafe(sql)
     // The disposable loopback fixture has plaintext DB transport and one negative patient fixture.
-    assert.deepEqual(controls,{tls:false,limited:true,no_memberships:true,no_ddl:true,no_other_table_access:true,no_role_management:true,append_audit:true,session_controls:true,staff_data_only:false})
+    assert.deepEqual(controls,{tls:false,limited:true,no_memberships:true,no_ddl:true,no_other_table_access:true,no_role_management:true,append_audit:true,session_controls:true,valid_account_roles:true})
     const dest='vd-r2-target-'+hex(8)
     const admin=hex(24),runtime=hex(24)
     const env2={HOME:dockerHome,PATH:process.env.PATH,POSTGRES_PASSWORD:admin,POSTGRES_DB:'restore_probe'}
@@ -183,13 +183,13 @@ test('Independent cluster transfer and restored OWNER access', async t => {
       }
       const {readFileSync}=await import('node:fs')
       const records=(await restored.query('select migration_name,checksum from _prisma_migrations')).rows
-      assert.equal(records.length,23)
+      assert.equal(records.length,24)
       for(const row of records)assert.ok(digest(readFileSync(join(root,'backend/prisma/migrations',row.migration_name,'migration.sql')))===row.checksum)
       console.log('Matched tables',tables.length,'and migrations',records.length)
       const check=async sql=>(await restored.query(sql)).rows[0].n
       assert.equal(await check('select count(*)::int n from auth_sessions'),1)
       assert.equal(await check('select cardinality(recovery) n from "StaffAccess"'),8)
-      assert.equal(await check('select count(*)::int n from _prisma_migrations where finished_at is not null'),23)
+      assert.equal(await check('select count(*)::int n from _prisma_migrations where finished_at is not null'),24)
       const {openFactor}=await import('../dist/services/staff-crypto.js')
       const ciphertext=(await restored.query('select secret from "StaffAccess"')).rows[0].secret
       assert.ok(openFactor(id,ciphertext)===manual)

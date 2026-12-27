@@ -41,6 +41,10 @@ export async function localSite(t) {
         assert.deepEqual(failures, [])
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path)
       }
+      for (const width of [1440,820,390]) {
+        await page.setViewportSize({width,height:900})
+        for (const path of ['/login','/register','/forgot-password','/reset-password','/complete-registration']) await visit(path)
+      }
       await visit('/book-appointment')
       await page.selectOption('#treatment-heading + label select', 'customized')
       await page.locator('.rdp-root').waitFor()
@@ -65,8 +69,10 @@ export async function localSite(t) {
       await page.context().clearCookies()
       const [name, value] = staffCookie.split('=')
       await page.context().addCookies([{ name, value, url: origin + '/', secure: true, httpOnly: true }])
-      await visit('/admin/appointments')
-      await visit('/admin/security')
+      for (const width of [1440,820,390]) {
+        await page.setViewportSize({width,height:900})
+        for (const path of ['/admin/appointments','/admin/security','/admin/settings/schedule']) await visit(path)
+      }
     } finally { await browser.close() }
   } }
 }

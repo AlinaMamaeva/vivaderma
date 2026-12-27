@@ -32,7 +32,7 @@ async function check(){
     }
     stage='migration_checksums'
     const {rows}=await db.query('SELECT migration_name,checksum,finished_at,rolled_back_at FROM _prisma_migrations')
-    if(rows.length!==23||new Set(rows.map(x=>x.migration_name)).size!==23)throw Error()
+    if(rows.length!==24||new Set(rows.map(x=>x.migration_name)).size!==24)throw Error()
     for(const m of rows){
       if(!/^[a-z0-9_]+$/.test(m.migration_name)||!m.finished_at||m.rolled_back_at||
         createHash('sha256').update(readFileSync('backend/prisma/migrations/'+m.migration_name+'/migration.sql')).digest('hex')!==m.checksum)throw Error()

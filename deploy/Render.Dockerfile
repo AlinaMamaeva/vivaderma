@@ -18,7 +18,7 @@ COPY public public
 COPY backend/tsconfig.json backend/tsconfig.json
 COPY backend/src backend/src
 COPY scripts/package-release.mjs scripts/package-release.mjs
-RUN npm run build && npm run backend:build \
+RUN VITE_PRIVACY_POLICY_URL=https://vivadermaclinic.com/privacy-policy VITE_TERMS_URL=https://vivadermaclinic.com/terms-and-conditions npm run build && npm run backend:build \
     && npm run release:package -- /release \
     && cp backend/dist/start-staff.js /release/api/backend/dist/ \
     && cd /release/api && npm pkg set scripts.start="node start-portal.mjs" \
@@ -29,7 +29,7 @@ WORKDIR /srv/portal
 COPY --from=build /release/api/ ./
 COPY --from=build /release/web/index.html /release/web/favicon.ico ./dist/
 COPY --from=build /release/web/assets ./dist/assets
-COPY deploy/staff-audit.sql deploy/start-portal.mjs ./
+COPY deploy/booking-audit.sql deploy/staff-audit.sql deploy/start-portal.mjs ./
 ENV NODE_ENV=production STAFF_PORTAL_ONLY=true PUBLIC_RELEASE_ONLY=false PRIVATE_PHOTO_WRITES=paused AUTH_COOKIE_SECURE=true BACKEND_HOST=0.0.0.0
 RUN chmod -R a+rX /srv/portal
 USER node

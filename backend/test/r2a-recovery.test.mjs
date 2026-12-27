@@ -124,7 +124,7 @@ test('Restricted staff portal login and isolation', async t => {
     const sql=(await import('node:fs')).readFileSync(join(root,'deploy/staff-audit.sql'),'utf8')
     const [controls]=await prisma.$queryRawUnsafe(sql)
     // The disposable loopback fixture has plaintext DB transport and one negative patient fixture.
-    assert.deepEqual(controls,{tls:false,limited:true,no_memberships:true,no_ddl:true,no_other_table_access:true,no_role_management:true,append_audit:true,session_controls:true,staff_data_only:false})
+    assert.deepEqual(controls,{tls:false,limited:true,no_memberships:true,no_ddl:true,no_other_table_access:true,no_role_management:true,append_audit:true,session_controls:true,valid_account_roles:true})
     const started=Date.now()
     docker('exec',name,'pg_dump','-U','postgres','-Fc','-f','/var/lib/postgresql/data/r2.dump','h3_probe')
     docker('exec',name,'createdb','-U','postgres','restore_probe')
@@ -135,7 +135,7 @@ test('Restricted staff portal login and isolation', async t => {
       const check=async sql=>(await restored.query(sql)).rows[0].n
       assert.equal(await check('select count(*)::int n from auth_sessions'),1)
       assert.equal(await check('select cardinality(recovery) n from "StaffAccess"'),8)
-      assert.equal(await check('select count(*)::int n from _prisma_migrations where finished_at is not null'),23)
+      assert.equal(await check('select count(*)::int n from _prisma_migrations where finished_at is not null'),24)
       const {openFactor}=await import('../dist/services/staff-crypto.js')
       const ciphertext=(await restored.query('select secret from "StaffAccess"')).rows[0].secret
       assert.ok(openFactor(id,ciphertext)===manual)

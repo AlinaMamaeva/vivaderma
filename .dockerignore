@@ -31,6 +31,7 @@
 **/generated
 **/.git
 !deploy/staff-audit.sql
+!deploy/booking-audit.sql
 !deploy/start-portal.mjs
 
 !deploy/Probe.Dockerfile
