@@ -4,7 +4,7 @@ import styles from './PolicyPage.module.scss'
 export function SiteInformation() {
   return <main className={styles.page}>
     <h1>Website information</h1>
-    <p>Explore Viva Derma’s skincare products and treatment information. Online purchases, payments, account registration and appointment booking are currently unavailable through this website.</p>
+    <p>Explore Viva Derma’s skincare products and treatment information. Visit the <a href="https://portal.vivadermaclinic.com/login">patient portal</a> for accounts and appointment requests. Online purchases and payments remain unavailable.</p>
     <p>For general questions about products or appointments, please use the contact information on our <Link to="/contact">Contact page</Link>.</p>
     <p>Please do not send medical records, payment card details or other sensitive information through general contact channels.</p>
     <Link to="/shop">Browse skincare products</Link>

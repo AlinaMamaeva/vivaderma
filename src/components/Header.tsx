@@ -106,9 +106,13 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
 
   return (
     <>
-      <NavLink to={publicOnly ? '/website-information' : '/book-appointment'} className={styles.consultation} onClick={closeMenus}>
-        {publicOnly ? 'Online purchases and booking are currently unavailable' : 'First visit? Schedule a consultation'}
-      </NavLink>
+      {publicOnly ? <nav aria-label="Patient portal" className={styles.consultation}>
+        <a href="https://portal.vivadermaclinic.com/login">Login</a>
+        <a href="https://portal.vivadermaclinic.com/register">Sign Up</a>
+        <a href="https://portal.vivadermaclinic.com/book-appointment">Book Appointment</a>
+      </nav> : <NavLink to="/book-appointment" className={styles.consultation} onClick={closeMenus}>
+        First visit? Schedule a consultation
+      </NavLink>}
       <header className={`${styles.header} ${headerHidden ? styles.headerHidden : ''}`} data-scrolled={awayFromTop} onKeyDown={(event) => {
         if (event.key === 'Escape' && (openGroup || menuOpen)) {
           const controlId = openGroup

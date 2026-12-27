@@ -80,7 +80,7 @@ export function RequestPage() {
               <div className={styles.unavailable}>
                 <Info size={22} strokeWidth={1.7} aria-hidden="true" />
                 <div>
-                  <p><strong>Online forms and appointment booking are currently unavailable.</strong></p>
+                  <p><strong>For appointments, <a href="https://portal.vivadermaclinic.com/book-appointment">request a time online</a>.</strong></p>
                   <p>Please use the direct contact methods listed here.</p>
                 </div>
               </div>

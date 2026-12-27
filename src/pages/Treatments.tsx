@@ -17,7 +17,7 @@ export function Treatments({ program }: { program: 'all' | 'acne' }) {
     <main className={styles.page}>
       <div className={styles.content}>
         <h1>{program === 'all' ? 'All Treatments' : 'Acne Program'}</h1>
-        {publicOnly && <p>Listed prices are in USD. Online appointment booking is currently unavailable. <Link to="/contact">Contact Viva Derma</Link> for general information.</p>}
+        {publicOnly && <p>Listed prices are in USD. <a href="https://portal.vivadermaclinic.com/book-appointment">Check availability</a>. <Link to="/contact">Contact Viva Derma</Link> for general information.</p>}
         {catalog.isPending && <p role="status">Loading treatments…</p>}
         {catalog.isError && <p role="alert">Treatments could not be loaded. <button type="button" onClick={() => void catalog.refetch()}>Try again</button></p>}
         {catalog.isSuccess && !catalog.data.length && <p>No treatments are available in this section.</p>}
