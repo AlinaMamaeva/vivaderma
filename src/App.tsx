@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
+import { useHostedCare, usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -91,6 +91,7 @@ export function App() {
   const clinical = useClinicalPreview()
   const shop = useShopPreview()
   const payments = usePaymentPreview()
+  const hostedCare = useHostedCare()
   const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const publicOnly = usePublicRelease()
@@ -114,7 +115,7 @@ export function App() {
         {communications && <>
           <Route path="messages" element={<RouteContent><MyMessages /></RouteContent>} />
           <Route path="notifications" element={<RouteContent><Notifications /></RouteContent>} />
-          <Route path="sms" element={<RouteContent><SmsPreferences /></RouteContent>} />
+          {!hostedCare && <Route path="sms" element={<RouteContent><SmsPreferences /></RouteContent>} />}
         </>}
         {photos && <Route path="photos" element={<Suspense fallback={<p role="status">Loading photos…</p>}><MyPatientPhotos /></Suspense>} />}
         {clinical && <>
@@ -139,7 +140,7 @@ export function App() {
         {communications && <>
           <Route path="patient-messages/:conversationId?" element={<RouteContent><AdminPatientMessages /></RouteContent>} />
           <Route path="notifications" element={<RouteContent><Notifications /></RouteContent>} />
-          <Route path="sms" element={<RouteContent><SmsManagement /></RouteContent>} />
+          {!hostedCare && <Route path="sms" element={<RouteContent><SmsManagement /></RouteContent>} />}
         </>}
         {clinical && <>
           <Route path="patients" element={<RouteContent><AdminPatients /></RouteContent>} />

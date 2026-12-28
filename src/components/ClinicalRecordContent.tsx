@@ -20,7 +20,7 @@ export const visitSections = [
   { field: 'skinAssessment', title: 'Skin assessment', icon: ScanLine },
   { field: 'treatment', title: 'Treatment performed', icon: Sparkles },
   { field: 'progress', title: 'Treatment progress', icon: TrendingUp },
-  { field: 'recommendations', title: 'Patient-facing recommendations', icon: NotebookPen },
+  { field: 'recommendations', title: 'Client-facing recommendations', icon: NotebookPen },
 ] as const
 
 export function orderedRoutineSteps(plan: CarePlanView, routine: 'MORNING' | 'EVENING') {

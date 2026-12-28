@@ -31,7 +31,7 @@ export async function patientInvitations(patientId: string) {
   const patient = await prisma.patientProfile.findUnique({ where: { id: patientId }, select: {
     ...details, messagingVerification: { select: { linkedUserId: true, verifiedAt: true } },
   } })
-  if (!patient || patient.retiredAt) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient not found.')
+  if (!patient || patient.retiredAt) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client not found.')
   const items = await prisma.accountAction.findMany({ where: { patientId, kind: 'INVITE' }, select: history,
     orderBy: { createdAt: 'desc' }, take: 10 })
   return { email: personEmail(patient) ?? null, emailVerified: !!patient.user?.emailVerifiedAt, linked: !!patient.userId,
@@ -65,7 +65,7 @@ export async function sendInvitation(patientId: string, adminId: string, resend:
     await requireStep(tx, adminId, sessionId, 'identity')
     await tx.$queryRaw`SELECT id FROM patient_profiles WHERE id = ${patientId}::uuid FOR UPDATE`
     const patient = await tx.patientProfile.findUnique({ where: { id: patientId }, select: details })
-    if (!patient || patient.retiredAt) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient not found.')
+    if (!patient || patient.retiredAt) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client not found.')
     const email = z.email().safeParse(personEmail(patient))
     if (!email.success || patient.user && patient.user.role !== 'PATIENT') throw cannotLink()
     const where = { kind: 'INVITE' as const, patientId, linkedAt: null, state: { in: ['PENDING' as const, 'ACCEPTED' as const] } }

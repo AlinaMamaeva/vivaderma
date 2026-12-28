@@ -24,7 +24,7 @@ function profileResponse(row: ProfileRow) {
 }
 
 function notFound() {
-  return new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient profile not found.')
+  return new HttpError(404, 'PATIENT_NOT_FOUND', 'Client profile not found.')
 }
 
 function paging({ page, limit }: HistoryQuery) {

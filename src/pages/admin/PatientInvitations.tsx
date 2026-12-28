@@ -42,7 +42,7 @@ function InvitationsForPatient({ id, patientId }: { id: string; patientId: strin
     {data && <>
       <div className={styles.statusGrid} aria-label="Account verification status">
         {[
-          { label: 'Patient account', ready: data.linked, value: data.linked ? 'Account linked' : 'Not linked', icon: UserRound },
+          { label: 'Client account', ready: data.linked, value: data.linked ? 'Account linked' : 'Not linked', icon: UserRound },
           { label: 'Email address', ready: data.emailVerified, value: data.emailVerified ? 'Email verified' : 'Email unverified', icon: Mail },
           { label: 'In-person identity', ready: data.identityVerified, value: data.identityVerified ? 'Identity verified' : 'Verification pending', icon: ShieldCheck },
         ].map(({ label, ready, value, icon: Icon }) => <div className={styles.statusCard} key={label}>
@@ -72,11 +72,11 @@ function InvitationsForPatient({ id, patientId }: { id: string; patientId: strin
           event.preventDefault()
           const form = event.currentTarget
           const code = String(new FormData(form).get('code'))
-          void run(async () => { await approveLink(id, patientId, active.id, code); form.reset() }, 'Patient account securely linked.')
+          void run(async () => { await approveLink(id, patientId, active.id, code); form.reset() }, 'Client account securely linked.')
         }}>
           <h4>Confirm account linking</h4>
           <label>In-person linking code<input name="code" required inputMode="numeric" maxLength={8} pattern="[0-9]{8}" /></label>
-          <label className={styles.check}><input type="checkbox" required /> I verified this patient’s identity in person.</label>
+          <label className={styles.check}><input type="checkbox" required /> I verified this client’s identity in person.</label>
           <button className={`${actions.primary} ${styles.action}`} type="submit" disabled={busy}><ShieldCheck size={17} aria-hidden="true" /> Approve account linking</button>
         </form>}
       </section>

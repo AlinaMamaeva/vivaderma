@@ -20,7 +20,7 @@ cp -R backend/prisma "$work/prisma"
 
 echo 'export default {schema:"prisma/schema.prisma",migrations:{path:"prisma/migrations"},datasource:{url:process.env.DATABASE_URL}}' > "$work/config.mjs"
 migrate(){ node_modules/.bin/prisma migrate deploy --config "$work/config.mjs" >/dev/null; }
-if [[ ${1:-} = appointment-email ]]; then
+if [[ ${1:-} = appointment-email || ${1:-} = care ]]; then
   migrate
   q -c 'CREATE ROLE vd_runtime LOGIN CONNECTION LIMIT 12'
 else
@@ -53,6 +53,17 @@ q -c 'select pg_reload_conf()' >/dev/null
 sleep 1
 export NODE_EXTRA_CA_CERTS="$work/root.crt" DATABASE_URL="postgresql://vd_runtime:$pw@$address/vd_staff?sslmode=verify-full"
 unset POSTGRES_PASSWORD
+if [[ ${1:-} = care ]]; then
+  q < deploy/private-pg/care.sql
+  q <<'SQL'
+INSERT INTO users(id,full_name,email,password_hash,role,updated_at) VALUES ('00000000-0000-4000-8000-000000000001','Synthetic','owner@example.test','disabled','ADMIN',now());
+INSERT INTO "StaffAccess" ("userId",role,secret,recovery) SELECT id,'OWNER','synthetic',ARRAY['synthetic'] FROM users;
+SQL
+  node backend/test/portal-rehearsal.mjs care
+  q < deploy/private-pg/care-off.sql
+  node backend/test/portal-rehearsal.mjs care-off
+  exit
+fi
 if [[ ${1:-} = appointment-email ]]; then
   node backend/test/portal-rehearsal.mjs appointment-email
   exit

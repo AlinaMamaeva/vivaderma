@@ -172,10 +172,10 @@ export function ConversationThread({ actor, id }: { actor: MessagingIdentity; id
         {newest?.patient ? <InitialsAvatar name={newest.patient.fullName} className={styles.avatar} />
           : <span className={styles.avatar}><MessageCircle size={19} aria-hidden="true" /></span>}
         <div><h2>{actor.role === 'PATIENT' ? 'Viva Derma Care Team' : newest?.patient?.fullName ?? 'Private Conversation'}</h2>
-          {newest?.patient?.eligible && <span className={styles.verified}><ShieldCheck size={14} aria-hidden="true" /> Verified patient</span>}
+          {newest?.patient?.eligible && <span className={styles.verified}><ShieldCheck size={14} aria-hidden="true" /> Verified client</span>}
         </div>
       </div>
-      {newest?.patient && <Link className={styles.profileLink} to={`/admin/patients/${newest.patient.id}`}>View Patient Profile</Link>}
+      {newest?.patient && <Link className={styles.profileLink} to={`/admin/patients/${newest.patient.id}`}>View Client Profile</Link>}
     </header>
     <MessagingNotice />
     {thread.isPending && <p role="status">Loading conversation…</p>}
@@ -205,7 +205,7 @@ export function ConversationThread({ actor, id }: { actor: MessagingIdentity; id
           return <Fragment key={message.id}>
             {day !== previousDay && <li className={styles.day}><time dateTime={message.createdAt}>{day}</time></li>}
             <li data-message-id={message.id} data-grouped={grouped} className={`${styles.bubble} ${message.senderRole === actor.role ? styles.outgoing : styles.incoming}`}>
-              {!grouped && <strong className={styles.sender}>{message.own ? 'You' : message.senderRole === 'ADMIN' ? 'Care Team' : newest.patient?.fullName ?? 'Patient'}</strong>}
+              {!grouped && <strong className={styles.sender}>{message.own ? 'You' : message.senderRole === 'ADMIN' ? 'Care Team' : newest.patient?.fullName ?? 'Client'}</strong>}
               <p>{message.content}</p>
               <div className={styles.meta}>
                 <time dateTime={message.createdAt} data-read-marker={message.senderRole !== actor.role ? message.id : undefined}>{timeFormat.format(created)}</time>

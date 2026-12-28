@@ -25,6 +25,14 @@ export const environment = result.data
 // test-mode or delivery providers. The API router also excludes private routes.
 export const staffPortal = environment.STAFF_PORTAL_ONLY === 'true'
 export const hostedBooking = environment.PATIENT_BOOKING_ONLY === 'true'
+export const hostedCare = environment.CLIENT_SKINCARE_ENABLED === 'true'
+if (hostedCare && (!hostedBooking || environment.PATIENT_PHOTO_DIR !== '/var/data/vivaderma/photos' ||
+    !['paused', 'integrity-v1'].includes(process.env.PRIVATE_PHOTO_WRITES ?? '') ||
+    environment.SMS_PROVIDER !== 'disabled' || environment.SMS_ENABLED !== 'false' ||
+    environment.SMS_TWILIO_ACCOUNT_SID || environment.SMS_TWILIO_AUTH_TOKEN ||
+    environment.RELEASE_3_LOCAL === 'true' || environment.RELEASE_4_LOCAL === 'true' ||
+    environment.RELEASE_5_LOCAL === 'true' || environment.RELEASE_6_LOCAL === 'true' ||
+    environment.RELEASE_7_LOCAL === 'true')) throw new Error('Invalid client portal configuration')
 if (hostedBooking && (staffPortal || process.env.NODE_ENV !== 'production' ||
     environment.CORS_ORIGINS[0] !== 'https://portal.vivadermaclinic.com' ||
     environment.ACCOUNT_EMAIL_ORIGIN !== environment.CORS_ORIGINS[0] ||
@@ -33,12 +41,12 @@ if (hostedBooking && (staffPortal || process.env.NODE_ENV !== 'production' ||
     environment.ACCOUNT_EMAIL_FROM !== 'noreply@mail.vivadermaclinic.com' || !environment.RESEND_DAILY_LIMIT ||
     environment.OPENAI_API_KEY || environment.ANTHROPIC_API_KEY || environment.SMS_WORKER_ENABLED === 'true' ||
     environment.DATABASE_POOL_MAX > 6 || environment.CLINIC_TIME_ZONE !== 'America/New_York' ||
-    environment.PATIENT_PHOTO_DIR || new URL(environment.DATABASE_URL).search !== '?sslmode=verify-full')) {
+    (!hostedCare && environment.PATIENT_PHOTO_DIR) || new URL(environment.DATABASE_URL).search !== '?sslmode=verify-full')) {
   throw new Error('Invalid patient booking portal configuration')
 }
 if (staffPortal || hostedBooking) {
   const secrets = [environment.AUTH_JWT_SECRET, environment.RATE_LIMIT_SECRET, process.env.ADMIN_MFA_KEY, ...(hostedBooking ? [environment.ACCOUNT_EMAIL_SECRET] : [])]
-  if (environment.PUBLIC_RELEASE_ONLY === 'true' || process.env.PRIVATE_PHOTO_WRITES !== 'paused' ||
+  if (environment.PUBLIC_RELEASE_ONLY === 'true' || (!hostedCare && process.env.PRIVATE_PHOTO_WRITES !== 'paused') ||
       environment.AUTH_COOKIE_SECURE === 'false' || environment.CORS_ORIGINS.length !== 1 ||
       !environment.CORS_ORIGINS[0]?.startsWith('https://') ||
       secrets.some(key => !/^[a-f0-9]{64}$/i.test(key ?? '')) ||
@@ -63,8 +71,8 @@ if (shopPreview && (environment.RELEASE_6_LOCAL === 'true' ||
     environment.PRODUCT_IMAGE_DIR !== resolve('data/release7-products'))) {
   throw new Error('Shop preview requires disposable product storage')
 }
-export const messagingPreview = shopPreview || environment.RELEASE_6_LOCAL === 'true'
-if (messagingPreview && (environment.RELEASE_5_LOCAL === 'true' || environment.SMS_PROVIDER !== 'mock' ||
+export const messagingPreview = hostedCare || shopPreview || environment.RELEASE_6_LOCAL === 'true'
+if (!hostedCare && messagingPreview && (environment.RELEASE_5_LOCAL === 'true' || environment.SMS_PROVIDER !== 'mock' ||
     environment.SMS_ENABLED !== 'true' || environment.SMS_WEBSITE_URL !== environment.CORS_ORIGINS[0] ||
     environment.SMS_WEBHOOK_BASE_URL || environment.SMS_TWILIO_ACCOUNT_SID || environment.SMS_TWILIO_AUTH_TOKEN ||
     environment.SMS_TWILIO_MESSAGING_SERVICE_SID || environment.SMS_TWILIO_VERIFY_SERVICE_SID)) {
@@ -77,7 +85,7 @@ const localRelease = assistantPreview && process.cwd().endsWith('/release9') ? '
   : paymentPreview && process.cwd().endsWith('/release8') ? 'release8'
   : shopPreview ? 'release7' : messagingPreview ? 'release6' : photoPreview ? 'release5'
   : clinicalPreview ? 'release4' : 'release3'
-if (photoPreview) {
+if (photoPreview && !hostedCare) {
   const directory = relative(realpathSync(tmpdir()), process.cwd())
   if (!new RegExp('^vd-(functional|photos|combined)-[a-zA-Z0-9]{6}/' + localRelease + '$').test(directory) ||
       environment.RELEASE_4_LOCAL === 'true' ||
@@ -86,7 +94,7 @@ if (photoPreview) {
     throw new Error('Private photo preview requires disposable storage')
   }
 }
-const localBooking = clinicalPreview || environment.RELEASE_3_LOCAL === 'true'
+const localBooking = (clinicalPreview && !hostedCare) || environment.RELEASE_3_LOCAL === 'true'
 // Share the restricted router and UI contract. Local credentials remain test-only.
 export const bookingPreview = hostedBooking || localBooking
 if (localBooking) {

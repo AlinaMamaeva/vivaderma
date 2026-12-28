@@ -47,7 +47,7 @@ export function PatientRoutineProgress({ patientId }: { patientId: string }) {
         <label>To date<input key={report?.to ?? 'to'} type="date" name="to" defaultValue={report?.to ?? range.to} max={report?.today} /></label>
         <button type="submit">Apply date range</button>
       </form>
-      <p className={page.muted}>Completion measures self-reported routine activity, not clinical outcomes. Percentages include scheduled steps only.</p>
+      <p className={page.muted}>Completion measures self-reported routine activity, not skin health outcomes. Percentages include scheduled steps only.</p>
       <AdminFeedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
       {report && (
         <>

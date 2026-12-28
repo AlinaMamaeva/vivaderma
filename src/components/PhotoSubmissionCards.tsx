@@ -48,7 +48,7 @@ export function PhotoSubmissionCards({ items, patientId, controls }: {
   const [previewId, setPreviewId] = useState<string>()
   const preview = items.find(({ id }) => id === previewId)
   return <>
-    <ul className={styles.grid} aria-label={patientId ? 'Patient submitted photos' : 'Submission history'}>
+    <ul className={styles.grid} aria-label={patientId ? 'Client submitted photos' : 'Submission history'}>
       {items.map((photo) => <li className={styles.tile} key={photo.id}>
         <PrivateImage src={photoSubmissionUrl(photo.id, patientId)}
           alt={`Submitted skin progress photo · ${photoAngles[photo.angle]}`}

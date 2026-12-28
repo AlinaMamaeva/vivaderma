@@ -34,7 +34,7 @@ export function MyProfile() {
       <section className={settings.card}>
         <div className={settings.cardHeading}>
           <span className={settings.icon}><UserRound size={22} aria-hidden="true" /></span>
-          <div className={settings.headingCopy}><h2>Personal Information</h2><p>Manage the name and phone number on your patient profile.</p></div>
+          <div className={settings.headingCopy}><h2>Personal Information</h2><p>Manage the name and phone number on your client profile.</p></div>
         </div>
         {user && <p className={settings.identity}>Account email <span className={settings.badge} data-verified={!!user.emailVerifiedAt}>
           {user.emailVerifiedAt ? 'Verified' : 'Not Verified'}

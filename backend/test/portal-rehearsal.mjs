@@ -24,7 +24,10 @@ if (process.argv[2] === 'appointment-email') {
   await import('./appointment-email.mjs')
   process.exit(0)
 }
-if (!emergency) {
+const care = process.argv[2] === 'care'
+const rollback = process.argv[2] === 'care-off'
+if (care) Object.assign(process.env, {CLIENT_SKINCARE_ENABLED:'true',PATIENT_PHOTO_DIR:'/var/data/vivaderma/photos'})
+if (!emergency && !care && !rollback) {
   for (const override of [{STAFF_PORTAL_ONLY:'true'}, {SMS_WORKER_ENABLED:'true'}, {RELEASE_3_LOCAL:'true'},
     {STRIPE_PAYMENTS_ENABLED:'true'}, {PRIVATE_PHOTO_WRITES:'integrity-v1'}, {ACCOUNT_EMAIL_ORIGIN:'https://other.example.test'},
     {ACCOUNT_EMAIL_SECRET:process.env.AUTH_JWT_SECRET}, {ACCOUNT_EMAIL_APPROVED:'false'}, {VOICE_PROVIDER:'mock'}]) {
@@ -34,11 +37,13 @@ if (!emergency) {
 }
 const sql = new Client({connectionString:db.href})
 await sql.connect()
-const audit = await sql.query(readFileSync(emergency?'deploy/staff-audit.sql':'deploy/booking-audit.sql','utf8'))
+const audit = await sql.query(readFileSync(care?'deploy/care-audit.sql':emergency?'deploy/staff-audit.sql':'deploy/booking-audit.sql','utf8'))
 for (const [key,value] of Object.entries(audit.rows[0])) assert.equal(value,true,key)
 await assert.rejects(sql.query("INSERT INTO users(role) VALUES ('ADMIN')"),{code:'42501'})
-await assert.rejects(sql.query("SELECT 1 FROM patient_photos"),{code:'42501'})
+if (!care) await assert.rejects(sql.query("SELECT 1 FROM patient_photos"),{code:'42501'})
+if (care) await assert.rejects(sql.query('SELECT 1 FROM sms_jobs'),{code:'42501'})
 await sql.end()
+if (rollback) { console.log('Phase 1 privilege rollback passed'); process.exit(0) }
 const inbox = []
 const local = globalThis.fetch
 globalThis.fetch = async (url,options) => {
@@ -62,6 +67,10 @@ async function call(path,expected,data,method=data?'POST':'GET'){
   return response
 }
 try {
+  if (care) {
+    await (await import('./phase2.mjs')).verifyCare({ call, prisma, inbox, processAccountEmails,
+      useCookie: value => {cookie=value}, secret })
+  } else {
   await call('/api/ready',200)
   await call('/login',200)
   await call('/register',emergency?404:200)
@@ -143,6 +152,7 @@ try {
     try { assert.deepEqual(Object.keys((await queueSnapshot()).queues).sort(),['accountEmail','rateCleanup','recovery','registration']) }
     finally { await closeMonitoringPool() }
     console.log('Synthetic portal RSS MiB',Math.ceil(process.memoryUsage().rss/1048576))
+  }
   }
 } finally {
   server.close()

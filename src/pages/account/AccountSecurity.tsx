@@ -145,8 +145,8 @@ function SecurityForAccount({ user }: { user: AuthUser }) {
       </section>
 
       {patient && linking && <section className={styles.card}>
-        <CardHeading icon={ShieldCheck} title="Patient Identity Verification"
-          description="Email verification confirms access to your inbox. The clinic confirms your identity in person before you can access private patient records." />
+        <CardHeading icon={ShieldCheck} title="Client Identity Verification"
+          description="Email verification confirms access to your inbox. The clinic confirms your identity in person before you can access private client records." />
         {security.data?.identityVerified !== undefined && <span className={styles.badge} data-verified={security.data.identityVerified}>
           {security.data.identityVerified ? 'Identity verified by the clinic' : 'Identity not yet verified'}
         </span>}

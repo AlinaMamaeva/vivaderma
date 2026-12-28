@@ -84,8 +84,8 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
 
   if (!photos.length) return <div className={history.empty}>
     <span className={history.icon}><Images size={23} aria-hidden="true" /></span>
-    <h3>{patientId ? 'No patient photos yet' : 'Your timeline is empty'}</h3>
-    <p>{patientId ? 'Upload photos to start a private record of this patient’s skin progress.'
+    <h3>{patientId ? 'No client photos yet' : 'Your timeline is empty'}</h3>
+    <p>{patientId ? 'Upload photos to start a private record of this client’s skin progress.'
       : 'Photos your clinic publishes for you will appear here. Select any two to compare your progress.'}</p>
     {onUpload && <button className={actions.secondary} type="button" onClick={onUpload}>Upload First Photos</button>}
   </div>
@@ -124,7 +124,7 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
             <div className={styles.badges}>
               <span className={styles.badge} data-label={photo.type}>{photoTypes[photo.type]}</span>
               {patientId && <span className={styles.badge} data-label={photo.status}>{photo.status === 'DRAFT' ? 'Draft' : 'Published'}</span>}
-              {patientId && <span className={styles.badge} data-label={photo.source}>{photo.source === 'PATIENT' ? 'Patient Submitted' : 'Clinic Photo'}</span>}
+              {patientId && <span className={styles.badge} data-label={photo.source}>{photo.source === 'PATIENT' ? 'Client Submitted' : 'Clinic Photo'}</span>}
             </div>
             <h3><CalendarDays size={16} aria-hidden="true" /><time dateTime={photo.photoDate}>{clinicalDate(photo.photoDate)}</time></h3>
             <p className={styles.angle}><ScanLine size={16} aria-hidden="true" />{photoAngles[photo.angle]}</p>

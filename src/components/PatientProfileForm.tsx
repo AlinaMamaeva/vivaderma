@@ -50,7 +50,7 @@ export function PatientProfileForm({ profile, editableEmail, appearance, onSave 
         <label>Phone number
           <input type="tel" name="phone" defaultValue={current?.phone ?? ''} autoComplete="tel" maxLength={32} pattern="\+?(?:[ .\(\)\-]*[0-9]){7,15}[ .\(\)\-]*" />
         </label>
-        <button className={appearance?.submit} type="submit">{pending ? 'Saving…' : appearance ? 'Save Changes' : current ? 'Save profile' : 'Create patient'}</button>
+        <button className={appearance?.submit} type="submit">{pending ? 'Saving…' : appearance ? 'Save Changes' : current ? 'Save profile' : 'Create client'}</button>
       </fieldset>
       {result && <p role={result.error ? 'alert' : 'status'} className={result.error ? styles.error : appearance?.success}>{result.text}</p>}
     </form>

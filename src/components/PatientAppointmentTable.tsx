@@ -8,7 +8,7 @@ export function PatientAppointmentTable({ data, emptyMessage }: { data: PatientA
   return (
     <>
       <p className={styles.muted}>Clinic time · {data.timeZone}</p>
-      <div className={styles.tableWrap} role="region" aria-label="Patient appointments" tabIndex={0}>
+      <div className={styles.tableWrap} role="region" aria-label="Client appointments" tabIndex={0}>
         <table className={styles.patientTable}>
           <thead><tr><th scope="col">Treatment</th><th scope="col">Date and time</th><th scope="col">Status</th></tr></thead>
           <tbody>

@@ -123,7 +123,7 @@ async function readDays(patientProfileId: string, from: string, to: string, now:
 
 async function ownedProfile(userId: string) {
   const profile = await prisma.patientProfile.findUnique({ where: { userId }, select: { id: true } })
-  if (!profile) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient profile not found.')
+  if (!profile) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client profile not found.')
   return profile.id
 }
 
@@ -174,7 +174,7 @@ export async function readAdminRoutine(patientProfileId: string, requestedFrom?:
     throw new HttpError(400, 'INVALID_ROUTINE_RANGE', 'Choose a date range of up to 93 days.')
   }
   const exists = await prisma.patientProfile.findUnique({ where: { id: patientProfileId }, select: { id: true } })
-  if (!exists) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient profile not found.')
+  if (!exists) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client profile not found.')
   const days = await readDays(patientProfileId, from, to, now)
   return {
     today, from, to, timeZone: bookingSettings.timeZone, days: [...days].reverse(),

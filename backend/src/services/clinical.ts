@@ -116,7 +116,7 @@ export function publishVisit(patientProfileId: string, adminId: string, id: stri
     if (!visit) throw missing()
     if (visit.status !== 'DRAFT') throw immutable()
     if (!visit.reason || !visit.recommendations) {
-      throw new HttpError(400, 'INCOMPLETE_VISIT', 'Add a reason for the visit and patient recommendations before publishing.')
+      throw new HttpError(400, 'INCOMPLETE_VISIT', 'Add a reason for the visit and client recommendations before publishing.')
     }
     await tx.visitRecord.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: new Date() }, select: { id: true } })
     await audit(tx, 'VISIT_RECORD', id, adminId, 'DRAFT', 'PUBLISHED')

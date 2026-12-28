@@ -11,6 +11,7 @@ const originSchema = z.string().refine((value) => {
 }, 'Expected an HTTP(S) origin without a path or trailing slash')
 
 export const environmentSchema = z.object({
+  CLIENT_SKINCARE_ENABLED: z.enum(['true', 'false']).default('false'),
   PATIENT_BOOKING_ONLY: z.enum(['true', 'false']).default('false'),
   STAFF_PORTAL_ONLY: z.enum(['true', 'false']).default('false'),
   RELEASE_9_LOCAL: z.enum(['true', 'false']).default('false'),

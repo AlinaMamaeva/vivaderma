@@ -10,11 +10,11 @@ const groups = [
   ] },
   { label: 'Clinic', items: [
     { label: 'Appointments', to: '/admin/appointments', icon: CalendarDays, ready: true },
-    { label: 'Patients', to: '/admin/patients', icon: Users, ready: true },
+    { label: 'Clients', to: '/admin/patients', icon: Users, ready: true },
     { label: 'Treatments', to: '/admin/treatments', icon: ClipboardList, ready: true },
   ] },
   { label: 'Communication', items: [
-    { label: 'Patient Messages', to: '/admin/patient-messages', icon: MessageCircle, ready: true },
+    { label: 'Client Messages', to: '/admin/patient-messages', icon: MessageCircle, ready: true },
     { label: 'Contact Messages', to: '/admin/messages', icon: Mail, ready: true },
     { label: 'Callback Requests', to: '/admin/callbacks', icon: Phone, ready: true },
     { label: 'SMS Notifications', to: '/admin/sms', icon: Smartphone, ready: true },

@@ -87,7 +87,7 @@ export function VisitEditor({ patientId, record, appointments, timeZone, pending
           setDraft(next)
           onDirtyChange(true)
         }} />
-      {assisted('reason', 'Reason for visit', 'What brought the patient in today?')}
+      {assisted('reason', 'Reason for visit', 'What brought the client in today?')}
     </fieldset>
     <fieldset className={history.formCard} disabled={pending} aria-labelledby="visit-assessment-heading">
       <h3 id="visit-assessment-heading" className={history.formHeading}><Sparkles size={20} aria-hidden="true" />Skin Assessment &amp; Treatment</h3>
@@ -96,16 +96,16 @@ export function VisitEditor({ patientId, record, appointments, timeZone, pending
       {assisted('progress', 'Treatment progress', 'Describe changes observed since the previous visit.')}
     </fieldset>
     <fieldset className={history.formCard} disabled={pending} aria-labelledby="visit-recommendations-heading">
-      <h3 id="visit-recommendations-heading" className={history.formHeading}><NotebookPen size={20} aria-hidden="true" />Patient Recommendations</h3>
-      <p className={history.muted}>After publication, these recommendations are visible only to this patient when their account has permission to view clinical records.</p>
-      {assisted('recommendations', 'Patient-facing recommendations', 'Summarize the next steps for the patient.')}
+      <h3 id="visit-recommendations-heading" className={history.formHeading}><NotebookPen size={20} aria-hidden="true" />Client Recommendations</h3>
+      <p className={history.muted}>After publication, these recommendations are visible only to this client when their account has permission to view skincare records.</p>
+      {assisted('recommendations', 'Client-facing recommendations', 'Summarize the next steps for the client.')}
       <label className={history.dateField}>Recommended follow-up date
         <input name="followUpDate" type="date" value={draft.followUpDate ?? ''} onChange={event => change('followUpDate', event.target.value || null)} />
       </label>
     </fieldset>
     <fieldset className={`${history.formCard} ${history.confidential}`} disabled={pending} aria-labelledby="visit-private-heading">
-      <h3 id="visit-private-heading" className={history.formHeading}><LockKeyhole size={20} aria-hidden="true" />Private Clinical Notes</h3>
-      <p className={history.muted}>Confidential. Visible only to authorized clinic administrators and excluded from patient previews, published records and the AI assistant.</p>
+      <h3 id="visit-private-heading" className={history.formHeading}><LockKeyhole size={20} aria-hidden="true" />Private Skincare Notes</h3>
+      <p className={history.muted}>Only authorized staff can see these notes. They are excluded from client previews and published records.</p>
       <label>Private note<textarea name="privateNote" rows={4} maxLength={3000} value={draft.privateNote}
         onChange={event => change('privateNote', event.target.value)} placeholder="Add confidential notes for the clinic team." /></label>
     </fieldset>
@@ -282,12 +282,12 @@ export function PlanEditor({ patientId, record, visits, pending, save, cancel, o
     </fieldset>
     <fieldset className={history.formCard} disabled={pending} aria-labelledby="plan-instructions-heading">
       <h3 id="plan-instructions-heading" className={history.formHeading}><NotebookPen size={20} aria-hidden="true" />General Instructions</h3>
-      <AssistedTextarea compact scope={scope} label="Patient instructions" name="instructions" rows={3} maxLength={3000}
+      <AssistedTextarea compact scope={scope} label="Client instructions" name="instructions" rows={3} maxLength={3000}
         value={instructions} onValue={(value) => { setInstructions(value); onDirtyChange() }} />
     </fieldset>
     <fieldset className={history.formCard} disabled={pending} aria-labelledby="plan-precautions-heading">
       <h3 id="plan-precautions-heading" className={history.formHeading}><ShieldAlert size={20} aria-hidden="true" />Precautions</h3>
-      <AssistedTextarea compact scope={scope} label="Patient precautions" name="precautions" rows={3} maxLength={3000} value={precautions} onValue={(value) => { setPrecautions(value); onDirtyChange() }} />
+      <AssistedTextarea compact scope={scope} label="Client precautions" name="precautions" rows={3} maxLength={3000} value={precautions} onValue={(value) => { setPrecautions(value); onDirtyChange() }} />
     </fieldset>
     <fieldset className={plans.routines} disabled={pending} aria-label="Daily routines">
       <StepEditor scope={scope} morning steps={morning} change={(steps) => { setMorning(steps); onDirtyChange() }} />

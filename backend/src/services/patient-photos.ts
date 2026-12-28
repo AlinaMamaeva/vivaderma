@@ -31,7 +31,7 @@ export async function listAdminPhotos(patientProfileId: string) {
       where: { patientProfileId }, select: { id: true, visitDate: true, status: true }, orderBy: { visitDate: 'desc' },
     }),
   ])
-  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient profile not found.')
+  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client profile not found.')
   return { items: photos.map(({ visit, submission, ...photo }) => ({ ...photo, source: submission ? 'PATIENT' : 'CLINIC', visitDate: visit?.visitDate ?? null })), visits }
 }
 
@@ -48,7 +48,7 @@ export async function listPatientPhotos(userId: string) {
 
 export async function uploadPhoto(patientProfileId: string, adminId: string, data: PhotoInput, bytes: Buffer) {
   const patient = await prisma.patientProfile.findUnique({ where: { id: patientProfileId }, select: { id: true } })
-  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient profile not found.')
+  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client profile not found.')
   if (data.visitRecordId) {
     const visit = await prisma.visitRecord.findFirst({
       where: { id: data.visitRecordId, patientProfileId }, select: { id: true },

@@ -39,8 +39,8 @@ export function CreatePatient() {
 
   return (
     <>
-      <p><Link to="/admin/patients">Back to patients</Link></p>
-      <h1 className={styles.heading}>Create Patient</h1>
+      <p><Link to="/admin/patients">Back to clients</Link></p>
+      <h1 className={styles.heading}>Create Client</h1>
       <section className={`${styles.card} ${workspace.createCard}`}>
         <PatientProfileForm editableEmail onSave={async (input) => {
           const profile = await createAdminPatient(input)
@@ -81,15 +81,15 @@ function MessagePatient({ patientId, overview = false }: { patientId: string; ov
   if (!patient) return <AdminFeedback loading={status.isPending} error={status.error} retry={() => void status.refetch()} />
   const path = patient.conversationId ? `/admin/patient-messages/${patient.conversationId}` : `/admin/patient-messages?patient=${patientId}`
   const action = patient.hasAccount && (patient.eligible || user?.staffRole === 'OWNER') && <Link className={workspace.messageButton} to={path}>
-    {patient.eligible ? (overview ? 'Message Patient' : 'Open conversation') : 'Verify messaging account'}<ArrowRight size={16} aria-hidden="true" />
+    {patient.eligible ? (overview ? 'Message Client' : 'Open conversation') : 'Verify messaging account'}<ArrowRight size={16} aria-hidden="true" />
   </Link>
-  const unavailable = !patient.eligible && <p>Messaging is unavailable until {patient.hasAccount ? 'the linked account is securely verified' : 'a patient account is securely linked and verified'}.</p>
+  const unavailable = !patient.eligible && <p>Messaging is unavailable until {patient.hasAccount ? 'the linked account is securely verified' : 'a client account is securely linked and verified'}.</p>
   if (overview) return <div className={workspace.summaryCommunication}>{unavailable}{action}</div>
-  return <section className={workspace.communicationCard} aria-label="Private patient communication">
+  return <section className={workspace.communicationCard} aria-label="Private client communication">
     <span className={workspace.communicationIcon}><MessageCircle size={26} strokeWidth={1.65} aria-hidden="true" /></span>
     <div className={workspace.communicationContent}>
       <h3>Private conversation</h3>
-      {patient.eligible ? <p>Open this patient’s private messaging workspace.</p> : unavailable}
+      {patient.eligible ? <p>Open this client’s private messaging workspace.</p> : unavailable}
       {action}
     </div>
   </section>
@@ -190,15 +190,15 @@ export function AdminPatientDetails() {
 
   const profile = query.data
   return <div className={shared.page}>
-    <Link className={workspace.backLink} to="/admin/patients"><ArrowLeft size={16} aria-hidden="true" />Back to patients</Link>
+    <Link className={workspace.backLink} to="/admin/patients"><ArrowLeft size={16} aria-hidden="true" />Back to clients</Link>
     <AdminFeedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
-    {profile && state?.created && <p role="status">Patient profile created.</p>}
+    {profile && state?.created && <p role="status">Client profile created.</p>}
     {profile && <>
       <header className={workspace.profileHeader}>
         <div className={workspace.profileIdentity}>
           <span className={workspace.profileAvatar}><InitialsAvatar name={profile.fullName ?? ''} /></span>
           <div>
-            <h1>{profile.fullName ?? 'Patient Details'}</h1>
+            <h1>{profile.fullName ?? 'Client Details'}</h1>
             <address>
               {profile.email && <a href={`mailto:${profile.email}`}>{profile.email}</a>}
               {profile.phone && <a href={`tel:${profile.phone}`}>{profile.phone}</a>}
@@ -209,7 +209,7 @@ export function AdminPatientDetails() {
         {owner && <button type="button" className={shared.secondary} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" /> Edit Profile</button>}
       </header>
       <section className={`${shared.card} ${workspace.detailBody}`}>
-        <nav className={`${workspace.profileTabs} ${shared.tabs}`} aria-label="Patient sections">
+        <nav className={`${workspace.profileTabs} ${shared.tabs}`} aria-label="Client sections">
           {available.map(({ label, path }) => <NavLink key={label} to={path ? `${base}/${path}` : base} end>{label}</NavLink>)}
         </nav>
         <div className={workspace.detailSection}>

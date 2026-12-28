@@ -49,7 +49,7 @@ const titles: Record<NotificationType, string> = {
   PATIENT_MESSAGE: 'You have a new private message.',
   VISIT_PUBLISHED: 'A new visit record is available.',
   SKINCARE_PLAN_PUBLISHED: 'Your skincare plan has been updated.',
-  PATIENT_PHOTO_SUBMITTED: 'A patient submitted a skin progress photo for review.',
+  PATIENT_PHOTO_SUBMITTED: 'A client submitted a skin progress photo for review.',
   PRIVATE_PHOTO_PUBLISHED: 'New progress photos are available.',
   APPOINTMENT_CONFIRMED: 'Your appointment was confirmed.',
   APPOINTMENT_CANCELLED: 'Your appointment was cancelled.',

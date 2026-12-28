@@ -1,4 +1,4 @@
-import { usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
+import { useHostedCare, usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -16,13 +16,14 @@ type NavigationGroup = { label: string; items: readonly { label: string; to: str
 export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; groups: readonly NavigationGroup[] }) {
   const patient = area === 'patient'
   const home = patient ? '/account' : '/admin'
-  const roleLabel = patient ? 'Patient' : 'Administrator'
-  const navLabel = patient ? 'Patient navigation' : 'Admin navigation'
+  const roleLabel = patient ? 'Client' : 'Administrator'
+  const navLabel = patient ? 'Client navigation' : 'Admin navigation'
   const navId = area + '-navigation'
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
   const shop = useShopPreview()
   const payments = usePaymentPreview()
+  const hostedCare = useHostedCare()
   const communications = useMessagingPreview()
   const photos = usePhotoPreview()
   const staffOnly = useStaffPortal()
@@ -34,7 +35,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const inPreview = (url: string) => patient
     ? (shop && url === '/account/orders') || (communications && ['/account/messages', '/account/notifications', '/account/sms'].includes(url)) || (photos && url === '/account/photos') || (clinical && ['/account/treatment-history', '/account/skincare-routine', '/account/daily-routine'].includes(url)) || ['/account', '/account/profile', '/account/appointments', '/account/security'].includes(url)
     : (payments && ['/admin/settings', '/admin/settings/shipping'].includes(url)) || (shop && ['/admin/shop', '/admin/orders'].includes(url)) || (communications && (['/admin/notifications', '/admin/sms', '/admin/patient-messages'].includes(url) || url.startsWith('/admin/patient-messages/'))) || (clinical && (url === '/admin/patients' || url.startsWith('/admin/patients/'))) || ['/admin', '/admin/appointments', '/admin/settings', '/admin/settings/schedule', '/admin/security'].includes(url)
-  const allowed = (url: string) => (!booking || inPreview(url)) && (staffOnly ? url === '/admin/security' : patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2]))
+  const allowed = (url: string) => !(hostedCare && url.endsWith('/sms')) && (!booking || inPreview(url)) && (staffOnly ? url === '/admin/security' : patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2]))
   const visible = groups.map(group => ({ ...group, items: group.items.filter(item => allowed(item.to)) })).filter(group => group.items.length)
   useEffect(() => {
     if (patient) return

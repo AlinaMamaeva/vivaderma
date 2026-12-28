@@ -100,7 +100,7 @@ export function AdminTreatmentHistory({ patientId }: { patientId: string }) {
   return <div className={history.stack}>
     <header className={history.header}>
       <div><h2 ref={heading} tabIndex={-1}>Treatment History</h2>
-        <p>Review visits, document patient care, and publish visit records when they are ready.</p></div>
+        <p>Review visits, document client care, and publish visit records when they are ready.</p></div>
       <button type="button" className={workspace.primary} disabled={!query.data || editor.pending} onClick={() => select('new')}>
         <Plus size={18} aria-hidden="true" />Add Visit
       </button>
@@ -125,7 +125,7 @@ export function AdminTreatmentHistory({ patientId }: { patientId: string }) {
         </li>)}
       </ul> : editor.selected !== 'new' && <div className={history.empty}>
         <span className={history.icon}><ClipboardList size={23} aria-hidden="true" /></span>
-        <h3>No visit records yet</h3><p>Add a visit to start this patient’s treatment history.</p>
+        <h3>No visit records yet</h3><p>Add a visit to start this client’s treatment history.</p>
         <button type="button" className={workspace.secondary} disabled={editor.pending} onClick={() => select('new')}>Add First Visit</button>
       </div>}
 
@@ -149,8 +149,8 @@ export function AdminTreatmentHistory({ patientId }: { patientId: string }) {
               {dirty && <small>Save your changes before previewing or publishing.</small>}
             </div>
             {editor.preview && !dirty && <section className={history.formCard}>
-              <h3>Patient preview</h3>
-              <p className={history.muted}>This is what the authorized patient can see after publication.</p>
+              <h3>Client preview</h3>
+              <p className={history.muted}>This is what the authorized client can see after publication.</p>
               <VisitContent visit={current} />
               <div><button type="button" className={workspace.primary} disabled={editor.pending}
                 onClick={() => void editor.act(() => publishAdminVisit(patientId, current.id), 'Visit published.')}>Publish visit</button></div>
@@ -160,7 +160,7 @@ export function AdminTreatmentHistory({ patientId }: { patientId: string }) {
         {current?.status === 'PUBLISHED' && <>
           <div className={history.formCard}><VisitContent visit={current} /></div>
           {current.privateNote && <section className={`${history.formCard} ${history.confidential}`}>
-            <h3 className={history.formHeading}><LockKeyhole size={20} aria-hidden="true" />Private Clinical Notes</h3>
+            <h3 className={history.formHeading}><LockKeyhole size={20} aria-hidden="true" />Private Skincare Notes</h3>
             <p className={styles.text}>{current.privateNote.content}</p>
           </section>}
           <div className={history.previewActions}>
@@ -216,7 +216,7 @@ export function AdminSkincarePlans({ patientId }: { patientId: string }) {
   return <div className={history.stack}>
     <header className={history.header}>
       <div><h2 ref={heading} tabIndex={-1}>Skincare Plans</h2>
-        <p>Build daily skincare routines and publish care plans for this patient.</p></div>
+        <p>Build daily skincare routines and publish care plans for this client.</p></div>
       <button type="button" className={workspace.primary} disabled={!query.data || editor.pending || editor.selected === 'new'} onClick={() => select('new')}>
         <Plus size={18} aria-hidden="true" /> Add Care Plan
       </button>
@@ -244,7 +244,7 @@ export function AdminSkincarePlans({ patientId }: { patientId: string }) {
       </ul> : !editing && <div className={history.empty}>
         <span className={history.icon}><ClipboardList size={23} aria-hidden="true" /></span>
         <h3>No care plans yet</h3>
-        <p>Create a care plan to give this patient a morning and evening skincare routine.</p>
+        <p>Create a care plan to give this client a morning and evening skincare routine.</p>
         <button type="button" className={workspace.secondary} onClick={() => select('new')}>Add First Care Plan</button>
       </div>}
 
@@ -275,9 +275,9 @@ export function AdminSkincarePlans({ patientId }: { patientId: string }) {
               </button>
               {dirty && <small>Save your changes before previewing or publishing.</small>}
             </div>
-            {editor.preview && !dirty && <section className={history.formCard} aria-label="Patient preview">
-              <h3>Patient preview · {current.title}</h3>
-              <p className={history.muted}>This is what the authorized patient can see after publication.</p>
+            {editor.preview && !dirty && <section className={history.formCard} aria-label="Client preview">
+              <h3>Client preview · {current.title}</h3>
+              <p className={history.muted}>This is what the authorized client can see after publication.</p>
               <PlanContent plan={current} adminPreview />
               <p className={history.muted}>Publishing archives the current active plan, if one exists.</p>
               <div><button type="button" className={workspace.primary} disabled={editor.pending}

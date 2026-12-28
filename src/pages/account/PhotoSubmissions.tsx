@@ -109,7 +109,7 @@ export function PatientPhotoSubmissions({ userId }: { userId: string }) {
       <p className={styles.error}>{needsEmail
         ? 'Verify your email in Account Security before sending photos.'
         : needsIdentity
-          ? 'The clinic must link your patient profile and confirm your identity before you can send photos.'
+          ? 'The clinic must link your client profile and confirm your identity before you can send photos.'
           : 'Photo submissions are temporarily unavailable. Try again in a moment.'}</p>
       {(needsEmail || needsIdentity)
         ? <Link className={actions.secondary} to="/account/security">Open Account Security</Link>
@@ -146,7 +146,7 @@ export function PatientPhotoSubmissions({ userId }: { userId: string }) {
           </div>
         </fieldset>
       </form>
-      {!entries.length && <p className={history.muted}>Take or upload at least one photo to send it to the clinic.</p>}
+      {!entries.length && <p className={history.muted}>Use only your own photos. Sending them is optional and permits private review and storage, never public sharing.</p>}
       <h3>Submission History</h3>
       {query.data.length === 0 ? <p className={history.muted}>Sent photos and their review status will appear here.</p>
         : <PhotoSubmissionCards items={query.data} />}
@@ -156,7 +156,7 @@ export function PatientPhotoSubmissions({ userId }: { userId: string }) {
           picker.current?.click()
         }} />}
       {confirm && <ConfirmPhotoAction title="Send Photos to the Clinic?"
-        message={`Send ${entries.length} ${entries.length === 1 ? 'photo' : 'photos'} for private review. Your clinic decides which photos to add to your timeline.`}
+        message={`Send ${entries.length} ${entries.length === 1 ? 'photo' : 'photos'} for private storage and review by authorized staff. Send only photos of yourself. You agree that staff may add them to your private timeline. No public use.`}
         label="Send to Clinic" cancel={() => setConfirm(false)} confirm={() => void send()} />}
     </>}
   </section>

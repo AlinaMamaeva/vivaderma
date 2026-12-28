@@ -31,7 +31,7 @@ function PublishConfirmation({ photo, close, confirm }: { photo: PatientPhoto; c
     onCancel={(event) => { event.preventDefault(); close() }}>
     <header className={styles.dialogHeader}><h2 id={title}>Publish Photo?</h2></header>
     <p className={styles.confirmDetails}>{photoTypes[photo.type]} · {photoAngles[photo.angle]} · {clinicalDate(photo.photoDate)}</p>
-    <p id={description}>Once published, this photo will be visible in this patient’s portal when their account meets the clinic’s identity verification requirements.</p>
+    <p id={description}>Once published, this photo will be visible in this client’s portal when their account meets the clinic’s identity verification requirements.</p>
     <div className={history.formActions}>
       <button ref={cancel} className={actions.secondary} type="button" onClick={close}>Cancel</button>
       <button className={actions.primary} type="button" onClick={confirm}>Publish Photo</button>
@@ -123,7 +123,7 @@ export function AdminPatientPhotos({ patientId }: { patientId: string }) {
   return <div className={history.stack}>
     <header className={history.header}>
       <div><h2 ref={pageHeading} tabIndex={-1}>Before / After</h2>
-        <p>Upload private photos and publish selected images to the patient’s progress timeline.</p></div>
+        <p>Confirm documented photo consent before taking or uploading photos. Share selected images only on this client’s private timeline.</p></div>
       <div className={history.visitActions}>
         <button type="button" className={actions.primary} onClick={openUpload} disabled={!query.data || showUpload}>
           <Plus size={18} aria-hidden="true" /> Upload Photos
@@ -139,8 +139,8 @@ export function AdminPatientPhotos({ patientId }: { patientId: string }) {
       {!feedback.error && <CheckCircle2 size={18} aria-hidden="true" />}{feedback.text}</p>}
     {query.data && <>
       {showUpload && <form className={history.visitForm} onSubmit={submit} aria-busy={Boolean(progress)}>
-        <fieldset className={history.formCard} disabled={Boolean(progress)} aria-label="Upload patient photos">
-          <h3 ref={uploadHeading} tabIndex={-1} className={history.formHeading}>Upload Patient Photos</h3>
+        <fieldset className={history.formCard} disabled={Boolean(progress)} aria-label="Upload client photos">
+          <h3 ref={uploadHeading} tabIndex={-1} className={history.formHeading}>Upload Client Photos</h3>
           <div className={styles.dropzone} data-dragging={dragging}
             onDragEnter={(event) => {
               if (!event.dataTransfer.types.includes('Files')) return
@@ -193,7 +193,7 @@ export function AdminPatientPhotos({ patientId }: { patientId: string }) {
                   {query.data.visits.map((visit) => <option key={visit.id} value={visit.id}>{clinicalDate(visit.visitDate)} · {visit.status === 'DRAFT' ? 'Draft' : 'Published'}</option>)}
                 </select></label>
               </div>
-              <label>Patient-facing description<textarea rows={3} name={`description-${id}`} maxLength={1000} /></label>
+              <label>Client-facing description<textarea rows={3} name={`description-${id}`} maxLength={1000} /></label>
               <div><button className={actions.secondary} type="button" aria-label={`Remove photo ${index + 1}`}
                 onClick={() => setSelected((items) => items.filter((item) => item.id !== id))}>
                 <Trash2 size={16} aria-hidden="true" /> Remove Photo

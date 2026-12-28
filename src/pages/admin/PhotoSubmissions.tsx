@@ -38,9 +38,9 @@ export function AdminPhotoSubmissions({ patientId }: { patientId: string }) {
   }, [hash])
 
   return <section ref={section} id="patient-submitted-photos" tabIndex={-1} className={history.formCard} aria-labelledby="submitted-photos-heading">
-    <h3 id="submitted-photos-heading" className={history.formHeading}><Inbox size={20} aria-hidden="true" /> Patient Submitted Photos</h3>
+    <h3 id="submitted-photos-heading" className={history.formHeading}><Inbox size={20} aria-hidden="true" /> Client Submitted Photos</h3>
     <AdminFeedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
-    {query.data?.length === 0 && <p className={history.muted}>Photos this patient sends to the clinic will appear here for review.</p>}
+    {query.data?.length === 0 && <p className={history.muted}>Photos this client sends to the clinic will appear here for review.</p>}
     {update.isError && <p className={styles.error} role="alert">{authErrorMessage(update.error, 'Could not update this submission.')}</p>}
     {update.isSuccess && <p className={styles.success} role="status"><CheckCircle2 size={18} aria-hidden="true" />
       {update.variables.action === 'review' ? 'Photo marked as reviewed.' : 'Photo added to the private timeline.'}</p>}
@@ -52,7 +52,7 @@ export function AdminPhotoSubmissions({ patientId }: { patientId: string }) {
       {(!photos || communications) && <Link className={styles.messageLink} to={`/admin/patients/${patientId}/messages`}>Reply in Messages</Link>}
     </>} />}
     {approval && <ConfirmPhotoAction title="Add Photo to Timeline?"
-      message="This will publish the approved photo to this patient’s private progress timeline. Submission comments stay in the review history."
+      message="This will publish the approved photo to this client’s private progress timeline. Submission comments stay in the review history."
       label="Add to Timeline" cancel={() => setApproval(undefined)} confirm={() => {
         setApproval(undefined)
         update.mutate({ id: approval, action: 'add-to-timeline' })

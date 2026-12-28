@@ -22,12 +22,12 @@ function eligible(patient: SelectedPatient) {
 }
 function patientSummary(patient: SelectedPatient) {
   return {
-    id: patient.id, fullName: patient.user?.fullName ?? patient.fullName ?? 'Patient', hasAccount: !!patient.userId,
+    id: patient.id, fullName: patient.user?.fullName ?? patient.fullName ?? 'Client', hasAccount: !!patient.userId,
     eligible: eligible(patient), conversationId: eligible(patient) ? patient.conversation?.id ?? null : null,
   }
 }
 function unavailable() {
-  return new HttpError(409, 'MESSAGING_NOT_VERIFIED', 'Messaging is unavailable until the patient account is securely verified.')
+  return new HttpError(409, 'MESSAGING_NOT_VERIFIED', 'Messaging is unavailable until the client account is securely verified.')
 }
 function missingConversation() {
   return new HttpError(404, 'CONVERSATION_NOT_FOUND', 'Conversation not found.')
@@ -36,7 +36,7 @@ function missingConversation() {
 async function lockPatient(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT id FROM patient_profiles WHERE id = ${id}::uuid FOR UPDATE`
   const patient = await tx.patientProfile.findUnique({ where: { id }, select: patientFields })
-  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient not found.')
+  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client not found.')
   return patient
 }
 function challengeDigest(patientId: string, userId: string, code: string) {
@@ -86,7 +86,7 @@ export function verifyMessagingAccount(patientId: string, adminId: string, code:
 
 export async function adminMessagingEligibility(patientId: string) {
   const patient = await prisma.patientProfile.findUnique({ where: { id: patientId }, select: patientFields })
-  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Patient not found.')
+  if (!patient) throw new HttpError(404, 'PATIENT_NOT_FOUND', 'Client not found.')
   return patientSummary(patient)
 }
 

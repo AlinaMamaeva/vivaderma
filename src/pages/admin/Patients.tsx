@@ -11,12 +11,12 @@ import shared from './AdminWorkspace.module.scss'
 import styles from './Patients.module.scss'
 
 const accountFilters: { label: string; value: PatientAccountFilter | '' }[] = [
-  { label: 'All patients', value: '' },
+  { label: 'All clients', value: '' },
   { label: 'Registered', value: 'registered' },
   { label: 'Without account', value: 'without-account' },
 ]
 const metrics = [
-  { label: 'Total Patients', key: 'total', icon: Users },
+  { label: 'Total Clients', key: 'total', icon: Users },
   { label: 'Registered', key: 'registered', icon: UserRoundCheck, category: 'confirmed' },
   { label: 'Without Account', key: 'withoutAccount', icon: UserRound },
 ] as const
@@ -26,9 +26,9 @@ import { useAuth } from '../../context/AuthContext'
 function PatientTable({ items, timeZone }: { items: PatientListRow[]; timeZone: string }) {
   const owner = useAuth().user?.staffRole === 'OWNER'
   const formatDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone })
-  return <table className={`${shared.table} ${styles.table}`} aria-label="Patients" role="table">
+  return <table className={`${shared.table} ${styles.table}`} aria-label="Clients" role="table">
     <thead role="rowgroup"><tr role="row">
-      <th role="columnheader" scope="col">Patient</th>
+      <th role="columnheader" scope="col">Client</th>
       <th role="columnheader" scope="col">Email</th>
       <th role="columnheader" scope="col">Phone</th>
       <th role="columnheader" scope="col">Account</th>
@@ -103,20 +103,20 @@ export function AdminPatients() {
 
   return <div className={shared.page}>
     <header className={`${shared.pageHeader} ${styles.pageHeader}`}>
-      <div><h1>Patients</h1><p>Manage patient profiles and account access.</p></div>
-      <Link to="/admin/patients/new" className={`${shared.primary} ${styles.primaryLink}`}><Plus size={18} aria-hidden="true" />Add patient</Link>
+      <div><h1>Clients</h1><p>Manage client profiles and account access.</p></div>
+      <Link to="/admin/patients/new" className={`${shared.primary} ${styles.primaryLink}`}><Plus size={18} aria-hidden="true" />Add client</Link>
     </header>
     <div className={styles.directoryMetrics}>
-      <WorkspaceMetrics label="Patient directory totals" items={metrics.map(({ key, ...item }) => ({ ...item, value: stats?.[key] }))} />
+      <WorkspaceMetrics label="Client directory totals" items={metrics.map(({ key, ...item }) => ({ ...item, value: stats?.[key] }))} />
     </div>
-    <section className={shared.card} aria-label="Patient directory">
+    <section className={shared.card} aria-label="Client directory">
       <div role="group" aria-label="Filter by account status" className={shared.tabs}>
         {accountFilters.map(({ value, label }) => <button type="button" key={value} aria-pressed={account === value}
           onClick={() => { setAccount(value); setPage(1) }}>{label}</button>)}
       </div>
       <div className={shared.filters}>
         <label className={shared.search}>
-          <span className={shared.srOnly}>Search patients</span><Search size={17} aria-hidden="true" />
+          <span className={shared.srOnly}>Search clients</span><Search size={17} aria-hidden="true" />
           <input type="search" name="search" placeholder="Name, email, phone or ID" value={searchInput} maxLength={120}
             onChange={(event) => setSearchInput(event.target.value)} />
         </label>
@@ -128,12 +128,12 @@ export function AdminPatients() {
       {data && <>
         {data.items.length ? <PatientTable items={data.items} timeZone={data.timeZone} />
           : <div className={shared.empty}><Users size={23} aria-hidden="true" />
-            <h2>{filtered ? 'No matching patients' : 'No patients yet'}</h2>
+            <h2>{filtered ? 'No matching clients' : 'No clients yet'}</h2>
             {filtered && <button type="button" className={shared.secondary} onClick={clear}>Clear filters</button>}
           </div>}
         {data.total > rowsPerPage && <div className={styles.paging}>
-          <span role="status">Showing {offset + 1}–{offset + data.items.length} of {data.total} patients</span>
-          <ShopPagination numbered iconOnly label="Patient pages" pageSize={rowsPerPage}
+          <span role="status">Showing {offset + 1}–{offset + data.items.length} of {data.total} clients</span>
+          <ShopPagination numbered iconOnly label="Client pages" pageSize={rowsPerPage}
             page={page} total={data.total} onPage={setPage} />
         </div>}
       </>}

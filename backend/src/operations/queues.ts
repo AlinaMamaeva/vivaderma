@@ -44,7 +44,8 @@ function queueSql(value: Queue) {
 }
 const monitored = Object.entries(queues).filter(([name]) =>
   environment.STAFF_PORTAL_ONLY !== 'true' && (environment.PATIENT_BOOKING_ONLY !== 'true' ||
-    ['registration', 'recovery', 'accountEmail'].includes(name)))
+    ['registration', 'recovery', 'accountEmail'].includes(name) ||
+    (environment.CLIENT_SKINCARE_ENABLED === 'true' && name === 'notifications')))
 const sql = `SELECT jsonb_build_object(${monitored.map(([name,value]) => `'${name}', ${queueSql(value)}`).join(',')}${monitored.length ? ',' : ''}
  'rateCleanup', (SELECT jsonb_build_object('expired', count(*)::int) FROM (SELECT 1 FROM rate_limit_buckets WHERE next_at <= (extract(epoch FROM clock_timestamp())*1000)::bigint LIMIT ${cap}) expired)) AS queues,
  (SELECT jsonb_build_object('connections', count(*) FILTER (WHERE backend_type='client backend'), 'active', count(*) FILTER (WHERE state='active' AND backend_type='client backend'),
