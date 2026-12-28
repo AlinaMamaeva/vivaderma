@@ -55,6 +55,34 @@
   }
 }
 
+// Keep the public portal links available even when the main menu slides away.
+nav.consultation {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 0.5rem;
+  column-gap: clamp(0.5rem, 3vw, 1rem);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    white-space: nowrap;
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -3px;
+    }
+  }
+
+  & + .header {
+    top: 2.75rem;
+    --portal-height: 2.75rem;
+  }
+}
+
 .header[data-scrolled='true'] {
   box-shadow: 0 1px 0 #e8e0d8;
 }
@@ -275,7 +303,7 @@
     display: none;
     position: absolute;
     inset: 100% 0 auto;
-    max-height: calc(100dvh - var(--header-height));
+    max-height: calc(100dvh - var(--header-height) - var(--portal-height, 0rem));
     overflow-y: auto;
     overscroll-behavior-y: contain;
     align-items: stretch;
