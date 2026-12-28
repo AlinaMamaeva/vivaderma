@@ -1,7 +1,7 @@
 export const clinicContact = {
   phone: '+19296272128',
   phoneLabel: '+1 (929) 627-2128',
-  email: 'anguraberdibekova@gmail.com',
+  email: 'vivadermanyc@gmail.com',
   instagramUrl: 'https://www.instagram.com/angura.berdibekova/',
   instagramHandle: '@angura.berdibekova',
 }

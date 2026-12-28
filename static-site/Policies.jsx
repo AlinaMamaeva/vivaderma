@@ -4,36 +4,34 @@ import { clinicContact } from '../src/clinicContact'
 export function Privacy() {
   return <main className={styles.page}>
     <h1>Privacy Policy</h1>
-    <p>This policy explains what happens when you visit Viva Derma’s informational website or use its contact links. It does not cover consultations, treatments or clinical records.</p>
-    <h2>When you visit</h2>
-    <p>You can browse treatment descriptions, prices and public documents without signing in. This site has no account registration, online booking, checkout, payment collection, contact form or photo upload. It does not connect to a patient or customer database.</p>
-    <p>Render hosts the site. To send pages, images and documents to your browser, the hosting network receives technical information such as your IP address, the requested web address and browser request headers. The network may process this information to deliver content, maintain availability and protect against abuse.</p>
-    <h2>Search, cookies and analytics</h2>
-    <p>Catalogue searches and filters run in your browser. The site does not send your search terms to a server. The website code does not set tracking cookies or include advertising pixels or third-party analytics scripts. Your browser may store copies of public files to load them faster.</p>
-    <h2>Messages and external links</h2>
-    <p>Angura administers this website and handles customer inquiries for Viva Derma. Our email and text links open a separate app on supported devices. Opening a link does not send a message. If you choose to send one, Angura may receive your name, contact details, message and attachments. Social platforms may also display your profile information.</p>
-    <p>Email services, mobile carriers, social platforms and linked websites may process information under their own privacy policies. Visiting an external link takes you outside this website.</p>
-    <p>Please keep inquiries general. Do not send medical records, skin photographs, identification documents, payment details or other sensitive information through general contact channels.</p>
-    <h2>Privacy questions</h2>
-    <p>For questions about this website or how an inquiry is handled, email Angura at <a href={`mailto:${clinicContact.email}`}>{clinicContact.email}</a>. You can ask how a message will be kept or shared before sending any details. Please leave sensitive information out of your request.</p>
+    <p>Effective December 27, 2026.</p>
+    <p>Viva Derma provides cosmetic skincare services in New York. This policy covers our website, client accounts, inquiries and appointment requests.</p>
+    <h2>Information we use</h2>
+    <p>You can browse the public catalogue without signing in. Our host receives technical details such as your IP address, browser information and requested pages to deliver and protect the site. Catalogue searches run in your browser. The public site uses no advertising pixels or third-party analytics scripts.</p>
+    <p>When you contact us, register or request an appointment, we use the information you provide, including your name, contact details, requested service, date and time, to respond, manage your account and arrange appointments. We use authentication records, security logs and necessary session cookies to protect access and prevent abuse.</p>
+    <h2>Access and communication</h2>
+    <p>Angura manages inquiries. We limit access to authorized personnel and service providers who need it for their work. Render hosts our website and portal. Resend processes account and appointment emails. We may disclose information as required by law. We do not sell personal information.</p>
+    <p>Ordinary email and text notices exclude sensitive skincare details. Please do not send private photographs, health information, passwords or payment details by ordinary email or text. External links, email apps and social platforms have their own privacy practices.</p>
+    <p>We require separate permission to take skincare photographs and to publish any image publicly. This booking portal does not accept private photographs or send client information to AI services.</p>
+    <h2>Retention and requests</h2>
+    <p>We keep active account information as needed, appointment history for three years, general inquiries for one year and security logs for one year, subject to applicable legal requirements and preservation obligations. Encrypted backup copies expire on our recovery schedule.</p>
+    <p>Email <a href={`mailto:${clinicContact.email}`}>{clinicContact.email}</a> to request access, correction or deletion. We verify your identity before acting and explain any limits on what we can remove. Please keep your first message brief and leave out sensitive details.</p>
   </main>
 }
 
 export function Terms() {
   return <main className={styles.page}>
     <h1>Terms and Conditions</h1>
-    <p>These terms cover use of Viva Derma’s informational website. You can browse treatment descriptions and listed prices and find ways to make a general inquiry.</p>
-    <h2>Skincare information</h2>
-    <p>The content is general information. It cannot determine whether a treatment is suitable for you or replace individual advice from a qualified healthcare professional. Results can vary.</p>
-    <h2>Prices and availability</h2>
-    <p>Listed prices are in U.S. dollars. A treatment with no displayed price is not necessarily free. Please confirm current pricing, duration, availability and suitability before making arrangements.</p>
-    <h2>Appointments and purchases</h2>
-    <p>This website does not accept bookings, appointment changes, orders or payments. Selecting a contact link does not reserve an appointment or confirm a change. For an existing appointment, refer to your booking confirmation or contact the person who arranged it.</p>
-    <p>These website terms do not set cancellation fees, deposit requirements, shipping charges or refund conditions for arrangements made outside the website.</p>
-    <h2>Using the website</h2>
-    <p>Please use the site lawfully. Do not interfere with its operation, attempt to access private systems or misrepresent your affiliation with Viva Derma. Public access to a photograph, certificate, logo or other material does not itself grant permission to reuse it. Obtain permission from the relevant rights holder where required.</p>
-    <h2>External services and questions</h2>
-    <p>External websites and messaging services have their own terms and privacy practices. For questions about these terms, email <a href={`mailto:${clinicContact.email}`}>{clinicContact.email}</a> or text <a href={`sms:${clinicContact.phone}`}>{clinicContact.phoneLabel}</a>. Please do not send medical or payment information through general contact channels.</p>
-    <p>Nothing in these terms limits rights that cannot be waived under applicable law.</p>
+    <p>Effective December 27, 2026.</p>
+    <p>Angura is a New York licensed esthetician. Our facials and consultations focus on appearance and cosmetic skincare routines. Results vary. We do not diagnose medical conditions, prescribe medication or provide medical treatment. Please direct medical questions to a qualified healthcare professional.</p>
+    <p>You must be 18 or older to register or request appointments online. For a minor, a parent or legal guardian must call <a href={`tel:${clinicContact.phone}`}>{clinicContact.phoneLabel}</a> to arrange the appointment and give consent. Use accurate information, keep your sign-in details private and use only your own account. Do not interfere with the site or attempt unauthorized access.</p>
+    <p>Prices are in US dollars. Clients pay directly. We do not accept medical insurance or collect payments online. For the Pore-Clearing Facial, “Contact for pricing” means Angura will tell you the price directly before confirming your appointment.</p>
+    <p>Please review the cancellation policy before requesting a time. A request is pending until Angura confirms it. Nothing in these terms limits rights that cannot be waived by law.</p>
+    <h2>Appointment Cancellation Policy</h2>
+    <p>Please give at least 24 hours’ notice before your confirmed appointment. Call <a href={`tel:${clinicContact.phone}`}>{clinicContact.phoneLabel}</a> or email <a href={`mailto:${clinicContact.email}`}>{clinicContact.email}</a> to cancel or request a different time. A $50 fee applies if you cancel with less than 24 hours’ notice or miss a confirmed appointment. Angura considers exceptions individually. We do not charge the fee automatically. Please wait for confirmation of any new time.</p>
+    <h2>How to request an appointment</h2>
+    <p>Choose Customized Facial ($180, 60 minutes), In-Person Acne Consultation &amp; Facial ($200, 75 minutes) or Pore-Clearing Facial (Contact for pricing, 60 minutes). Virtual Acne Consultation remains listed for information only. Requests for it are closed.</p>
+    <p>Choose an available start time and submit your contact details. We normally offer Tuesday through Saturday, 10 AM to 5 PM New York time, at 30-minute intervals up to 60 days ahead. Same-day requests are welcome when time permits. Breaks and closures may affect availability.</p>
+    <p>Angura reviews each request personally and responds the same day. Please wait for confirmation before visiting. For help, call <a href={`tel:${clinicContact.phone}`}>{clinicContact.phoneLabel}</a> or email {clinicContact.email}.</p>
   </main>
 }
