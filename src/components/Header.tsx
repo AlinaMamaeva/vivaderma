@@ -8,6 +8,15 @@ import { clinicContact } from '../clinicContact'
 import { ContactModal } from './ContactModal'
 import styles from './Header.module.scss'
 
+const portal = 'https://portal.vivadermaclinic.com'
+
+function AccountLinks({ close }: { close: () => void }) {
+  return <>
+    <a href={portal + '/login'} onClick={close}>Login</a>
+    <a href={portal + '/register'} onClick={close}>Sign Up</a>
+  </>
+}
+
 const shopLink = { path: '/shop', label: 'Shop' }
 
 const menuGroups = [
@@ -106,16 +115,12 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
 
   return (
     <>
-      {publicOnly ? <nav aria-label="Patient portal" className={styles.consultation}>
-        <a href="https://portal.vivadermaclinic.com/login">Login</a>
-        <a href="https://portal.vivadermaclinic.com/register">Sign Up</a>
-        <a href="https://portal.vivadermaclinic.com/book-appointment">Book Appointment</a>
-      </nav> : <NavLink to="/book-appointment" className={styles.consultation} onClick={closeMenus}>
+      {!publicOnly && <NavLink to="/book-appointment" className={styles.consultation} onClick={closeMenus}>
         First visit? Schedule a consultation
       </NavLink>}
       <header className={`${styles.header} ${headerHidden ? styles.headerHidden : ''}`} data-scrolled={awayFromTop} onKeyDown={(event) => {
         if (event.key === 'Escape' && (openGroup || menuOpen)) {
-          const controlId = openGroup
+          const controlId = openGroup === 'Account' ? 'account-toggle' : openGroup
             ? `group-${menuGroups.findIndex((group) => group.label === openGroup)}`
             : 'menu-toggle'
 
@@ -158,6 +163,10 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
             </div>
           ))}
           <NavLink to={shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>
+          {publicOnly && <div className={styles.mobileAccess}>
+            <AccountLinks close={closeMenus} />
+            <a href={portal + '/book-appointment'} onClick={closeMenus}>Book Appointment</a>
+          </div>}
           {!publicOnly && <NavLink to={profilePath} className={styles.mobileProfile} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" /> {profileLabel}
           </NavLink>}
@@ -166,6 +175,7 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
           </a>
         </nav>
         <div className={styles.actions}>
+          {publicOnly && <a className={styles.request} href={portal + '/book-appointment'}>Book Appointment</a>}
           {!publicOnly && <NavLink to={profilePath} className={styles.profile} aria-label={profileLabel} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" />
           </NavLink>}
@@ -185,6 +195,23 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
           <a href={clinicContact.instagramUrl} aria-label="Instagram" className={styles.instagram} onClick={closeMenus}>
             <InstagramIcon />
           </a>
+          {publicOnly && <div className={styles.account} ref={openGroup === 'Account' ? openGroupRef : null}
+            onBlur={event => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                setOpenGroup(current => current === 'Account' ? null : current)
+              }
+            }}>
+            <button type="button" id="account-toggle" aria-label="Account" aria-expanded={openGroup === 'Account'}
+              aria-controls="account-links" onClick={() => {
+                setMenuOpen(false)
+                setOpenGroup(current => current === 'Account' ? null : 'Account')
+              }}>
+              <UserRound size={21} strokeWidth={1.65} aria-hidden="true" />
+            </button>
+            <nav id="account-links" aria-label="Account links" className={styles.dropdown} hidden={openGroup !== 'Account'}>
+              <AccountLinks close={closeMenus} />
+            </nav>
+          </div>}
           {!publicOnly && <><NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
             <ShoppingBag size={20} aria-hidden="true" />
             <span className={styles.cartCount} aria-hidden="true">{count > 99 ? '99+' : count}</span>
@@ -201,6 +228,7 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
               if (menuOpen) {
                 closeMenus()
               } else {
+                setOpenGroup(null)
                 setMenuOpen(true)
                 requestAnimationFrame(() => {
                   document.querySelector<HTMLElement>('#site-navigation a')?.focus()

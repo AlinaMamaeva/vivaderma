@@ -6,7 +6,7 @@ export function Home() {
   return (
     <main className={styles.hero}>
       <section className={styles.copy} aria-labelledby="hero-title">
-        <h1 id="hero-title">Skincare with a Personal Touch</h1>
+        <h1 id="hero-title">Skincare with a<br /> Personal Touch</h1>
         <p>Because your skin deserves care as unique as you are.</p>
         <Link className={styles.learnMore} to="/about-angura">
           Learn More
