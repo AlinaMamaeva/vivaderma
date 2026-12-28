@@ -8,6 +8,8 @@ import { clinicContact } from '../clinicContact'
 import { ContactModal } from './ContactModal'
 import styles from './Header.module.scss'
 
+const publicSite = 'https://vivadermaclinic.com'
+
 const shopLink = { path: '/shop', label: 'Shop' }
 
 const menuGroups = [
@@ -64,6 +66,11 @@ function AccountHeader() {
 
 function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '/login', profileLabel = 'Sign in' }: { booking?: boolean; publicOnly: boolean; count?: number; profilePath?: string; profileLabel?: string }) {
   const shop = useShopPreview()
+  const portal = booking && !shop
+  const accountLinks = profilePath === '/login' ? <>
+    <NavLink to="/login" onClick={closeMenus}>Login</NavLink>
+    <NavLink to="/register" onClick={closeMenus}>Sign Up</NavLink>
+  </> : <NavLink to={profilePath} onClick={closeMenus}>{profileLabel}</NavLink>
   const [contactOpen, setContactOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
@@ -117,12 +124,12 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
 
   return (
     <>
-      <NavLink to={publicOnly ? '/website-information' : '/book-appointment'} className={styles.consultation} onClick={closeMenus}>
+      {!portal && <NavLink to={publicOnly ? '/website-information' : '/book-appointment'} className={styles.consultation} onClick={closeMenus}>
         {publicOnly ? 'Online purchases and booking are currently unavailable' : 'First visit? Schedule a consultation'}
-      </NavLink>
+      </NavLink>}
       <header className={`${styles.header} ${headerHidden ? styles.headerHidden : ''}`} data-scrolled={awayFromTop} onKeyDown={(event) => {
         if (event.key === 'Escape' && (openGroup || menuOpen)) {
-          const controlId = openGroup
+          const controlId = openGroup === 'Account' ? 'account-toggle' : openGroup
             ? `group-${menuGroups.findIndex((group) => group.label === openGroup)}`
             : 'menu-toggle'
 
@@ -138,10 +145,10 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
           className={`${styles.navigation} ${menuOpen ? styles.navigationOpen : ''}`}
         >
           <NavLink to={booking ? "https://vivadermaclinic.com/" : "/"} end onClick={closeMenus}>Home</NavLink>
-          {!publicOnly && <NavLink to="/book-appointment" className={styles.desktopBooking} onClick={closeMenus}>
+          {!publicOnly && !portal && <NavLink to="/book-appointment" className={styles.desktopBooking} onClick={closeMenus}>
             Book Now
           </NavLink>}
-          {!booking && menuGroups.map(({ label, links }, index) => (
+          {(!booking || portal) && menuGroups.map(({ label, links }, index) => (
             <div key={label} ref={openGroup === label ? openGroupRef : null} className={styles.group} onBlur={(event) => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
                 setOpenGroup((current) => current === label ? null : current)
@@ -159,13 +166,17 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
               </button>
               <div id={`group-links-${index}`} className={styles.dropdown} hidden={openGroup !== label}>
                 {links.map(({ path, label: linkLabel }) => (
-                  <NavLink key={path} to={path} onClick={closeMenus}>{linkLabel}</NavLink>
+                  <NavLink key={path} to={portal ? publicSite + path : path} onClick={closeMenus}>{linkLabel}</NavLink>
                 ))}
               </div>
             </div>
           ))}
-          {(!booking || shop) && <NavLink to={shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>}
-          {!publicOnly && <NavLink to={profilePath} className={styles.mobileProfile} onClick={closeMenus}>
+          <NavLink to={portal ? publicSite + shopLink.path : shopLink.path} onClick={closeMenus}>{shopLink.label}</NavLink>
+          {portal && <div className={styles.mobileAccess}>
+            {accountLinks}
+            <NavLink to="/book-appointment" onClick={closeMenus}>Book Appointment</NavLink>
+          </div>}
+          {!publicOnly && !portal && <NavLink to={profilePath} className={styles.mobileProfile} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" /> {profileLabel}
           </NavLink>}
           <a href={clinicContact.instagramUrl} aria-label="Instagram" className={styles.mobileInstagram} onClick={closeMenus}>
@@ -173,7 +184,11 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
           </a>
         </nav>
         <div className={styles.actions}>
-          {!publicOnly && <NavLink to={profilePath} className={styles.profile} aria-label={profileLabel} onClick={closeMenus}>
+          {portal && <>
+            <NavLink className={styles.request} to="/book-appointment" onClick={closeMenus}>Book Appointment</NavLink>
+            <a href={publicSite + '/contact'} className={styles.mail} aria-label="Contact Viva Derma"><Mail size={20} aria-hidden="true" /></a>
+          </>}
+          {!publicOnly && !portal && <NavLink to={profilePath} className={styles.profile} aria-label={profileLabel} onClick={closeMenus}>
             <UserRound size={20} aria-hidden="true" />
           </NavLink>}
           {booking ? null : publicOnly ? <NavLink to="/contact" className={styles.mail} aria-label="Contact Viva Derma" onClick={closeMenus}><Mail size={20} aria-hidden="true" /></NavLink> : <button
@@ -192,10 +207,27 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
           <a href={clinicContact.instagramUrl} aria-label="Instagram" className={styles.instagram} onClick={closeMenus}>
             <InstagramIcon />
           </a>
-          {!publicOnly && <>{(!booking || shop) && <NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
+          {portal && <div className={styles.account} ref={openGroup === 'Account' ? openGroupRef : null}
+            onBlur={event => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                setOpenGroup(current => current === 'Account' ? null : current)
+              }
+            }}>
+            <button type="button" id="account-toggle" aria-label="Account" aria-expanded={openGroup === 'Account'}
+              aria-controls="account-links" onClick={() => {
+                setMenuOpen(false)
+                setOpenGroup(current => current === 'Account' ? null : 'Account')
+              }}>
+              <UserRound size={21} strokeWidth={1.65} aria-hidden="true" />
+            </button>
+            <nav id="account-links" aria-label="Account links" className={styles.dropdown} hidden={openGroup !== 'Account'}>
+              {accountLinks}
+            </nav>
+          </div>}
+          {!publicOnly && !portal && <><NavLink to="/cart" className={styles.cart} aria-label={`Shopping cart, ${count} ${count === 1 ? 'item' : 'items'}`} onClick={closeMenus}>
             <ShoppingBag size={20} aria-hidden="true" />
             <span className={styles.cartCount} aria-hidden="true">{count > 99 ? '99+' : count}</span>
-          </NavLink>}
+          </NavLink>
           <NavLink to="/book-appointment" className={styles.booking} onClick={closeMenus}>Book Appointment</NavLink></>}
           <button
             id="menu-toggle"
@@ -208,6 +240,7 @@ function HeaderContent({ booking = false, publicOnly, count = 0, profilePath = '
               if (menuOpen) {
                 closeMenus()
               } else {
+                setOpenGroup(null)
                 setMenuOpen(true)
                 requestAnimationFrame(() => {
                   document.querySelector<HTMLElement>('#site-navigation a')?.focus()

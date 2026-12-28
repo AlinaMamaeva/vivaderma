@@ -297,7 +297,7 @@
     align-self: flex-start;
   }
 
-  .dropdown {
+  .navigation .dropdown {
     position: static;
     padding: 0 0 0 0.75rem;
     border: 0;
@@ -358,4 +358,92 @@
 @media (width < 25rem) {
   .actions .booking { font-size: 0.8rem; }
   .actions { gap: 0.15rem; }
+}
+
+.header .request {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+  color: #fff;
+  background: #5e5548;
+  font: 500 0.9rem/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+
+  &:hover, &:focus-visible { background: #49443d; }
+}
+
+.account {
+  position: relative;
+  color: #5e5548;
+
+  button {
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover, &[aria-expanded='true'] { background: #f2efeb; }
+  }
+
+  .dropdown {
+    inset: calc(100% + 0.5rem) 0 auto auto;
+    border-radius: 0.875rem;
+    min-width: 10rem;
+    font: 0.95rem/1.4 system-ui, sans-serif;
+    box-shadow: 0 0.75rem 2rem #382a191a;
+
+    a {
+      border-radius: 0.5rem;
+      &:hover, &:focus-visible { background: #f5f2ee; }
+    }
+  }
+}
+
+.mobileAccess { display: none; }
+
+@media (48rem <= width < 66rem) {
+  .header:has(.request) {
+    gap: 0.75rem;
+    padding-inline: 1rem;
+    .navigation { gap: 1.1rem; font-size: 0.85rem; }
+    .actions { gap: 0; }
+    .request { padding-inline: 0.8rem; font-size: 0.82rem; }
+  }
+}
+
+@media (width < 48rem) {
+  .mobileAccess {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid #eee6de;
+    margin-top: 0.375rem;
+    padding-top: 0.375rem;
+
+    a { padding-block: 0.75rem; color: #5e5548; }
+  }
+
+  .header .request {
+    font-size: 0.8rem;
+    padding-inline: 0.75rem;
+  }
+
+  .header:has(.request) .mail { display: none; }
+}
+
+@media (width < 23rem) {
+  .header:has(.request) {
+    gap: 0.125rem;
+    .actions { gap: 0; }
+    .request { padding-inline: 0.44rem; font-size: 0.735rem; }
+    .brand { font-size: 1.15rem; }
+  }
 }
