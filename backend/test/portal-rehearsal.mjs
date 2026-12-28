@@ -18,8 +18,12 @@ Object.assign(process.env, {
   AUTH_COOKIE_SECURE:'true', CLINIC_TIME_ZONE:'America/New_York',
   ...(!emergency && { ACCOUNT_EMAIL_PROVIDER:'resend', ACCOUNT_EMAIL_APPROVED:'true', ACCOUNT_EMAIL_SECRET:secret(),
     ACCOUNT_EMAIL_ORIGIN:origin, ACCOUNT_EMAIL_FROM:'noreply@mail.vivadermaclinic.com',
-    ACCOUNT_RESEND_API_KEY:secret(), RESEND_DAILY_LIMIT:'10', APPOINTMENT_EMAIL_APPROVED:'true' })
+    ACCOUNT_RESEND_API_KEY:secret(), RESEND_DAILY_LIMIT:'80', APPOINTMENT_EMAIL_APPROVED:'true' })
 })
+if (process.argv[2] === 'appointment-email') {
+  await import('./appointment-email.mjs')
+  process.exit(0)
+}
 if (!emergency) {
   for (const override of [{STAFF_PORTAL_ONLY:'true'}, {SMS_WORKER_ENABLED:'true'}, {RELEASE_3_LOCAL:'true'},
     {STRIPE_PAYMENTS_ENABLED:'true'}, {PRIVATE_PHOTO_WRITES:'integrity-v1'}, {ACCOUNT_EMAIL_ORIGIN:'https://other.example.test'},
@@ -111,6 +115,9 @@ try {
     await updateAppointmentStatus(id,'CANCELLED',owner.id)
     await new Promise(resolve=>setTimeout(resolve,100))
     await processAccountEmails()
+    const adminIndex = inbox.findIndex(m=>m.to[0]==='vivadermanyc@gmail.com')
+    assert.ok(adminIndex>=0)
+    assert.match(inbox.splice(adminIndex,1)[0].subject,/New appointment request/)
     assert.equal(inbox.length,5)
     assert.ok(inbox.slice(1).every(m=>m.to[0]===email && !/customized|synthetic|token|212555/i.test(m.text)))
     await call('/api/account/appointments',200)

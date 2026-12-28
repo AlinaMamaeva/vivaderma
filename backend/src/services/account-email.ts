@@ -88,16 +88,90 @@ export async function enqueueAppointmentNotice(tx: Prisma.TransactionClient, app
   }
 }
 
+const clinicInbox = 'vivadermanyc@gmail.com'
+const enabled = () => hostedBooking && env.APPOINTMENT_EMAIL_APPROVED === 'true' && accountEmailMode() === 'resend'
+const adminMarker = (id: string) => digestAction('booking-admin:' + id)
+const reminderMarker = (slot: { id: string; startsAt: Date }) =>
+  digestAction('booking-reminder:' + slot.id + ':' + slot.startsAt.toISOString())
+
+// Insert alongside the new request, never on later status changes.
+export async function enqueueAdminRequest(tx: Prisma.TransactionClient) {
+  if (!enabled()) return
+  const id = randomUUID()
+  await tx.accountAction.create({ data: {
+    id, kind: 'APPOINTMENT_NOTICE', email: clinicInbox, digest: adminMarker(id),
+    expiresAt: new Date(Date.now() + 30 * 60000), delivery: { create: {} },
+  } })
+}
+
+// The existing unique digest is an event key for these linkless notices.
+// Scan by indexed UTC start time, including existing bookings and a short retry window.
+function dueSlots(now: number) {
+  const target = now + 24 * 3600000
+  return { status: 'CONFIRMED' as const, startsAt: { gt: new Date(target - 30 * 60000), lte: new Date(target) } }
+}
+
+async function queueReminders() {
+  const slots = await prisma.appointment.findMany({
+    where: { ...dueSlots(Date.now()), patientProfileId: { not: null } },
+    select: { id: true, startsAt: true, patientProfile: { select: {
+      id: true, retiredAt: true, user: { select: { id: true, email: true, emailVerifiedAt: true, role: true } },
+    } } },
+  })
+  for (const slot of slots) {
+    const patient = slot.patientProfile
+    const user = patient?.user
+    if (!patient || patient.retiredAt || user?.role !== 'PATIENT' || !user.emailVerifiedAt) continue
+    const digest = reminderMarker(slot)
+    if (await prisma.accountAction.findUnique({ where: { digest }, select: { id: true } })) continue
+    await prisma.$transaction(async tx => {
+      const id = randomUUID()
+      const result = await tx.accountAction.createMany({ skipDuplicates: true, data: [{
+        id, kind: 'APPOINTMENT_NOTICE', digest, userId: user.id, patientId: patient.id, email: user.email,
+        expiresAt: new Date(+slot.startsAt - 24 * 3600000 + 30 * 60000),
+      }] })
+      if (result.count) await tx.accountEmailJob.create({ data: { actionId: id } })
+    })
+  }
+}
+
+function isAdminAlert(action: AccountAction) {
+  return enabled() && action.kind === 'APPOINTMENT_NOTICE' && action.email === clinicInbox &&
+    !action.patientId && !action.userId && action.digest === adminMarker(action.id)
+}
+
+async function currentReminder(action: AccountAction) {
+  if (!enabled() || !action.patientId) return false
+  const slots = await prisma.appointment.findMany({
+    where: { ...dueSlots(Date.now()), patientProfileId: action.patientId },
+    select: { id: true, startsAt: true },
+  })
+  return slots.some(slot => reminderMarker(slot) === action.digest)
+}
+
+function deliveryMessage(action: AccountAction) {
+  if (action.kind !== 'APPOINTMENT_NOTICE' || !action.digest) return accountEmailTemplate(action)
+  const admin = isAdminAlert(action)
+  return {
+    to: action.email,
+    subject: admin ? 'Viva Derma — New appointment request' : 'Viva Derma — Appointment reminder',
+    text: (admin ? 'Sign in to review a new appointment request.' :
+      'Your confirmed appointment is in about 24 hours. Sign in to review the details.') +
+      '\n\n' + env.ACCOUNT_EMAIL_ORIGIN + '/login',
+  }
+}
+
 type EmailSender = (id: string, message: ReturnType<typeof accountEmailTemplate>) => Promise<Response>
 async function resend(id: string, message: ReturnType<typeof accountEmailTemplate>) {
   await chargeAttempt('resend', env.RESEND_DAILY_LIMIT)
   return sendResendEmail(env.ACCOUNT_RESEND_API_KEY!, 'account-email/' + id,
-    { ...message, ...(hostedBooking ? { reply_to: 'vivadermanyc@gmail.com' } : {}), from: env.ACCOUNT_EMAIL_FROM!, to: [message.to] })
+    { ...message, ...(hostedBooking ? { reply_to: clinicInbox } : {}), from: env.ACCOUNT_EMAIL_FROM!, to: [message.to] })
 }
 
 export async function processAccountEmails(limit = 10, sender?: EmailSender) {
   const mode = accountEmailMode()
   if (mode === 'disabled') return
+  if (enabled()) await queueReminders()
   let failures = 0
   const send = sender ?? (mode === 'resend' ? resend : async () => new Response(null, { status: 202 }))
   for (let i = 0; i < limit; i++) {
@@ -115,15 +189,17 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
     if (!job) break
     const where = { actionId: job.action_id, leaseId }
     const action = await prisma.accountAction.findUnique({ where: { id: job.action_id } })
-    const forbidden = hostedBooking && action && (
+    const admin = action && isAdminAlert(action)
+    const forbidden = hostedBooking && action && !admin && (
       action.kind === 'INVITE' ||
       (action.kind !== 'REGISTER' && action.kind !== 'PASSWORD_CHANGED' &&
         (!action.userId || !await prisma.user.count({ where: { id: action.userId, role: 'PATIENT', email: action.email } }))))
     if (!action || forbidden || action.state !== 'PENDING' || action.expiresAt <= new Date() ||
-      (action.kind === 'APPOINTMENT_NOTICE' && (mode !== 'resend' || env.APPOINTMENT_EMAIL_APPROVED !== 'true' ||
+      (action.kind === 'APPOINTMENT_NOTICE' && !admin && (mode !== 'resend' || env.APPOINTMENT_EMAIL_APPROVED !== 'true' ||
         !action.userId || !action.patientId || !await prisma.patientProfile.count({ where: {
           id: action.patientId, retiredAt: null, userId: action.userId, user: { email: action.email, role: 'PATIENT', emailVerifiedAt: { not: null } },
         } }))) ||
+      (action.kind === 'APPOINTMENT_NOTICE' && !admin && action.digest && !await currentReminder(action)) ||
       (!linkless(action.kind) && !currentAccountDigest(action))) {
       await prisma.accountEmailJob.updateMany({ where, data: { status: 'CANCELLED', leaseId: null } })
       continue
@@ -135,7 +211,7 @@ export async function processAccountEmails(limit = 10, sender?: EmailSender) {
     }
     let status: 'SENT' | 'FAILED' | 'PENDING'
     try {
-      const response = await send(action.id, accountEmailTemplate(action))
+      const response = await send(action.id, deliveryMessage(action))
       status = response.ok ? 'SENT' : response.status === 429 || response.status === 409 || response.status >= 500 ? 'PENDING' : 'FAILED'
       await response.body?.cancel()
     } catch { status = 'PENDING' }

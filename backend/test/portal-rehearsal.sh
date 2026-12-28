@@ -17,9 +17,14 @@ address=$(docker port "$name" 5432/tcp)
 [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ && "$address" != 127.0.0.1:5432 ]]
 export DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@$address/vd_staff"
 cp -R backend/prisma "$work/prisma"
-mv "$work/prisma/migrations/20261223000000_appointment_notice" "$work/"
+
 echo 'export default {schema:"prisma/schema.prisma",migrations:{path:"prisma/migrations"},datasource:{url:process.env.DATABASE_URL}}' > "$work/config.mjs"
 migrate(){ node_modules/.bin/prisma migrate deploy --config "$work/config.mjs" >/dev/null; }
+if [[ ${1:-} = appointment-email ]]; then
+  migrate
+  q -c 'CREATE ROLE vd_runtime LOGIN CONNECTION LIMIT 12'
+else
+mv "$work/prisma/migrations/20261223000000_appointment_notice" "$work/"
 migrate
 test "$(q -c 'select count(*) from _prisma_migrations')" = 23
 q <<'SQL'
@@ -37,6 +42,7 @@ for file in backend/prisma/migrations/*/migration.sql; do
   test "$(shasum -a 256 "$file"|cut -d' ' -f1)" = "$(q -c "select checksum from _prisma_migrations where migration_name='$(basename "$(dirname "$file")")' and finished_at is not null")"
 done
 test "$(state)" = "$before"
+fi
 q -c "insert into clinic_schedules values ('10000000-0000-4000-8000-000000000010','America/New_York','$(node -p 'JSON.stringify(Array(7).fill([{start:"10:00",end:"16:00"}]))')','[]',30,60,14,now())"
 q < deploy/private-pg/grants.sql
 q < deploy/private-pg/booking.sql
@@ -47,6 +53,10 @@ q -c 'select pg_reload_conf()' >/dev/null
 sleep 1
 export NODE_EXTRA_CA_CERTS="$work/root.crt" DATABASE_URL="postgresql://vd_runtime:$pw@$address/vd_staff?sslmode=verify-full"
 unset POSTGRES_PASSWORD
+if [[ ${1:-} = appointment-email ]]; then
+  node backend/test/portal-rehearsal.mjs appointment-email
+  exit
+fi
 node backend/test/portal-rehearsal.mjs
 d bash -ec 'set -o pipefail; cd "$PGDATA"; openssl req -x509 -nodes -newkey rsa:3072 -days 1 -subj /CN=fixture -keyout backup.key -out backup.crt 2>/dev/null
 pg_dump -U postgres --no-owner --no-acl -Fc vd_staff | openssl cms -encrypt -binary -outform DER -aes-256-gcm -recip backup.crt -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256 > sealed

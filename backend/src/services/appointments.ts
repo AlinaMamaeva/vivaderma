@@ -1,5 +1,5 @@
 import { hostedBooking } from '../config/environment.js'
-import { enqueueAppointmentNotice } from './account-email.js'
+import { enqueueAdminRequest, enqueueAppointmentNotice } from './account-email.js'
 import { lockAccount } from './account-security.js'
 import { enqueueSms, smsReminder } from './sms-queue.js'
 import { prisma } from '../config/database.js'
@@ -125,6 +125,7 @@ export async function requestAppointment(input: AppointmentInput, patientUserId?
       },
       select: { id: true, status: true, treatmentName: true, startsAt: true },
     })
+    await enqueueAdminRequest(tx)
     if (hostedBooking && patientUserId) await enqueueAppointmentNotice(tx, appointment.id)
     await enqueueSms(tx, patientUserId, 'APPOINTMENT_REQUESTED', appointment.id, 'appointment-request:' + appointment.id)
     return { ...appointment, timeZone: settings.timeZone }
