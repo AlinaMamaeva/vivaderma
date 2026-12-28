@@ -4,7 +4,7 @@ import { clinicContact } from '../src/clinicContact'
 export function Privacy() {
   return <main className={styles.page}>
     <h1>Privacy Policy</h1>
-    <p>Effective when Viva Derma opens online appointment requests to clients.</p>
+    <p>Effective December 27, 2026.</p>
     <p>Viva Derma provides cosmetic skincare services in New York. This policy covers our website, client accounts, inquiries and appointment requests.</p>
     <h2>Information we use</h2>
     <p>You can browse the public catalogue without signing in. Our host receives technical details such as your IP address, browser information and requested pages to deliver and protect the site. Catalogue searches run in your browser. The public site uses no advertising pixels or third-party analytics scripts.</p>
@@ -22,7 +22,7 @@ export function Privacy() {
 export function Terms() {
   return <main className={styles.page}>
     <h1>Terms and Conditions</h1>
-    <p>Effective when Viva Derma opens online appointment requests to clients.</p>
+    <p>Effective December 27, 2026.</p>
     <p>Angura is a New York licensed esthetician. Our facials and consultations focus on appearance and cosmetic skincare routines. Results vary. We do not diagnose medical conditions, prescribe medication or provide medical treatment. Please direct medical questions to a qualified healthcare professional.</p>
     <p>You must be 18 or older to register or request appointments online. For a minor, a parent or legal guardian must call <a href={`tel:${clinicContact.phone}`}>{clinicContact.phoneLabel}</a> to arrange the appointment and give consent. Use accurate information, keep your sign-in details private and use only your own account. Do not interfere with the site or attempt unauthorized access.</p>
     <p>Prices are in US dollars. Clients pay directly. We do not accept medical insurance or collect payments online. For the Pore-Clearing Facial, “Contact for pricing” means Angura will tell you the price directly before confirming your appointment.</p>
