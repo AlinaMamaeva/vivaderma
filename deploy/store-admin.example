@@ -1,0 +1,17 @@
+# Management only. Apply over the existing booking configuration after
+# provisioning a separate 0700 products directory on the mounted disk
+# and applying private-pg/store-admin.sql. No API keys belong in this file.
+STORE_ADMIN_ENABLED=true
+PRODUCT_IMAGE_DIR=/var/data/vivaderma/products
+STRIPE_TEST_ONLY=true
+STRIPE_LIVE_PAYMENTS_ENABLED=false
+STRIPE_PAYMENTS_ENABLED=false
+STRIPE_TAX_ENABLED=false
+DEV_CHECKOUT_ENABLED=false
+# Reserved for a separately approved sales cutover. Do not register yet.
+# Return origin https://portal.vivadermaclinic.com
+# Signed webhook POST https://portal.vivadermaclinic.com/api/stripe/webhook
+# Events checkout.session.completed, checkout.session.expired,
+# checkout.session.async_payment_succeeded, checkout.session.async_payment_failed,
+# payment_intent.payment_failed, payment_intent.succeeded,
+# refund.created, refund.updated, refund.failed

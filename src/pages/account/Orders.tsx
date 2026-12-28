@@ -94,8 +94,8 @@ function Details({ id, back }: { id: string; back: string }) {
         <div>
           <section className={s.card}>
             <h2>{pickup ? 'Local pickup' : 'Shipping'}</h2>
-            {order.address && <OrderAddress address={order.address} />}
-            {pickup && order.pickupInstructions && <p>{order.pickupInstructions}</p>}
+            {!pickup && order.address && <OrderAddress address={order.address} />}
+            {pickup && <p>Pickup details will be provided directly by Viva Derma after your order is placed.</p>}
             {!pickup && order.carrier && <p>Carrier · {order.carrier}</p>}
             {!pickup && order.tracking && <p>Tracking number<br /><strong>{order.tracking}</strong></p>}
           </section>

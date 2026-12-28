@@ -3,7 +3,7 @@ import { ArrowLeft, ImageOff, Store, Truck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { OrderAddress, OrderAddressFields, addressFromForm } from '../components/OrderAddressFields'
+import { OrderAddressFields, addressFromForm } from '../components/OrderAddressFields'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../hooks/useCart'
 import { usePaymentActionScope } from '../hooks/usePaymentActionScope'
@@ -164,7 +164,7 @@ function CheckoutForm() {
             </label>}
           </fieldset>
           {selected === 'SHIPPING' && threshold != null && threshold > 0 && <p>Free shipping on orders of {money(threshold)} or more in eligible states.</p>}
-          {selected === 'PICKUP' && !result?.pickup && <p>Review your order to see the pickup address and instructions.</p>}
+          {selected === 'PICKUP' && !result?.pickup && <p>Pickup details will be provided directly by Viva Derma after your order is placed.</p>}
         </section>
         <section className={styles.panel} hidden={selected !== 'SHIPPING'}>
           <h2>Shipping Address</h2>
@@ -197,8 +197,16 @@ function CheckoutForm() {
         <p role="status">{review.isPending ? 'Checking prices, delivery and taxes…' : result?.reviewed ? 'Order reviewed. The server confirmed these totals.' : result ? 'Review complete. Your order has not been placed.' : 'Review your order to confirm delivery and taxes.'}</p>
         {(!options.data.stripe || (result && result.taxCents == null && result.shippingCents != null)) && <p className={styles.notice}>Online payment is currently unavailable. You haven’t been charged.</p>}
         {result && <>
-          {result.pickup && <div><h3>Pickup location</h3><OrderAddress address={result.pickup.address} /><p>{result.pickup.instructions}</p></div>}
+          {result.pickup && <div><h3>Local pickup</h3><p>{result.pickup.instructions}</p></div>}
           {result.blocked && <p role="alert">{result.blocked}</p>}
+          {result.reviewed && !result.blocked && <details>
+            <summary>Return &amp; Refund Policy</summary>
+            <p>Return unopened products, including sale items, within 14 days of delivery or pickup.
+              Opened cosmetics are eligible only if defective or where required by law.</p>
+            <p>Proof of purchase is required. Contact vivadermanyc@gmail.com for return instructions.
+              You pay return shipping unless the product is defective or we made an error.
+              Approved refunds go to the original payment method. No restocking fee applies.</p>
+          </details>}
           {result.reviewed && !result.blocked && result.totalCents != null && result.taxCents != null && (options.data.stripe || options.data.development) && <><label className={styles.check}>
             <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> I confirm the products and current total.
           </label><button type="button" disabled={!confirmed || waiting} onClick={async () => {

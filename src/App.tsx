@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { useHostedCare, usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
+import { useStoreAdmin, useHostedCare, usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from './context/ReleaseContext'
 import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { usePublicRelease } from './context/ReleaseContext'
@@ -89,6 +89,7 @@ const accessAndBookingRoutes = <>
 export function App() {
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const storeAdmin = useStoreAdmin()
   const shop = useShopPreview()
   const payments = usePaymentPreview()
   const hostedCare = useHostedCare()
@@ -131,10 +132,10 @@ export function App() {
         <Route index element={<Navigate replace to="/admin/appointments" />} />
         <Route path="settings/schedule" element={<Suspense fallback={<p role="status">Loading…</p>}><AdminClinicSchedule /></Suspense>} />
         {!payments && <Route path="settings" element={<Navigate replace to="/admin/settings/schedule" />} />}
-        {payments && <Route path="settings/shipping" element={<RouteContent><ShippingSettingsPage /></RouteContent>} />}
+        {(payments || storeAdmin) && <Route path="settings/shipping" element={<RouteContent><ShippingSettingsPage /></RouteContent>} />}
         {payments && <Route path="settings" element={<Navigate replace to="/admin/settings/shipping" />} />}
+        {(shop || storeAdmin) && <Route path="shop" element={<RouteContent><AdminShop /></RouteContent>} />}
         {shop && <>
-          <Route path="shop" element={<RouteContent><AdminShop /></RouteContent>} />
           <Route path="orders" element={<RouteContent><AdminOrders /></RouteContent>} />
         </>}
         {communications && <>

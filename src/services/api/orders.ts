@@ -16,7 +16,7 @@ type Line = { name: string; unitPriceCents: number; quantity: number; lineTotalC
 export type CheckoutReview = {
   items: (Line & { productId: string; available: boolean; priceChanged: boolean })[]
   subtotalCents: number; shippingCents: number | null; taxCents: number | null; totalCents: number | null
-  reviewed: string | null; blocked: string | null; pickup: { address: Address; instructions: string } | null
+  reviewed: string | null; blocked: string | null; pickup: { instructions: string } | null
 }
 export type SubmittedOrder = { id: string; number: string; status: OrderStatus; expiresAt: string; guestToken?: string }
 export type PaymentSummary = { amountCents: number; refundedCents: number; paidAt: string | null; state: 'CREATING' | 'OPEN' | 'PAID' | 'EXPIRED' | 'REVIEW' }

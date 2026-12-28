@@ -26,6 +26,10 @@ export const environment = result.data
 export const staffPortal = environment.STAFF_PORTAL_ONLY === 'true'
 export const hostedBooking = environment.PATIENT_BOOKING_ONLY === 'true'
 export const hostedCare = environment.CLIENT_SKINCARE_ENABLED === 'true'
+export const hostedStoreAdmin = environment.STORE_ADMIN_ENABLED === 'true'
+if (hostedStoreAdmin && (!hostedBooking || environment.PRODUCT_IMAGE_DIR !== '/var/data/vivaderma/products' ||
+    environment.RELEASE_7_LOCAL === 'true' || environment.RELEASE_8_LOCAL === 'true' ||
+    environment.STRIPE_TEST_ONLY !== 'true')) throw new Error('Invalid store management configuration')
 if (hostedCare && (!hostedBooking || environment.PATIENT_PHOTO_DIR !== '/var/data/vivaderma/photos' ||
     !['paused', 'integrity-v1'].includes(process.env.PRIVATE_PHOTO_WRITES ?? '') ||
     environment.SMS_PROVIDER !== 'disabled' || environment.SMS_ENABLED !== 'false' ||

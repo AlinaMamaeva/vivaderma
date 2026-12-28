@@ -9,7 +9,7 @@ SELECT
   NOT EXISTS (SELECT FROM pg_class c WHERE c.relnamespace='public'::regnamespace
     AND c.relkind IN ('r','p','v','m','f') AND c.relname NOT IN ('users','StaffAccess','auth_sessions','rate_limit_buckets','AccessEvent','account_actions',
       'patient_profiles','treatments','treatment_categories','clinic_schedules','appointments','admin_status_changes',
-      'account_email_intake','account_email_jobs','writing_usage')
+      'account_email_intake','account_email_jobs','writing_usage' /*store-admin-tables*/)
     AND (has_any_column_privilege(c.oid,'SELECT,INSERT,UPDATE,REFERENCES') OR has_table_privilege(c.oid,'DELETE,TRUNCATE,TRIGGER'))) AS no_other_table_access,
   NOT has_column_privilege('users','role','UPDATE') AND NOT has_table_privilege('users','INSERT,DELETE,TRUNCATE')
     AND NOT has_column_privilege('"StaffAccess"','role','UPDATE')

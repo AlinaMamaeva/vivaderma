@@ -9,6 +9,8 @@ const AssistantContext = createContext(false)
 export function useAssistantPreview() { return useContext(AssistantContext) }
 const PaymentContext = createContext(false)
 export function usePaymentPreview() { return useContext(PaymentContext) }
+const StoreAdminContext = createContext(false)
+export function useStoreAdmin() { return useContext(StoreAdminContext) }
 const ShopContext = createContext(false)
 export function useShopPreview() { return useContext(ShopContext) }
 const HostedCare = createContext(false)
@@ -38,8 +40,11 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const mode = useQuery({
     queryKey: ['site-mode'],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<{ publicOnly: boolean; clientSkincare?: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean; paymentPreview?: boolean; assistantPreview?: boolean; claudeScribe?: boolean }>('/site-mode', { signal })
+      const { data } = await apiClient.get<{ publicOnly: boolean; storeAdmin?: boolean; clientSkincare?: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean; paymentPreview?: boolean; assistantPreview?: boolean; claudeScribe?: boolean }>('/site-mode', { signal })
       if (typeof data?.publicOnly !== 'boolean') throw new Error('Invalid site mode.')
+      if (data.storeAdmin !== undefined && (data.storeAdmin !== true || data.bookingPreview !== true ||
+          data.staffOnly || data.publicOnly || data.shopPreview || data.paymentPreview || data.assistantPreview ||
+          data.claudeScribe || !!data.clinicalPreview !== !!data.clientSkincare)) throw new Error('Invalid store management mode.')
       if (data.assistantPreview !== undefined && (data.assistantPreview !== true || data.paymentPreview !== true)) throw new Error('Invalid site mode.')
       if (data.paymentPreview !== undefined && (data.paymentPreview !== true || data.shopPreview !== true)) throw new Error('Invalid site mode.')
       if (data.shopPreview !== undefined && (data.shopPreview !== true || data.messagingPreview !== true)) throw new Error('Invalid site mode.')
@@ -51,13 +56,13 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
         if (data.clinicalPreview !== true || data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
         if (data.clientSkincare) {
           if (!data.messagingPreview || data.shopPreview || data.claudeScribe) throw new Error('Invalid client portal.')
-          return 'care'
+          return data.storeAdmin ? 'care-store' : 'care'
         }
         return data.assistantPreview ? 'assistant' : data.paymentPreview ? 'payments' : data.shopPreview ? 'shop' : data.messagingPreview ? 'messaging' : data.photoPreview ? 'photos' : 'clinical'
       }
       if (data.bookingPreview !== undefined) {
         if (data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
-        return 'booking'
+        return data.storeAdmin ? 'booking-store' : 'booking'
       }
       return data.publicOnly ? 'public' : data.staffOnly === true ? 'staff' : data.claudeScribe === true ? 'claude' : 'full'
     },
@@ -78,15 +83,17 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
     return () => channel.close()
   }, [publicOnly])
   if (mode.isPending) return <main role="status">Loading website…</main>
+  const storeAdmin = mode.data === 'booking-store' || mode.data === 'care-store'
+  const care = mode.data === 'care' || mode.data === 'care-store'
   const assistant = mode.data === 'assistant'
   const payments = assistant || mode.data === 'payments'
   const shop = payments || mode.data === 'shop'
-  const messaging = mode.data === 'care' || shop || mode.data === 'messaging'
+  const messaging = care || shop || mode.data === 'messaging'
   const photos = messaging || mode.data === 'photos'
   const clinical = photos || mode.data === 'clinical'
-  return <HostedCare.Provider value={mode.data === 'care'}><ClaudeContext.Provider value={mode.data === 'claude'}><AssistantContext.Provider value={assistant}><PaymentContext.Provider value={payments}><ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
+  return <StoreAdminContext.Provider value={storeAdmin}><HostedCare.Provider value={care}><ClaudeContext.Provider value={mode.data === 'claude'}><AssistantContext.Provider value={assistant}><PaymentContext.Provider value={payments}><ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
     <ClinicalContext.Provider value={clinical}>
-    <BookingContext.Provider value={mode.data === 'booking' || clinical}>
+    <BookingContext.Provider value={mode.data === 'booking' || storeAdmin || clinical}>
     <StaffContext.Provider value={mode.data === 'staff'}><ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider></StaffContext.Provider>
-  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider></PaymentContext.Provider></AssistantContext.Provider></ClaudeContext.Provider></HostedCare.Provider>
+  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider></PaymentContext.Provider></AssistantContext.Provider></ClaudeContext.Provider></HostedCare.Provider></StoreAdminContext.Provider>
 }

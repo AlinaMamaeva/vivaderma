@@ -1,3 +1,4 @@
+import { customerDelivery, pickupAvailable, pickupNotice } from './store-delivery.js'
 import { enqueueSms } from './sms-queue.js'
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { prisma } from '../config/database.js'
@@ -58,7 +59,7 @@ async function quote(db: Prisma.TransactionClient, id: string | null, input: Che
   }))
   const subtotalCents = items.filter((item) => item.available).reduce((total, row) => total + row.lineTotalCents, 0)
   const shippingConfigured = input.method === 'PICKUP'
-    ? settings.pickupEnabled && settings.pickupAddress !== null
+    ? pickupAvailable(settings)
     : settings.shippingEnabled && settings.flatRateCents !== null && settings.regions.includes(input.address.state)
   const shippingCents = !shippingConfigured ? null : input.method === 'PICKUP'
     || (settings.freeThresholdCents !== null && subtotalCents >= settings.freeThresholdCents) ? 0 : settings.flatRateCents
@@ -83,7 +84,7 @@ export async function checkoutOptions() {
   const settings = await shippingSettings()
   const stripe = stripeConfiguration().enabled
   return {
-    shippingEnabled: settings.shippingEnabled, pickupEnabled: settings.pickupEnabled,
+    shippingEnabled: settings.shippingEnabled, pickupEnabled: pickupAvailable(settings),
     flatRateCents: settings.shippingEnabled ? settings.flatRateCents : null,
     freeThresholdCents: settings.shippingEnabled ? settings.freeThresholdCents : null,
     development: developmentCheckout() && !stripe, ...(stripe ? { stripe: true } : {}),
@@ -129,8 +130,8 @@ export async function reviewOrder(owner: CartOwner, input: CheckoutDraft) {
     return publicQuote(result)
   }, { isolationLevel: 'RepeatableRead' })
 }
-function publicQuote({ items, basis: _basis, ...rest }: Awaited<ReturnType<typeof quote>>) {
-  return { ...rest, items: items.map(({ sku: _sku, cartLineVersion: _version, taxCode: _taxCode, ...item }) => item) }
+function publicQuote({ items, pickup, basis: _basis, ...rest }: Awaited<ReturnType<typeof quote>>) {
+  return { ...rest, pickup: pickup ? { instructions: pickupNotice } : null, items: items.map(({ sku: _sku, cartLineVersion: _version, taxCode: _taxCode, ...item }) => item) }
 }
 function missingOrder() {
   return new HttpError(404, 'ORDER_NOT_FOUND', 'Order not found.')
@@ -365,7 +366,7 @@ export async function customerOrder(id: string, userId: string) {
     address: { select: { street: true, apartment: true, city: true, state: true, zip: true } },
   } })
   if (!result) throw missingOrder()
-  return result
+  return customerDelivery(result)
 }
 export async function guestOrder(id: string, token: string) {
   const result = await prisma.order.findFirst({ where: guestOrderAccessFilter(id, token), select: summaryFields })

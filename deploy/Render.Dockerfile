@@ -29,7 +29,7 @@ WORKDIR /srv/portal
 COPY --from=build /release/api/ ./
 COPY --from=build /release/web/index.html /release/web/favicon.ico ./dist/
 COPY --from=build /release/web/assets ./dist/assets
-COPY deploy/care-audit.sql deploy/booking-audit.sql deploy/staff-audit.sql deploy/start-portal.mjs ./
+COPY deploy/store-admin-audit.sql deploy/care-audit.sql deploy/booking-audit.sql deploy/staff-audit.sql deploy/start-portal.mjs ./
 ENV NODE_ENV=production STAFF_PORTAL_ONLY=true PUBLIC_RELEASE_ONLY=false PRIVATE_PHOTO_WRITES=paused AUTH_COOKIE_SECURE=true BACKEND_HOST=0.0.0.0
 RUN chmod -R a+rX /srv/portal
 USER node

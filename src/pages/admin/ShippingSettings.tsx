@@ -126,12 +126,12 @@ function ShippingEditor({ settings }: { settings: Settings }) {
         <header><Store size={23} /><h2>Local Pickup</h2>
           <input type="checkbox" role="switch" aria-label="Enable local pickup" checked={pickup} onChange={event => setPickup(event.target.checked)} />
         </header>
-        <p>{pickup ? 'Customers see this location when they review a pickup order.' : 'Pickup is off. Your saved address will be kept.'}</p>
+        <p>{pickup ? 'Enter the private pickup address for tax calculation. Customers will not see this address.' : 'Pickup is off. Your saved address will be kept.'}</p>
         <fieldset className={ui.fields} disabled={!pickup} hidden={!pickup}>
           <OrderAddressFields initial={settings.pickupAddress} />
         </fieldset>
-        <label>Pickup instructions<textarea name="instructions" rows={4} maxLength={500} defaultValue={settings.pickupInstructions}
-          placeholder="Where to check in, pickup hours or what to bring" /></label>
+        <label>Private pickup notes<textarea name="instructions" rows={4} maxLength={500} defaultValue={settings.pickupInstructions}
+          placeholder="Internal notes only. Contact customers directly to arrange pickup." /></label>
       </section>
     </fieldset>
     <footer>

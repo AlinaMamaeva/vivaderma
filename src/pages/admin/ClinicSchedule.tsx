@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { CalendarDays, Clock3, Plus, Save, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { changeClinicSchedule, getClinicSchedule, type ClinicSchedule, type Interval, type ScheduleDraft, type ScheduleException } from '../../services/api/clinicManagement'
-import { useBookingPreview } from '../../context/ReleaseContext'
+import { useBookingPreview, useStoreAdmin } from '../../context/ReleaseContext'
 import { SettingsNavigation } from './ShippingSettings'
 import { AdminFeedback, displayTime, UpdateFeedback } from './AdminUi'
 import styles from './AdminPages.module.scss'
@@ -146,11 +146,12 @@ function ScheduleEditor({ initial }: { initial: ClinicSchedule }) {
 }
 
 export function AdminClinicSchedule() {
+  const storeAdmin = useStoreAdmin()
   const booking = useBookingPreview()
   const schedule = useQuery({ queryKey: scheduleKey, queryFn: ({ signal }) => getClinicSchedule(signal) })
   return <>
     <h1 className={styles.heading}>Settings</h1>
-    {!booking && <div className={styles.card}><SettingsNavigation /></div>}
+    {(!booking || storeAdmin) && <div className={styles.card}><SettingsNavigation /></div>}
     <AdminFeedback loading={schedule.isPending} error={schedule.error} retry={() => void schedule.refetch()} />
     {schedule.data && <ScheduleEditor initial={schedule.data} />}
   </>

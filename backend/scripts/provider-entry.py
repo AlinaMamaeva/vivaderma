@@ -9,6 +9,8 @@ import tempfile
 import warnings
 
 groups = {
+    "stripe-readiness": {"STRIPE_READ_ONLY_KEY": "rk_live_"},
+    "stripe-live": {"STRIPE_SECRET_KEY": "sk_live_", "STRIPE_WEBHOOK_SECRET": "whsec_"},
     "stripe": {"STRIPE_SECRET_KEY": "sk_test_", "STRIPE_WEBHOOK_SECRET": "whsec_"},
     "voice": {"OPENAI_API_KEY": "sk-", "OPENAI_PROJECT_ID": "proj_"},
     "claude": {"ANTHROPIC_API_KEY": ("sk-ant-api", "sk-ant-usr-")},
@@ -23,6 +25,7 @@ def capture(group, home, prompt):
     for field, prefix in groups[group].items():
         value = prompt(field + " (hidden) ")
         if (not value.startswith(prefix) or not re.fullmatch(r"[A-Za-z0-9_.-]{10,512}", value)
+                or (group in ("stripe-live", "stripe-readiness") and not re.fullmatch(prefix + r"[A-Za-z0-9_]+", value))
                 or (group == "claude" and value in prefix)):
             raise ValueError("Invalid format")
         entries.append(field + "=" + value + "\n")

@@ -210,7 +210,7 @@ test('checkout, order ownership, reservations, shipping and fulfillment', async 
     const [quoteA, quoteB] = await Promise.all([review(a, pickup), review(b, pickupB)])
     assert.equal(quoteA.shippingCents, 0)
     assert.equal(quoteA.taxCents, 75)
-    assert.equal(quoteA.pickup.address.street, pickupAddress.street)
+    assert.deepEqual(quoteA.pickup, { instructions: 'Pickup details will be provided directly by Viva Derma after your order is placed.' })
     const concurrent = await Promise.all([request(createPath, submit(a, pickup, quoteA.reviewed)), request(createPath, submit(b, pickupB, quoteB.reviewed))])
     assert.deepEqual(concurrent.map(({ status }) => status).sort(), [201, 409])
     const index = concurrent.findIndex(({ status }) => status === 201)

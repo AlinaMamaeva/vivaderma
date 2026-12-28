@@ -1,5 +1,6 @@
 import { prisma } from '../config/database.js'
-import { environment } from '../config/environment.js'
+import { storeDefaults } from './store-delivery.js'
+import { environment, hostedStoreAdmin } from '../config/environment.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { shippingDraft, type ShippingDraft } from '../schemas/orders.js'
 
@@ -16,7 +17,7 @@ export function taxFor(subtotal: number, shipping: number) {
 
 export async function shippingSettings(db: Prisma.TransactionClient = prisma): Promise<ShippingDraft> {
   const settings = await db.shippingSettings.findUnique({ where: { id: settingsId }, omit: { id: true } })
-  return settings ? shippingDraft.parse(settings) : {
+  return settings ? shippingDraft.parse(settings) : hostedStoreAdmin ? storeDefaults() : {
     shippingEnabled: false, pickupEnabled: false, flatRateCents: null, freeThresholdCents: null,
     regions: [], pickupAddress: null, pickupInstructions: '',
   }
