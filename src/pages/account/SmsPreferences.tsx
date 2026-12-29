@@ -143,8 +143,10 @@ function PreferenceForm({ userId, data }: { userId: string; data: SmsPreference 
         <div className={styles.consent}>
           {!consentOnFile && <input id={formId + '-opt-in'} form={formId} type="checkbox" checked={consent} disabled={!canConsent || mutation.isPending}
             onChange={(event) => setConsent(event.target.checked)} />}
-          <label htmlFor={consentOnFile ? undefined : formId + '-opt-in'}>I agree to receive transactional text messages at this number. Message frequency varies. Message and data rates may apply. Reply <strong>STOP</strong> to opt out or <strong>HELP</strong> for help.</label>
+          <label htmlFor={consentOnFile ? undefined : formId + '-opt-in'}>I agree to receive recurring automated transactional text messages from Viva Derma at this number for the updates I select. Message frequency varies. Message and data rates may apply. Reply <strong>STOP</strong> to opt out or <strong>HELP</strong> for help.</label>
         </div>
+        <p>Consent is optional and is not required to create an account, book an appointment or make a purchase. Mobile opt-in data and consent will not be shared with third parties for their marketing or promotional purposes.</p>
+        <p><a href="https://vivadermaclinic.com/privacy-policy">Privacy Policy</a> · <a href="https://vivadermaclinic.com/terms-and-conditions">Terms and Conditions</a></p>
         {data.optedIn && <button type="button" className={styles.secondary} disabled={mutation.isPending}
           onClick={() => mutation.mutate('withdraw')}>Withdraw SMS consent</button>}
       </section>
