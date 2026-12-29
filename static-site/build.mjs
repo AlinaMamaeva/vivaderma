@@ -53,6 +53,9 @@ try {
     await mkdir(root+'/'+route,{recursive:true})
     await writeFile(root+'/'+route+'/index.html',html,{flag:'wx'})
   }
+  await mkdir(root+'/sms-opt-in')
+  await cp('static-site/sms-opt-in.html',root+'/sms-opt-in/index.html')
+  await cp('static-site/sms-opt-in.css',root+'/sms-opt-in/proof.css')
   await writeFile(root+'/404.html',html)
   await mkdir(root+'/media')
   for(const [path,bytes] of files) await writeFile(root+path,bytes)
