@@ -35,7 +35,7 @@ export function Treatments({ program }: { program: 'all' | 'acne' }) {
                 </div>
                 {summary && <p>{summary}</p>}
                 {(details || (!publicOnly && (preparation || aftercare))) && <details className={styles.details}>
-                  <summary>Read more</summary>
+                  <summary aria-label={`Read more about ${name}`}>Read more</summary>
                   {details && <p>{details}</p>}
                   {!publicOnly && preparation && <p><strong>Preparation</strong><br />{preparation}</p>}
                   {!publicOnly && aftercare && <p><strong>Aftercare</strong><br />{aftercare}</p>}

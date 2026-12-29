@@ -98,3 +98,6 @@ temp/
 .Spotlight-V100/
 .Trashes/
 Thumbs.db
+
+# Generated public static build
+/site/

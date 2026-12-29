@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { clinicContact, clinicFooterDetails } from '../clinicContact'
@@ -75,6 +76,9 @@ function FooterNavigation({ title, links }: { title: string; links: { to: string
 }
 
 export function Footer() {
+  // Keep pre-rendered HTML reproducible across calendar years for the deployment pin.
+  const [year, setYear] = useState<number | null>(null)
+  useEffect(() => setYear(new Date().getFullYear()), [])
   const publicOnly = usePublicRelease()
   const previewPolicies = !publicOnly && policyPreviewEnabled
   const { data: hours } = useQuery({
@@ -105,7 +109,7 @@ export function Footer() {
         {publicOnly ? <FooterNavigation title="Website" links={[{ to: '/contact', label: 'Contact' }, { to: '/website-information', label: 'Website information' }]} /> : <FooterNavigation title="Account" links={account} />}
       </div>
       <div className={styles.bottom}>
-        <small>© {new Date().getFullYear()} Viva Derma</small>
+        <small>© {year} Viva Derma</small>
         {previewPolicies ? <nav aria-label="Policy drafts">
           <ul className={styles.inlineLinks}>
             {policyLinks.map(({ to, label }) => <li key={to}><Link to={to}>{label} (draft)</Link></li>)}
