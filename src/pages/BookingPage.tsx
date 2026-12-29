@@ -178,7 +178,7 @@ export function BookingPage() {
             </section>
 
             <section className={styles.card} aria-labelledby="patient-heading">
-              <h2 id="patient-heading">Patient information</h2>
+              <h2 id="patient-heading">Client information</h2>
               <fieldset className={styles.fields} disabled={booking.isPending}>
                 <label>Full name<input name="name" autoComplete="name" pattern=".*\S.*" maxLength={120} required /></label>
                 <label>Email<input type="email" name="email" autoComplete="email" maxLength={254} required /></label>

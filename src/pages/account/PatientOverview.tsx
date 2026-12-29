@@ -19,11 +19,11 @@ const bookingShortcuts = [
 ]
 
 const shortcuts = [
-  { label: 'My Skincare Routine', path: 'skincare-routine', icon: Sparkles, description: 'See your personalized skincare plan.' },
+  { label: 'My Skincare Plan', path: 'skincare-routine', icon: Sparkles, description: 'See your personalized skincare plan.' },
   { label: 'Daily Skincare Tracker', path: 'daily-routine', icon: CalendarCheck, description: 'Keep track of your daily routine.' },
   { label: 'My Skin Journey', path: 'photos', icon: Image, description: 'Revisit your private progress photos.' },
   { label: 'Messages', path: 'messages', icon: Mail, description: 'Connect with your care team.' },
-  { label: 'Treatment History', path: 'treatment-history', icon: ClipboardList, description: 'Review your past treatments and visits.' },
+  { label: 'Skincare History', path: 'treatment-history', icon: ClipboardList, description: 'Review your past treatments and visits.' },
   { label: 'My Orders', path: 'orders', icon: Package, description: 'See your orders and their status.' },
 ]
 

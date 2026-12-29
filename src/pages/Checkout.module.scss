@@ -65,3 +65,12 @@
   .fields { grid-template-columns: minmax(0, 1fr); }
   .checkout .lines li { grid-template-columns: 3rem 1fr auto; gap: .6rem; }
 }
+
+.summaryLink { display: none; }
+.checkout .lines li { grid-template-columns: 3.8rem minmax(0, 1fr) auto; }
+.checkout .lines li > strong, .totals dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checkout .thumb img { object-fit: contain; }
+.checkout h2 { scroll-margin-top: 8rem; }
+@media (max-width: 56rem) {
+  .summaryLink { display: flex; align-items: center; min-height: var(--touch); }
+}

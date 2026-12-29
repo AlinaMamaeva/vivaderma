@@ -2,8 +2,8 @@
 
 .page {
   --appointment-card: #fff;
-  --appointment-accent: #5e5548;
-  --appointment-border: #e7e4df;
+  --appointment-accent: var(--brand);
+  --appointment-border: var(--line);
   --appointment-muted: #70675d;
   color: #49443d;
 }

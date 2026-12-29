@@ -11,3 +11,74 @@
 body {
   margin: 0;
 }
+
+:root {
+  --brand: #5e5548;
+  --ink: #49443d;
+  --muted: #695f55;
+  --neutral: #d5d5d1;
+  --line: #e7e4df;
+  --paper: #faf8f5;
+  --danger: #86362d;
+  --positive: #36513b;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --control-radius: .625rem;
+  --card-radius: .875rem;
+  --touch: 2.75rem;
+}
+
+// Low specificity keeps specialized controls and intentionally styled links intact.
+:where(main, dialog) {
+  color: var(--ink);
+  min-width: 0;
+  :where(a:link, a:visited) { color: var(--brand); text-underline-offset: .2em; }
+  :where(a:hover, a:active) { color: var(--ink); }
+  :where(input, textarea, select) { accent-color: var(--brand); font: inherit; max-width: 100%; }
+  :where(input:not([type=checkbox], [type=radio], [type=hidden], [type=range], [type=file]), select) {
+    min-height: var(--touch);
+    border-radius: var(--control-radius);
+    border: 1px solid var(--neutral);
+    padding: var(--space-2) var(--space-3);
+    color: var(--ink);
+    background: white;
+  }
+  :is(input, textarea, select):is([aria-invalid=true], :user-invalid) {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 1px var(--danger);
+  }
+  :where(button:enabled, summary) { cursor: pointer; }
+  :where(button:disabled) { cursor: not-allowed; opacity: .6; }
+  :where(thead th) { text-align: start; color: var(--brand); font-weight: 600; }
+  :where(td, th) { padding: var(--space-3) var(--space-4); vertical-align: middle; }
+  :where([role=alert]) { color: var(--danger); overflow-wrap: anywhere; }
+  :where([role=status]) { line-height: 1.5; }
+  [role=alert] button:not([class]) {
+    min-height: var(--touch);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid currentColor;
+    border-radius: var(--control-radius);
+    background: white;
+    color: var(--brand);
+    font: inherit;
+    font-weight: 600;
+    &:enabled:hover { background: var(--paper); }
+  }
+}
+
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+:where(dialog) {
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  box-shadow: 0 12px 40px rgb(48 39 29 / 12%);
+  :where(button) { min-height: var(--touch); }
+}

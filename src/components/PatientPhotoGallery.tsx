@@ -91,8 +91,8 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
   </div>
 
   return <div className={history.stack}>
-    <section className={`${history.formCard} ${history.visitForm}`} aria-label="Photo filters">
-      <h3 className={history.formHeading}><SlidersHorizontal size={18} aria-hidden="true" />Filter Photos</h3>
+    <details className={styles.filterPanel}>
+      <summary><SlidersHorizontal size={18} aria-hidden="true" />Filter Photos{(angle || from || to) && " · Applied"}</summary>
       <div className={styles.filters}>
         <label>Angle<select value={angle} onChange={(event) => setAngle(event.target.value as PhotoAngle | '')}>
           <option value="">All angles</option>
@@ -103,7 +103,7 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
         <button className={actions.secondary} type="button" disabled={!angle && !from && !to}
           onClick={() => { setAngle(''); setFrom(''); setTo('') }}>Reset Filters</button>
       </div>
-    </section>
+    </details>
     <div className={styles.compareBar}>
       <div><strong aria-live="polite">{choices.length} of 2 photos selected</strong>
         <p className={history.muted}>Choose two photos to view them together.</p></div>
@@ -114,7 +114,7 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
       </div>
     </div>
     {filtered.length === 0 && <div className={history.empty}><h3>No matching photos</h3><p>Try a different angle or date range.</p></div>}
-    <ol className={`${styles.grid}${patientId ? ` ${styles.adminGrid}` : ''}`} aria-label="Skin progress photos, newest first">
+    <ol className={`${styles.grid} ${styles.timeline}${patientId ? ` ${styles.adminGrid}` : ''}`} aria-label="Skin progress photos, newest first">
       {filtered.map((photo) => {
         const chosen = choices.some(({ id }) => id === photo.id)
         return <li key={photo.id} className={styles.tile} data-selected={chosen}>
@@ -127,17 +127,22 @@ export function PatientPhotoGallery({ photos, patientId, publish, publishing, in
               {patientId && <span className={styles.badge} data-label={photo.source}>{photo.source === 'PATIENT' ? 'Client Submitted' : 'Clinic Photo'}</span>}
             </div>
             <h3><CalendarDays size={16} aria-hidden="true" /><time dateTime={photo.photoDate}>{clinicalDate(photo.photoDate)}</time></h3>
-            <p className={styles.angle}><ScanLine size={16} aria-hidden="true" />{photoAngles[photo.angle]}</p>
-            {photo.visitDate && <p className={history.muted}>Visit <time dateTime={photo.visitDate}>{clinicalDate(photo.visitDate)}</time></p>}
-            {photo.description && <p className={styles.description}>{photo.description}</p>}
+            <div className={styles.photoInfo}>
+              <p className={styles.angle}><ScanLine size={16} aria-hidden="true" />{photoAngles[photo.angle]}</p>
+              {(photo.visitDate || photo.description) && <details className={styles.notes}>
+                <summary>Details</summary>
+                {photo.visitDate && <p className={history.muted}>Visit <time dateTime={photo.visitDate}>{clinicalDate(photo.visitDate)}</time></p>}
+                {photo.description && <p className={styles.description}>{photo.description}</p>}
+              </details>}
+            </div>
             <div className={styles.cardActions}>
               <label className={styles.compareField}>
                 <input type="checkbox" checked={chosen} disabled={choices.length >= 2 && !chosen}
                   aria-label={`Select for comparison: ${photoLabel(photo)}`} onChange={() => togglePhoto(photo.id)} />
-                Select for comparison
+                Compare
               </label>
-              {publish && photo.status === 'DRAFT' && <button className={`${actions.secondary} ${styles.publishButton}`} type="button" disabled={publishing}
-                onClick={() => publish(photo)}>Publish Photo</button>}
+              {publish && photo.status === 'DRAFT' && <button className={actions.secondary} aria-label="Publish photo" type="button" disabled={publishing}
+                onClick={() => publish(photo)}>Publish</button>}
             </div>
           </div>
         </li>

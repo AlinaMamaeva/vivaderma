@@ -62,8 +62,8 @@
 }
 
 .stepEditor > summary {
-  --appointment-accent: #5e5548;
-  --appointment-border: #e7e4df;
+  --appointment-accent: var(--brand);
+  --appointment-border: var(--line);
   width: fit-content;
 }
 

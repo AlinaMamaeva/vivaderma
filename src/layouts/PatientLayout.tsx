@@ -7,8 +7,8 @@ const groups = [
   ] },
   { label: 'My Care', items: [
     { label: 'My Appointments', to: '/account/appointments', icon: Calendar, ready: true },
-    { label: 'Treatment History', to: '/account/treatment-history', icon: ClipboardList, ready: true },
-    { label: 'My Skincare Routine', to: '/account/skincare-routine', icon: Sparkles, ready: true },
+    { label: 'Skincare History', to: '/account/treatment-history', icon: ClipboardList, ready: true },
+    { label: 'My Skincare Plan', to: '/account/skincare-routine', icon: Sparkles, ready: true },
     { label: 'Daily Skincare Tracker', to: '/account/daily-routine', icon: CalendarCheck, ready: true },
     { label: 'Before / After', to: '/account/photos', icon: Image, ready: true },
   ] },

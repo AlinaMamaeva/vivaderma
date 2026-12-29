@@ -25,7 +25,7 @@ const PatientRoutineProgress = lazy(() => import('./PatientRoutineProgress').the
 const sections = [
   { path: '', label: 'Overview' },
   { path: 'appointments', label: 'Appointments' },
-  { path: 'treatment-history', label: 'Treatment History' },
+  { path: 'treatment-history', label: 'Skincare History' },
   { path: 'skincare-plan', label: 'Skincare Plans' },
   { path: 'photos', label: 'Before / After' },
   { path: 'routine-progress', label: 'Routine Progress' },
@@ -166,6 +166,7 @@ export function AdminPatientDetails() {
   const photos = usePhotoPreview()
   const available = sections.filter(item => (owner || item.path !== 'account-linking') &&
     (!clinical || ((communications || item.path !== 'messages') && (photos || item.path !== 'photos'))))
+  const navigateSection = useNavigate()
   const { id = '', section = '' } = useParams()
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()
@@ -209,6 +210,11 @@ export function AdminPatientDetails() {
         {owner && <button type="button" className={shared.secondary} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" /> Edit Profile</button>}
       </header>
       <section className={`${shared.card} ${workspace.detailBody}`}>
+        <label className={workspace.sectionPicker}>Section
+          <select value={section} onChange={({ target }) => navigateSection(target.value ? `${base}/${target.value}` : base)}>
+            {available.map(({ label, path }) => <option key={path} value={path}>{label}</option>)}
+          </select>
+        </label>
         <nav className={`${workspace.profileTabs} ${shared.tabs}`} aria-label="Client sections">
           {available.map(({ label, path }) => <NavLink key={label} to={path ? `${base}/${path}` : base} end>{label}</NavLink>)}
         </nav>

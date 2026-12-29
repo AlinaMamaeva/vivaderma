@@ -1,3 +1,4 @@
+import { ShopPagination } from '../../components/ShopPagination'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { authErrorMessage } from '../../services/api/auth'
 import styles from './AdminPages.module.scss'
@@ -11,14 +12,13 @@ export function AdminFeedback({ loading, error, retry }: { loading: boolean; err
 }
 
 export function Pagination({ page, total, onPage }: { page: number; total: number; onPage: (page: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / rowsPerPage))
-  return (
-    <nav aria-label="Pagination" className={styles.pagination}>
-      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
-      <span>Page {page} of {pages} · {total} {total === 1 ? 'record' : 'records'}</span>
-      <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
-    </nav>
-  )
+  if (total <= rowsPerPage && page === 1) return null
+  return <div className={styles.pagination}>
+    <span role="status">{(page - 1) * rowsPerPage < total
+      ? `Showing ${(page - 1) * rowsPerPage + 1}–${Math.min(page * rowsPerPage, total)} of ${total}`
+      : 'No records on this page'}</span>
+    <ShopPagination label="Record pages" page={page} pageSize={rowsPerPage} total={total} onPage={onPage} />
+  </div>
 }
 
 export function statusLabel(status: string) {

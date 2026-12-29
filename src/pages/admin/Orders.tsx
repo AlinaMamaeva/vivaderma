@@ -1,8 +1,9 @@
+import { ShopPagination } from '../../components/ShopPagination'
 import { retryQuery } from '../../services/api/client'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Package, Search, ShoppingBag, Truck } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, ChevronRight, Clock3, Package, Search, ShoppingBag, Truck } from 'lucide-react'
 import { adminOrdersKey, getAdminOrder, getAdminOrders, orderStatuses, paymentStatuses } from '../../services/api/orders'
 import { AdminFeedback, displayReceived, statusLabel } from './AdminUi'
 import { Badge, money, OrderDetails } from './OrderDetails'
@@ -118,11 +119,7 @@ export function AdminOrders() {
                 <td><button aria-label={`View Details for ${row.number}`} onClick={() => setParams({ order: row.id })}>View Details<ChevronRight size={15} /></button></td>
               </tr>)}</tbody>
             </table>
-            {pages > 1 && <nav className={ui.pager} aria-label="Order pages">
-              <button disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={16} />Previous</button>
-              <span>Page {page} of {pages}</span>
-              <button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next<ChevronRight size={16} /></button>
-            </nav>}
+            {pages > 1 && <ShopPagination label="Order pages" page={page} pageSize={limit} total={data.total} onPage={setPage} />}
           </>}
         </>}
       </>}

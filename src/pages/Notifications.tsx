@@ -1,3 +1,4 @@
+import { ShopPagination } from '../components/ShopPagination'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
@@ -14,7 +15,7 @@ import styles from './Notifications.module.scss'
 type NotificationPresentation = { icon: LucideIcon; title?: string; description: string }
 const presentations: Record<string, NotificationPresentation> = {
   PATIENT_MESSAGE: { icon: MessageCircle, title: 'New Private Message', description: 'Open Messages to read it securely.' },
-  VISIT_PUBLISHED: { icon: ClipboardList, title: 'Treatment History Updated', description: 'A visit record is available in your portal.' },
+  VISIT_PUBLISHED: { icon: ClipboardList, title: 'Skincare History Updated', description: 'A visit record is available in your portal.' },
   SKINCARE_PLAN_PUBLISHED: { icon: Sparkles, title: 'Skincare Plan Updated', description: 'Your clinic has shared a skincare plan.' },
   PRIVATE_PHOTO_PUBLISHED: { icon: Images, title: 'New Progress Photo', description: 'View the photo in your private progress timeline.' },
   PATIENT_PHOTO_SUBMITTED: { icon: UploadCloud, title: 'Patient Photo Submitted', description: 'A submission is ready for private review.' },
@@ -146,11 +147,7 @@ function NotificationList({ userId }: { userId: string }) {
       {query.data.items.map((item) => <NotificationCard key={item.id} item={item} busy={update.isPending}
         mark={() => void mark(item.id)} open={(event) => open(event, item)} />)}
     </ul>}
-    {pages > 1 && <nav className={styles.pagination} aria-label="Notification pages">
-      <button className={actions.secondary} type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-      <span>Page {page} of {pages}</span>
-      <button className={actions.secondary} type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
-    </nav>}
+    {pages > 1 && <ShopPagination label="Notification pages" page={page} pageSize={rowsPerPage} total={total ?? 0} onPage={setPage} />}
   </section>
 }
 

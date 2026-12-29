@@ -3,7 +3,7 @@
 .page {
   padding: clamp(2rem, 6vw, 5rem) clamp(0.75rem, 4vw, 3rem);
   background: #f3f2ef;
-  color: #49443d;
+  color: var(--ink);
 }
 
 .container {
@@ -59,7 +59,7 @@
     min-width: 0;
     padding: 0.7rem 0.75rem;
     border: 1px solid #c9beb2;
-    border-radius: 0.35rem;
+    border-radius: var(--control-radius);
     background: #fff;
     color: inherit;
     font: inherit;
@@ -99,19 +99,22 @@
 }
 
 .slot {
+  min-height: var(--touch);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.55rem 0.65rem;
   border: 1px solid #d5cec3;
-  border-radius: 0.35rem;
+  border-radius: var(--control-radius);
   cursor: pointer;
   font-size: 0.875rem;
 
-  input { accent-color: #5e5548; }
+  input { accent-color: var(--brand); }
+
+  &:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
 
   &:has(:checked) {
-    border-color: #5e5548;
+    border-color: var(--brand);
     background: #ece8e2;
   }
 
@@ -140,28 +143,29 @@
 
 .notice,
 .status {
-  color: #5e5548;
+  color: var(--brand);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
 .status { margin-bottom: 0; }
 .status:empty { margin-top: 0; }
-.status[data-kind='error'] { color: #8b2e27; }
+.status[data-kind='error'] { color: var(--danger); }
 
 .submit {
+  min-height: var(--touch);
   width: 100%;
   padding: 0.75rem 1rem;
   border: 0;
   border-radius: 999px;
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
   font: inherit;
   cursor: pointer;
 
   &:hover,
   &:focus-visible {
-    background: #49443d;
+    background: var(--ink);
   }
 
   &:disabled {

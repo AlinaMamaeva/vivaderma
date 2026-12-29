@@ -73,8 +73,8 @@
 }
 
 .visitActions button, .formActions button, .previewActions button, .empty button, .header button, .formCard button {
-  --appointment-accent: #5e5548;
-  --appointment-border: #e7e4df;
+  --appointment-accent: var(--brand);
+  --appointment-border: var(--line);
 }
 
 .previewActions small, .muted { color: #5e5548; font-size: 0.875rem; line-height: 1.5; }

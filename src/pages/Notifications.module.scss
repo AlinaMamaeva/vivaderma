@@ -1,13 +1,13 @@
 .page {
-  --appointment-accent: #5e5548;
-  --appointment-border: #ded6cb;
+  --appointment-accent: var(--brand);
+  --appointment-border: var(--line);
   display: grid;
   gap: 1rem;
   max-width: 65rem;
   min-width: 0;
 }
 
-.toolbar, .pagination, .feedback {
+.toolbar, .feedback {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -131,7 +131,6 @@
 }
 
 .chevron { color: #776653; }
-.pagination { justify-content: flex-end; }
 .feedback, .error { padding: 0.85rem 1rem; border: 1px solid #e7e4df; border-radius: 0.65rem; background: #fff; }
 .error { margin: 0; color: #8b2e27; background: #fff3ee; }
 

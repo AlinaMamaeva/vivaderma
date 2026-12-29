@@ -266,7 +266,7 @@
   gap: 0.65rem;
   margin-bottom: 0.65rem;
   h2 { font-size: clamp(1.25rem, 3vw, 1.65rem); margin: 0; overflow-wrap: anywhere; }
-  button { display: grid; flex: 0 0 2.65rem; place-items: center; min-height: 2.65rem; padding: 0; border-radius: 50%; }
+  button { display: grid; flex: 0 0 2.65rem; place-items: center; min-height: var(--touch); padding: 0; border-radius: 50%; }
 }
 
 .productSections {
@@ -307,7 +307,7 @@
 .cardAction {
   padding: 0 clamp(0.7rem, 2vw, 1.05rem) clamp(0.7rem, 2vw, 1.05rem);
 
-  > div > button { width: 100%; min-height: 2.65rem; border-radius: 0.45rem; font-size: 0.9rem; font-weight: 650; }
+  > div > button { width: 100%; min-height: var(--touch); border-radius: 0.45rem; font-size: 0.9rem; font-weight: 650; }
   p { margin: 0.55rem 0 0; font-size: 0.85rem; line-height: 1.4; }
 }
 
@@ -363,8 +363,8 @@
   button {
     display: grid;
     place-items: center;
-    width: 2.75rem;
-    min-height: 2.75rem;
+    width: var(--touch);
+    min-height: var(--touch);
     border: 0;
     border-radius: 0.5rem;
     color: #5e5548;
@@ -374,3 +374,6 @@
   }
   output { min-width: 2.15rem; text-align: center; font-variant-numeric: tabular-nums; }
 }
+
+.cardBody h3 { min-height: 2lh; overflow-wrap: anywhere; }
+.price { font-variant-numeric: tabular-nums; }

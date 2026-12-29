@@ -166,3 +166,20 @@
 @media (prefers-reduced-motion: reduce) {
   .shortcuts a { transition: none; }
 }
+
+@media (max-width: 29rem) {
+  .overview { gap: var(--space-4); }
+  .shortcuts {
+    gap: var(--space-2);
+    a {
+      padding: var(--space-3);
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: var(--space-3);
+      row-gap: var(--space-1);
+      strong { grid-column: 2; grid-row: 1; margin: 0; }
+    }
+    .description, .detail { grid-column: 2 / -1; }
+    .arrow { grid-column: 3; grid-row: 1; }
+  }
+}

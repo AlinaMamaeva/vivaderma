@@ -74,7 +74,7 @@ export function TreatmentHistory() {
 
   return <div className={`${history.stack} ${styles.page}`}>
     <header className={history.header}>
-      <div><h1>Treatment History</h1><p>Review your past visits and the recommendations your care team has shared.</p></div>
+      <div><h1>Skincare History</h1><p>Review your past visits and the recommendations your care team has shared.</p></div>
       <Link to="/book-appointment" className={actions.primary}><CalendarDays size={18} aria-hidden="true" /> Book an Appointment</Link>
     </header>
     {record && <Link className={actions.secondary} to={visitsPath}><ArrowLeft size={17} aria-hidden="true" /> All Published Visits</Link>}
@@ -170,7 +170,7 @@ export function MySkincareRoutine() {
 
   return <div className={`${history.stack} ${styles.page}`}>
     <header className={history.header}>
-      <div><h1>My Skincare Routine</h1><p>Follow your clinic’s morning and evening routines and revisit previously shared plans.</p></div>
+      <div><h1>My Skincare Plan</h1><p>Follow your clinic’s morning and evening routines and revisit previously shared plans.</p></div>
       <Link to="/account/daily-routine" className={actions.primary}><CalendarCheck size={18} aria-hidden="true" /> Open Daily Skincare Tracker</Link>
     </header>
     {(record || previous.length > 0) && <nav className={history.visitActions} aria-label="Care plan navigation">

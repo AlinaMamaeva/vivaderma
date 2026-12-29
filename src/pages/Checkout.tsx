@@ -123,7 +123,7 @@ function CheckoutForm() {
       </details>}
       {user?.role === 'PATIENT' && <Link to="/account/orders">My Orders</Link>}
     </section> : pendingPayment.isSuccess && !pending && !cart.isError && !failed && options.isSuccess && options.data && !!cart.data?.items.length && !!(options.data.pickupEnabled || options.data.shippingEnabled) && <div className={styles.layout}>
-      <form className={styles.stack} onChange={resetReview} onInvalid={event => {
+      <form id="checkout-details" className={styles.stack} onChange={resetReview} onInvalid={event => {
         const field = event.target as HTMLInputElement
         setValidation(current => current || (field.labels?.[0]?.firstChild?.textContent ?? 'Field') + ' — ' + field.validationMessage)
       }} onSubmit={(event) => {
@@ -144,6 +144,8 @@ function CheckoutForm() {
         inFlight.current = true
         review.mutate(input, { onSettled: () => { inFlight.current = false } })
       }}>
+        {!options.data.stripe && <p className={styles.notice}>Online payment is currently unavailable. You haven’t been charged.</p>}
+        <a className={styles.summaryLink} href="#summary-title">View order summary</a>
         <section className={styles.panel}><h2>Contact Information</h2>
         <fieldset disabled={waiting} className={styles.fields}>
           <label className={styles.full}>Full name<input name="name" autoComplete="name" required maxLength={120} defaultValue={user?.fullName} /></label>
@@ -172,11 +174,9 @@ function CheckoutForm() {
         </section>
         <label className={styles.notes}>Order instructions (optional)<textarea name="instructions" disabled={waiting} maxLength={500} rows={3} /></label>
         {validation && <p role="alert">{validation}</p>}
-        <button type="submit" disabled={waiting}>{review.isPending ? 'Calculating…' : 'Review order'}</button>
-        {review.isError && <p role="alert">{authErrorMessage(review.error, 'Could not review this order.')}</p>}
       </form>
       <section className={styles.panel} ref={summary} tabIndex={-1} aria-labelledby="summary-title">
-        <h2 id="summary-title">Order Summary</h2>
+        <h2 id="summary-title" tabIndex={-1}>Order Summary</h2>
         <ul className={styles.lines}>{items.map(item => {
           const image = cart.data?.items.find(line => line.productId === item.productId)?.image
           return <li key={item.productId}>
@@ -195,7 +195,9 @@ function CheckoutForm() {
           <div><dt>{result ? 'Total' : 'Estimated total before tax'}</dt><dd>{result ? result.totalCents == null ? 'Unavailable' : money(result.totalCents) : estimate == null ? 'At review' : money(subtotal + estimate)}</dd></div>
         </dl>
         <p role="status">{review.isPending ? 'Checking prices, delivery and taxes…' : result?.reviewed ? 'Order reviewed. The server confirmed these totals.' : result ? 'Review complete. Your order has not been placed.' : 'Review your order to confirm delivery and taxes.'}</p>
-        {(!options.data.stripe || (result && result.taxCents == null && result.shippingCents != null)) && <p className={styles.notice}>Online payment is currently unavailable. You haven’t been charged.</p>}
+        <button type="submit" form="checkout-details" disabled={waiting}>{review.isPending ? 'Calculating…' : 'Review order'}</button>
+        {review.isError && <p role="alert">{authErrorMessage(review.error, 'Could not review this order.')}</p>}
+        {options.data.stripe && result && result.taxCents == null && result.shippingCents != null && <p className={styles.notice}>Online payment is currently unavailable. You haven’t been charged.</p>}
         {result && <>
           {result.pickup && <div><h3>Local pickup</h3><p>{result.pickup.instructions}</p></div>}
           {result.blocked && <p role="alert">{result.blocked}</p>}

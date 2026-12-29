@@ -3,7 +3,7 @@
   justify-items: center;
   padding: clamp(2rem, 7vw, 5rem) clamp(1rem, 4vw, 2rem);
   background: #f3f2ef;
-  color: #49443d;
+  color: var(--ink);
 }
 
 .card {
@@ -39,7 +39,7 @@
     width: 100%;
     padding: 0.65rem 0.75rem;
     border: 1px solid #c9beb2;
-    border-radius: 0.35rem;
+    border-radius: var(--control-radius);
     color: inherit;
     font: inherit;
   }
@@ -49,7 +49,7 @@
 
 .hint,
 .switch {
-  color: #5e5548;
+  color: var(--brand);
   font-size: 0.9rem;
   line-height: 1.5;
 
@@ -58,18 +58,19 @@
 
 .hint { margin: -0.5rem 0 0; }
 .switch { margin: 1.25rem 0 0; }
-.error { color: #8b2e27; }
+.error { color: var(--danger); background: #fff5f2; padding: var(--space-3); border-radius: var(--control-radius); line-height: 1.5; }
 
 .button {
+  min-height: var(--touch);
   padding: 0.75rem 1.25rem;
   border: 0;
   border-radius: 999px;
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
   font: inherit;
   cursor: pointer;
 
-  &:hover:not(:disabled) { background: #49443d; }
+  &:hover:not(:disabled) { background: var(--ink); }
 
   &:disabled {
     cursor: wait;
@@ -94,6 +95,7 @@
   form ~ .recoveryFooter { margin-block-start: 8px; }
 
   a.button {
+  min-height: var(--touch);
     margin-block-start: 4px;
     color: #fff;
     text-decoration: none;
@@ -112,11 +114,11 @@
   height: 2.75rem;
   border-radius: 0.7rem;
   background: #eee8e0;
-  color: #5e5548;
+  color: var(--brand);
 }
 
 .checkIcon { background: #e7ede4; color: #405341; }
-.recoveryDescription { color: #5e5548; }
+.recoveryDescription { color: var(--brand); }
 
 .recoveryNotice {
   padding: 0.85rem 1rem;
@@ -128,10 +130,10 @@
 .recoveryFooter { margin: 0.85rem 0 0; font-size: 0.9rem; }
 
 .textLink {
-  color: #5e5548;
+  color: var(--brand);
   font-weight: 600;
   text-underline-offset: 0.2em;
 
-  &:visited { color: #5e5548; }
-  &:hover { color: #49443d; }
+  &:visited { color: var(--brand); }
+  &:hover { color: var(--ink); }
 }

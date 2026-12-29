@@ -1,8 +1,8 @@
 .shell {
   --admin-background: #f6f5f2;
-  --admin-border: #e7e4df;
+  --admin-border: var(--line);
   --admin-ink: #49443d;
-  --admin-taupe: #5e5548;
+  --admin-taupe: var(--brand);
   --admin-muted: #70675d;
   display: grid;
   grid-template-columns: 14.75rem minmax(0, 1fr);

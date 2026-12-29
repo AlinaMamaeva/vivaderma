@@ -13,7 +13,7 @@
   svg { flex: none; }
   button, input, textarea {
     font: inherit; border-radius: .8rem; background: white; color: #604f40;
-    border: 1px solid #ded5ca; min-height: 44px; padding: .5rem .8rem;
+    border: 1px solid #ded5ca; min-height: var(--touch); padding: .5rem .8rem;
   }
   button {
     display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
@@ -25,13 +25,13 @@
   form label { display: block; margin-top: 1rem; }
   textarea { display: block; width: 100%; margin-top: .55rem; resize: vertical; padding: .9rem; }
   .primary, button[aria-current] {
-    background: #705c49; border-color: #705c49; color: white;
+    background: var(--brand); border-color: #705c49; color: white;
     &:enabled:hover { background: #594735; }
   }
   .error { color: #973a33; margin: 0; }
 }
 .card, .progress {
-  background: white; border: 1px solid #e8e1d8; border-radius: 1.35rem;
+  background: white; border: 1px solid #e8e1d8; border-radius: var(--card-radius);
   padding: clamp(1rem, 2.3cqi, 1.6rem); min-width: 0;
 }
 .toolbar, .controls, .actions, .dateRow, .stepTitle, .dateRow label {

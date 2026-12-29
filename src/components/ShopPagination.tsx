@@ -12,9 +12,9 @@ type PaginationProps = {
   onPage: (page: number) => void
 }
 
-export function ShopPagination({ page, total, onPage, label = 'Product pages', pageSize = shopPageSize, numbered = false, iconOnly = false }: PaginationProps) {
+export function ShopPagination({ page, total, onPage, label = 'Product pages', pageSize = shopPageSize, numbered = true, iconOnly = true }: PaginationProps) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
-  if (pages === 1 && (numbered || page === 1)) return null
+  if (pages === 1 && page === 1) return null
   const first = Math.max(1, Math.min(page - 1, pages - 2))
   return <nav aria-label={label} className={numbered ? styles.numbered : styles.pagination}>
     <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label={iconOnly ? 'Previous page' : undefined}>

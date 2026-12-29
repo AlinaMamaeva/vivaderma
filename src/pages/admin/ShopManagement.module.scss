@@ -2,8 +2,8 @@
 
 .page, .deleteProductDialog {
   --appointment-card: #fff;
-  --appointment-accent: #5e5548;
-  --appointment-border: #e7e4df;
+  --appointment-accent: var(--brand);
+  --appointment-border: var(--line);
   --appointment-muted: #70675d;
 }
 
@@ -184,8 +184,8 @@
 
 .dialog {
   // Portaled dialogs sit outside the admin workspace theme.
-  --appointment-accent: #5e5548;
-  --appointment-border: #e7e4df;
+  --appointment-accent: var(--brand);
+  --appointment-border: var(--line);
   width: min(30rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 1.25rem;

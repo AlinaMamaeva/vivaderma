@@ -4,9 +4,9 @@
 .drawer {
   --appointment-page: #f6f5f2;
   --appointment-card: #fff;
-  --appointment-accent: #5e5548;
+  --appointment-accent: var(--brand);
   --appointment-text: #49443d;
-  --appointment-border: #e7e4df;
+  --appointment-border: var(--line);
   --appointment-muted: #70675d;
 
   color: var(--appointment-text);
@@ -376,9 +376,10 @@
 }
 
 .primary, .secondary, .danger {
-  padding: 0.55rem 0.75rem;
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--appointment-accent);
-  border-radius: 0.45rem;
+  border-radius: var(--control-radius);
   background: var(--appointment-accent);
   color: #fff;
   font: inherit;
@@ -389,7 +390,7 @@
 }
 
 .secondary { color: var(--appointment-accent); background: #fff; border-color: var(--appointment-border); }
-.danger { background: #824e47; border-color: #824e47; }
+.danger { background: var(--danger); border-color: var(--danger); }
 
 .toast {
   position: fixed;

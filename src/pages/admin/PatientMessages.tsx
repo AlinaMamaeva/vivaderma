@@ -1,3 +1,4 @@
+import { ShopPagination } from '../../components/ShopPagination'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, MessageCircle, Plus, Search, ShieldCheck } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -114,8 +115,9 @@ function InboxList({ actor, selected, patientId, findingPatient }: {
       <button type="button" aria-pressed={unread} onClick={() => filterOnlyUnread(true)}>Unread</button>
     </div>}
     <AdminFeedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />
-    {query.data?.items.length === 0 && <p className={messaging.inboxEmpty}>
-      {findingPatient ? 'No clients match your search.' : unread ? 'No unread conversations.' : search ? 'No conversations match your search.' : 'No private conversations yet.'}
+    {query.data?.items.length === 0 && <p role="status" className={messaging.inboxEmpty}>
+      <MessageCircle size={24} aria-hidden="true" />
+      {findingPatient ? 'No clients match your search.' : unread ? 'No unread conversations.' : search ? 'No conversations match your search.' : 'No conversations yet. Select New Conversation to start one.'}
     </p>}
     {!findingPatient && !!conversations.data?.items.length && <ul className={messaging.inboxList}>{conversations.data.items.map((item) => <li key={item.id}>
       <Link className={messaging.inboxItem} to={`${inbox}/${item.id}`} aria-current={selected === item.id ? 'page' : undefined}>
@@ -140,11 +142,7 @@ function InboxList({ actor, selected, patientId, findingPatient }: {
         {item.eligible && <ShieldCheck className={messaging.verified} size={17} aria-hidden="true" />}
       </Link>
     </li>)}</ul>}
-    {pages > 1 && <nav className={messaging.pagination} aria-label="Inbox pages">
-      <button className={actions.secondary} type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
-      <span>{currentPage} / {pages}</span>
-      <button className={actions.secondary} type="button" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>Next</button>
-    </nav>}
+    {pages > 1 && <ShopPagination label="Inbox pages" page={currentPage} pageSize={rowsPerPage} total={query.data?.total ?? 0} onPage={setPage} />}
   </section>
 }
 

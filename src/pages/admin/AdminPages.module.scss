@@ -10,7 +10,7 @@
   min-width: 0;
   padding: clamp(0.85rem, 2.5vw, 1.5rem);
   border: 1px solid var(--admin-border);
-  border-radius: 0.625rem;
+  border-radius: var(--card-radius);
   background: #fff;
   overflow-wrap: anywhere;
 
@@ -22,10 +22,11 @@
   button,
   input,
   select {
+    min-height: var(--touch);
     max-width: 100%;
     padding: 0.45rem 0.65rem;
     border: 1px solid var(--admin-border);
-    border-radius: 0.35rem;
+    border-radius: var(--control-radius);
     background: #fff;
     color: inherit;
     font: inherit;
@@ -128,12 +129,13 @@
   th,
   td {
     max-width: 16rem;
-    padding: 0.75rem 0.65rem;
+    padding: var(--space-3);
     border-bottom: 1px solid var(--admin-border);
-    vertical-align: top;
+    vertical-align: middle;
   }
 
-  thead th { background: #f3f2ef; }
+  thead th { background: #f3f2ef; white-space: nowrap; }
+  tbody tr:focus-within { background: var(--paper); }
 }
 
 .badge {
@@ -143,6 +145,7 @@
   background: #ece8e2;
   color: #49443d;
   font-size: 0.8rem;
+  font-weight: 600;
   white-space: nowrap;
 
   &[data-status='CONFIRMED'],
@@ -153,7 +156,7 @@
 }
 
 .muted { color: var(--admin-taupe); font-size: 0.9rem; }
-.error { color: #8b2e27; }
+.error { color: var(--danger); background: #fff3ef; border-radius: var(--control-radius); padding: var(--space-3); }
 .message { white-space: pre-wrap; line-height: 1.6; }
 
 .tabs {
@@ -166,7 +169,7 @@
 
   a {
     padding: 0.4rem 0.65rem;
-    border-radius: 0.35rem;
+    border-radius: var(--control-radius);
     text-decoration: none;
 
     &[aria-current='page'],

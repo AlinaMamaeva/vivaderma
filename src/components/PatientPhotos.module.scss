@@ -81,7 +81,7 @@
   &[data-label='PUBLISHED'] { color: #36513b; background: #e7eee5; }
 }
 
-.adminGrid .badges {
+.timeline.adminGrid .badges {
   display: grid;
   grid-template-columns: max-content max-content;
   justify-content: start;
@@ -98,10 +98,6 @@
   margin-top: auto;
   padding-top: .65rem;
   > button, > a { min-height: 2.75rem; text-align: center; }
-}
-
-@media (min-width: 48rem) {
-  .adminGrid:has(.publishButton) .cardActions { grid-template-rows: minmax(2.75rem, auto) minmax(2.75rem, auto); }
 }
 
 .compareField {
@@ -130,8 +126,8 @@
 }
 
 .compareBar, .dialog {
-  --appointment-accent: #5e5548;
-  --appointment-border: #e7e4df;
+  --appointment-accent: var(--brand);
+  --appointment-border: var(--line);
 }
 
 .compareBar {
@@ -149,7 +145,7 @@
   p { margin: 0.2rem 0 0; }
 }
 
-.cardActions { --appointment-accent: #5e5548; --appointment-border: #e7e4df; }
+.cardActions { --appointment-accent: var(--brand); --appointment-border: var(--line); }
 
 .dialog {
   box-sizing: border-box;
@@ -311,4 +307,58 @@
     color: inherit;
     cursor: pointer;
   }
+}
+
+.timeline {
+  // Rows grow independently when a note is expanded.
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  .tile { border-radius: var(--card-radius); }
+  .privateImage { flex: none; }
+  .cardContent { padding: var(--space-3); gap: var(--space-2); }
+  .badges { display: flex; flex-wrap: wrap; min-height: 0; }
+  .badge { line-height: 1.4; }
+  .cardActions {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+    align-items: stretch;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--line);
+  }
+  .cardActions button, .compareField {
+    justify-content: center;
+    padding: var(--space-2) var(--space-1);
+    font-size: .875rem;
+    font-weight: 600;
+    border-radius: var(--control-radius);
+  }
+  .compareField input { margin: 0; width: 1rem; height: 1rem; }
+  .compareField:focus-within { outline: 2px solid var(--brand); }
+}
+.photoInfo {
+  min-height: var(--touch);
+  position: relative;
+  .angle { position: absolute; inset: .6rem auto auto 0; }
+  summary { text-align: right; cursor: pointer; min-height: var(--touch); }
+}
+.notes {
+  color: var(--brand);
+  font-size: .875rem;
+  line-height: 1.5;
+  summary { padding-block: .55rem; font-weight: 600; }
+}
+.filterPanel {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  padding: 0 var(--space-4);
+  > summary {
+    cursor: pointer;
+    padding-block: .875rem;
+    color: var(--brand);
+    font-weight: 600;
+    svg { vertical-align: middle; margin-inline: .35rem; }
+  }
+  .filters { padding-bottom: var(--space-4); }
+  label { display: grid; gap: .35rem; min-width: 0; font-size: .875rem; }
+  input, select { width: 100%; min-width: 0; font-size: 1rem; }
+  button { --appointment-accent: var(--brand); --appointment-border: var(--line); }
 }

@@ -99,7 +99,7 @@ export function AdminTreatmentHistory({ patientId }: { patientId: string }) {
 
   return <div className={history.stack}>
     <header className={history.header}>
-      <div><h2 ref={heading} tabIndex={-1}>Treatment History</h2>
+      <div><h2 ref={heading} tabIndex={-1}>Skincare History</h2>
         <p>Review visits, document client care, and publish visit records when they are ready.</p></div>
       <button type="button" className={workspace.primary} disabled={!query.data || editor.pending} onClick={() => select('new')}>
         <Plus size={18} aria-hidden="true" />Add Visit

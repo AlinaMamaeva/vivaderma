@@ -14,8 +14,9 @@
   flex-wrap: wrap;
   gap: clamp(.25rem, 1.5cqi, .55rem);
   margin: 0;
-
   button {
+    font-family: inherit;
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -31,10 +32,10 @@
     font-weight: 550;
   }
   button:enabled:hover { background: #efeae4; }
-  button[aria-current], button[aria-current]:hover { background: #705c49; border-color: #705c49; color: white; }
+  button[aria-current], button[aria-current]:hover { background: var(--brand); border-color: var(--brand); color: white; }
   button:disabled { background: #f4f1ed; color: #776e64; cursor: default; }
-  button:focus-visible { outline: 2px solid #705c49; outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   @container (max-width: 370px) {
-    button { min-width: 2.25rem; padding-inline: .35rem; font-size: .8rem; }
+    button { min-width: 2.25rem; min-height: var(--touch); padding-inline: .35rem; font-size: .8rem; }
   }
 }

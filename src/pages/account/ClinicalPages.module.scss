@@ -1,6 +1,6 @@
 .page {
   max-width: 70rem;
-  color: #49443d;
+  color: var(--ink);
   gap: 1.25rem;
 
   h2 { margin: 0; font: 400 clamp(1.55rem, 3vw, 2.15rem) / 1.15 var(--font-serif); }
@@ -35,7 +35,7 @@
   color: #36513b;
   background: #e7eee5;
 
-  &[data-archived='true'] { color: #5e5548; background: #eae5dd; }
+  &[data-archived='true'] { color: var(--brand); background: #eae5dd; }
 }
 
 .dates {
@@ -45,7 +45,7 @@
   margin: 0;
 
   div { min-width: 0; }
-  dt { color: #5e5548; font-size: 0.78rem; font-weight: 650; }
+  dt { color: var(--brand); font-size: 0.78rem; font-weight: 650; }
   dd { margin: 0.14rem 0 0; overflow-wrap: anywhere; }
 }
 
@@ -82,7 +82,7 @@
   width: 1.65rem;
   height: 1.65rem;
   border-radius: 50%;
-  color: #5e5548;
+  color: var(--brand);
   background: #eae5dd;
   font-size: 0.82rem;
   font-weight: 650;
@@ -147,11 +147,11 @@
   min-width: 0;
   overflow-wrap: anywhere;
 
-  time { color: #5e5548; font-size: 0.86rem; }
+  time { color: var(--brand); font-size: 0.86rem; }
   strong { font: 400 clamp(1.2rem, 2.3vw, 1.55rem) / 1.17 var(--font-serif); }
 }
 
-.disclosure { flex-shrink: 0; color: #5e5548; }
+.disclosure { flex-shrink: 0; color: var(--brand); }
 
 .visitDetails {
   display: grid;

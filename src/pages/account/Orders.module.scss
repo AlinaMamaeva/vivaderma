@@ -12,7 +12,7 @@
   button { cursor: pointer; font: inherit; }
   a, a:visited { color: #665545; text-decoration: none; }
   .button, .button:visited, .back { display: inline-flex; gap: .55rem; align-items: center; font-size: .88rem; font-weight: 600; }
-  .button, .button:visited { background: #705c49; color: white; border: 0; padding: .68rem 1.15rem; border-radius: 2rem; }
+  .button, .button:visited { background: var(--brand); color: white; border: 0; padding: .68rem 1.15rem; border-radius: 2rem; }
   .button:hover { background: #504234; }
   .back { margin-bottom: 1rem; }
   .back:hover { text-decoration: underline; }
@@ -33,7 +33,7 @@
 
 .card, .empty {
   min-width: 0; margin-top: 1rem; padding: clamp(1rem, 3cqi, 1.6rem);
-  border-radius: 1.15rem; background: #fff; border: 1px solid #e6e0d8;
+  border-radius: var(--card-radius); background: #fff; border: 1px solid #e6e0d8;
 }
 .empty {
   padding-block: 4rem; text-align: center;

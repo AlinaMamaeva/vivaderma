@@ -264,3 +264,24 @@
     padding-inline: .75rem;
   }
 }
+
+.sectionPicker { display: none; }
+@media (max-width: 60rem) {
+  .detailBody .profileTabs { display: none; }
+  .sectionPicker {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--line);
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--brand);
+    select { flex: 1; min-width: 0; font: 400 1rem system-ui; }
+  }
+  .profileHeader { padding: var(--space-3); gap: var(--space-2); margin-bottom: var(--space-2); }
+  .profileIdentity { gap: var(--space-2); }
+  .profileIdentity h1 { font-size: 1.75rem; margin-bottom: .15rem; }
+  .profileIdentity address { font-size: .875rem; margin-bottom: .25rem; }
+  .detailSection { padding: var(--space-3); }
+}

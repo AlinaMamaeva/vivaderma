@@ -39,7 +39,7 @@
 
 .destructive {
   border-color: #a65a53;
-  color: #8b2e27;
+  color: var(--danger);
 
   &:hover:not(:disabled) { background: #faf0ee; }
 }
@@ -89,7 +89,7 @@
   button { padding-inline: 0.65rem; }
 }
 
-.error { color: #8b2e27; }
+.error { color: var(--danger); }
 
 .profileHeader {
   display: flex;
@@ -98,7 +98,7 @@
   flex-wrap: wrap;
   padding: clamp(1rem, 3vw, 1.8rem);
   border: 1px solid var(--border);
-  border-radius: 0.9rem;
+  border-radius: var(--card-radius);
   background: #eae5dd;
 
   h1, p { overflow-wrap: anywhere; }
