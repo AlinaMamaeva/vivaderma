@@ -1,7 +1,7 @@
 import { rateLimit, ipIdentity } from '../middleware/rate-limit.js'
 import { smsWebhookRouter } from './sms.js'
 import { Router } from 'express'
-import { hostedStoreAdmin, hostedCare, claudeScribe, assistantPreview, paymentPreview, shopPreview, messagingPreview, photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
+import { hostedAI, hostedStoreAdmin, hostedCare, claudeScribe, assistantPreview, paymentPreview, shopPreview, messagingPreview, photoPreview, clinicalPreview, bookingPreview, environment } from '../config/environment.js'
 import { inAppNotificationsRouter } from './patient-messaging.js'
 import { accountRouter } from './account.js'
 import { adminRouter } from './admin.js'
@@ -83,10 +83,20 @@ if (messagingPreview) {
     /^POST \/admin\/sms\/[a-f0-9-]{36}\/retry$/i,
   )
 }
-if (assistantPreview) {
+if (hostedAI.text || hostedAI.voice) {
+  bookingEndpoints.add('GET /admin/writing')
+  bookingEndpoints.add('PATCH /admin/writing/settings')
+}
+if (hostedAI.voice) {
+  bookingEndpoints.add('GET /admin/writing/voice')
+  bookingEndpoints.add('POST /admin/writing/voice')
+}
+if (assistantPreview || hostedAI.text) {
   bookingEndpoints.add('GET /admin/writing')
   bookingEndpoints.add('POST /admin/writing/suggestions')
-  bookingEndpoints.add('POST /admin/writing/scribe')
+  if (assistantPreview) bookingEndpoints.add('POST /admin/writing/scribe')
+}
+if (assistantPreview) {
   bookingDetails.push(/^(GET|POST) \/admin\/patient-messages\/conversations\/[a-f0-9-]{36}\/voice$/)
 }
 if (paymentPreview) {
@@ -148,7 +158,7 @@ apiRouter.get('/ready', ready)
 apiRouter.get('/operations/health', internalHealth)
 // A public release has an explicit read-only catalog surface. Private and
 // financial routers are never mounted, even for previously authenticated users.
-apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(hostedStoreAdmin ? { storeAdmin: true } : {}), ...(hostedCare ? { clientSkincare: true } : {}), ...(claudeScribe ? { claudeScribe: true } : {}), ...(assistantPreview ? { assistantPreview: true } : {}), ...(paymentPreview ? { paymentPreview: true } : {}), ...(shopPreview ? { shopPreview: true } : {}), ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
+apiRouter.get('/site-mode', (_req, res) => { res.json({ ...(hostedAI.text || hostedAI.voice ? { hostedAI } : {}), ...(hostedStoreAdmin ? { storeAdmin: true } : {}), ...(hostedCare ? { clientSkincare: true } : {}), ...(claudeScribe ? { claudeScribe: true } : {}), ...(assistantPreview ? { assistantPreview: true } : {}), ...(paymentPreview ? { paymentPreview: true } : {}), ...(shopPreview ? { shopPreview: true } : {}), ...(messagingPreview ? { messagingPreview: true } : {}), ...(photoPreview ? { photoPreview: true } : {}), ...(clinicalPreview ? { clinicalPreview: true } : {}), ...(bookingPreview ? { bookingPreview: true } : {}), ...(environment.STAFF_PORTAL_ONLY === 'true' ? { staffOnly: true } : {}), publicOnly: environment.PUBLIC_RELEASE_ONLY === 'true' }) })
 if (environment.STAFF_PORTAL_ONLY === 'true') {
   const allowed = new Set([
     'GET /me', 'GET /security/settings', 'POST /login', 'POST /logout',

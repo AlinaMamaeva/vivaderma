@@ -4,7 +4,11 @@ import { z } from 'zod'
 import { prisma } from '../config/database.js'
 import { classify, scribeLines } from '../services/claude-scribe.js'
 import { reserve } from '../services/writing.js'
-import { assistantPreview, claudeScribe, environment } from '../config/environment.js'
+import { limitsInput, saveLimits } from '../services/assistant-budget.js'
+import { configuredSpeechProvider, voiceStatus } from '../services/voice-transcription.js'
+import { recordingHandlers } from './recording.js'
+import { hostedAI, assistantPreview, claudeScribe, environment } from '../config/environment.js'
+import { authorize as authorizeStaff } from '../middleware/staff.js'
 import { requireTrustedOrigin } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errors.js'
 import { assertMessagingConversation } from '../services/patient-messaging.js'
@@ -44,8 +48,21 @@ const identity: RequestHandler = (req, res, next) => {
   next()
 }
 writingRouter.use(identity)
+if (hostedAI.voice) {
+  writingRouter.get('/voice', (_req,res)=>{ res.json(voiceStatus()) })
+  writingRouter.post('/voice',requireTrustedOrigin, rateLimit('voice'), async (_req,res,next)=>{
+    configuredSpeechProvider()
+    await prisma.accessEvent.create({data:{actor:res.locals.user.id,action:'VOICE_REQUEST',resource:'staff',outcome:'AUTHORIZED'}})
+    next()
+  }, ...recordingHandlers(async (_req,res)=>{ await authorizeStaff(res,'owner','VOICE_RESULT','staff') }))
+}
 writingRouter.get('/', async (_req, res) => { res.json(await writingOverview()) })
 writingRouter.patch('/settings', requireTrustedOrigin, json({ limit: '1kb' }), async (req, res) => {
+  if (hostedAI.text || hostedAI.voice) {
+    await saveLimits(limitsInput.parse(req.body),res.locals.user.id)
+    res.json(await writingOverview())
+    return
+  }
   const { dailyLimit } = z.strictObject({ dailyLimit: z.number().int().min(1).max(environment.WRITING_DAILY_LIMIT) }).parse(req.body)
   await prisma.$transaction(async (tx) => {
     await tx.writingSettings.upsert({ where: { id: 'clinic' }, create: { dailyLimit }, update: { dailyLimit } })
@@ -90,6 +107,8 @@ if (claudeScribe) writingRouter.post('/classify', requireTrustedOrigin, rateLimi
 }))
 writingRouter.post('/suggestions', requireTrustedOrigin, rateLimit('writing'), json({ limit: '32kb' }), writingWork(async (req, res) => {
   const input = writingInput.parse(req.body)
+  if (hostedAI.text && (!['product','treatment'].includes(input.context) || input.patientId || input.action==='draft'))
+    throw new HttpError(403,'STAFF_TEXT_ONLY','Only non-client catalogue text is allowed.')
   await authorize(input, res.locals.user.id)
   if (environment.WRITING_PROVIDER === 'claude') {
     await prisma.accessEvent.create({ data: { actor: res.locals.user.id, action: 'WRITING_REQUEST',

@@ -2,7 +2,7 @@ import { apiClient } from './client'
 
 export type VoiceLanguage = 'auto' | 'en' | 'ru'
 export type VoiceStatus = { mode: 'disabled' | 'mock' | 'openai'; maxSeconds: number; reason?: 'audio_tools_missing' }
-const url = (id: string) => `/admin/patient-messages/conversations/${id}/voice`
+const url = (id: string) => id === 'staff-draft' ? '/admin/writing/voice' : `/admin/patient-messages/conversations/${id}/voice`
 
 export async function getVoiceStatus(identity: string, conversation: string, signal: AbortSignal) {
   return (await apiClient.get<VoiceStatus>(url(conversation), { signal, headers: { 'X-Private-Identity': identity } })).data

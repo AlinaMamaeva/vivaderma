@@ -1,19 +1,68 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../context/AuthContext'
-import { getWritingOverview, setWritingLimit, writingKey, writingLabels } from '../../services/api/writing'
+import { useRef, useState } from 'react'
+import { useHostedAI } from '../../context/ReleaseContext'
+import { VoiceComposer } from '../../components/VoiceComposer'
+import { WritingAssistant } from '../../components/WritingAssistant'
+import { type Limits, getWritingOverview, setWritingLimit, writingKey, writingLabels } from '../../services/api/writing'
 import { AdminFeedback, statusLabel, UpdateFeedback } from './AdminUi'
 import styles from './AdminPages.module.scss'
 
 export function WritingSettings() {
   const { user } = useAuth()
+  const ai = useHostedAI()
+  const [draft, setDraft] = useState('')
+  const editor = useRef<HTMLTextAreaElement>(null)
   const id = user?.id ?? ''
   const key = [...writingKey, id]
   const client = useQueryClient()
-  const query = useQuery({ queryKey: key, enabled: !!id, queryFn: ({ signal }) => getWritingOverview(id, signal) })
+  const query = useQuery({ queryKey: key, enabled: !!id && user?.staffRole === 'OWNER', queryFn: ({ signal }) => getWritingOverview(id, signal) })
   const save = useMutation({
-    mutationFn: (limit: number) => setWritingLimit(id, limit),
+    mutationFn: (limit: number | Limits) => setWritingLimit(id, limit),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: key }) },
   })
+  if (user?.staffRole !== 'OWNER') return null
+  const data = query.data?.hosted
+  if (data) return <>
+    <h1 className={styles.heading}>AI Assistant</h1>
+    <section className={styles.card}>
+      <h2>Staff draft</h2>
+      <p>For public catalogue copy only. Never include client information. Review before copying. This draft is not saved or sent to clients.</p>
+      <textarea aria-label="Catalogue draft" rows={5} maxLength={4000} ref={editor} value={draft} onChange={e=>setDraft(e.target.value)} />
+      {ai.voice && <VoiceComposer userId={id} conversation="staff-draft" draft={draft} changeDraft={setDraft}
+        disabled={false} focusDraft={()=>editor.current?.focus()} />}
+      {ai.text && <WritingAssistant scope={{context:'product'}} value={draft} change={setDraft} maxLength={4000} />}
+    </section>
+    <section className={styles.card}>
+      <h2>Usage and estimated cost (UTC)</h2>
+      {(['today','month'] as const).map(period=>{
+        const row = data[period]
+        return <p key={period}><strong>{period==='today'?'Today':'This month'}</strong> · {row.texts} text requests ({row.tokens} tokens) · {row.recordings} recordings ({row.minutes.toFixed(2)} min) · ${row.estimated.toFixed(5)}
+          {row.reserved>0 && <> · ${row.reserved.toFixed(5)} reserved for pending or unconfirmed requests</>}</p>
+      })}
+      <button type="button" disabled={query.isFetching} onClick={()=>void query.refetch()}>Refresh usage</button>
+    </section>
+    <section className={styles.card}>
+      <h2>Optional limits</h2>
+      <p>Blank means unlimited. Zero blocks usage. Spending limits cover both providers, including estimated reservations. Actual billing may differ.</p>
+      <form className={styles.actions} key={JSON.stringify(data.limits)} onSubmit={event=>{
+        event.preventDefault()
+        if (save.isPending) return
+        const form = new FormData(event.currentTarget)
+        const limit = (name:string, unit=1) => form.get(name)==='' ? null : Math.round(Number(form.get(name))*unit)
+        save.mutate({textDaily:limit('textDaily'),voiceDaily:limit('voiceDaily'),dailyCents:limit('dailyCents',100),monthlyCents:limit('monthlyCents',100)})
+      }}>
+        {(['textDaily','voiceDaily','dailyCents','monthlyCents'] as const).map((key,i)=>{
+          const unit=i<2?1:100
+          const value=data.limits[key]
+          return <label key={key}>{['Daily text requests','Daily recordings','Daily USD','Monthly USD'][i]}
+            <input name={key} type="number" min={0} max={2147483647/unit} step={1/unit} placeholder="Unlimited" defaultValue={value===null?'':value/unit} /></label>
+        })}
+        <button type="submit" disabled={save.isPending}>Save limits</button>
+      </form>
+      <UpdateFeedback pending={save.isPending} error={save.error} success={save.isSuccess} />
+    </section>
+  </>
   return <>
     <h1 className={styles.heading}>AI Assistant</h1>
     <AdminFeedback loading={query.isPending} error={query.error} retry={() => void query.refetch()} />

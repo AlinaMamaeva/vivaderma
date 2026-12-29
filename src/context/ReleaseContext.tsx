@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../services/api/client'
 import { clearGuestOrderCodes, pruneGuestOrderCodes } from '../services/guestOrderAccess'
 
+const HostedAI = createContext({ text: false, voice: false })
+export function useHostedAI() { return useContext(HostedAI) }
 const ClaudeContext = createContext(false)
 export function useClaudeScribe() { return useContext(ClaudeContext) }
 const AssistantContext = createContext(false)
@@ -40,7 +42,7 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
   const mode = useQuery({
     queryKey: ['site-mode'],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<{ publicOnly: boolean; storeAdmin?: boolean; clientSkincare?: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean; paymentPreview?: boolean; assistantPreview?: boolean; claudeScribe?: boolean }>('/site-mode', { signal })
+      const { data } = await apiClient.get<{ publicOnly: boolean; hostedAI?: { text: boolean; voice: boolean }; storeAdmin?: boolean; clientSkincare?: boolean; staffOnly?: boolean; bookingPreview?: boolean; clinicalPreview?: boolean; photoPreview?: boolean; messagingPreview?: boolean; shopPreview?: boolean; paymentPreview?: boolean; assistantPreview?: boolean; claudeScribe?: boolean }>('/site-mode', { signal })
       if (typeof data?.publicOnly !== 'boolean') throw new Error('Invalid site mode.')
       if (data.storeAdmin !== undefined && (data.storeAdmin !== true || data.bookingPreview !== true ||
           data.staffOnly || data.publicOnly || data.shopPreview || data.paymentPreview || data.assistantPreview ||
@@ -56,12 +58,13 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
         if (data.clinicalPreview !== true || data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
         if (data.clientSkincare) {
           if (!data.messagingPreview || data.shopPreview || data.claudeScribe) throw new Error('Invalid client portal.')
-          return data.storeAdmin ? 'care-store' : 'care'
+          return { care:true, store: data.storeAdmin === true, text: data.hostedAI?.text === true, voice: data.hostedAI?.voice === true }
         }
         return data.assistantPreview ? 'assistant' : data.paymentPreview ? 'payments' : data.shopPreview ? 'shop' : data.messagingPreview ? 'messaging' : data.photoPreview ? 'photos' : 'clinical'
       }
       if (data.bookingPreview !== undefined) {
         if (data.bookingPreview !== true || data.publicOnly || data.staffOnly) throw new Error('Invalid site mode.')
+        if (data.hostedAI) return { care:false, store:data.storeAdmin === true, text:data.hostedAI.text === true, voice:data.hostedAI.voice === true }
         return data.storeAdmin ? 'booking-store' : 'booking'
       }
       return data.publicOnly ? 'public' : data.staffOnly === true ? 'staff' : data.claudeScribe === true ? 'claude' : 'full'
@@ -83,17 +86,18 @@ export function ReleaseGate({ children }: { children: (publicOnly: boolean) => R
     return () => channel.close()
   }, [publicOnly])
   if (mode.isPending) return <main role="status">Loading website…</main>
-  const storeAdmin = mode.data === 'booking-store' || mode.data === 'care-store'
-  const care = mode.data === 'care' || mode.data === 'care-store'
+  const features = typeof mode.data === 'object' ? mode.data : undefined
+  const care = features?.care === true
+  const storeAdmin = mode.data === 'booking-store' || features?.store === true
   const assistant = mode.data === 'assistant'
   const payments = assistant || mode.data === 'payments'
   const shop = payments || mode.data === 'shop'
   const messaging = care || shop || mode.data === 'messaging'
   const photos = messaging || mode.data === 'photos'
   const clinical = photos || mode.data === 'clinical'
-  return <StoreAdminContext.Provider value={storeAdmin}><HostedCare.Provider value={care}><ClaudeContext.Provider value={mode.data === 'claude'}><AssistantContext.Provider value={assistant}><PaymentContext.Provider value={payments}><ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
+  return <HostedAI.Provider value={features ?? { text: false, voice: false }}><StoreAdminContext.Provider value={storeAdmin}><HostedCare.Provider value={care}><ClaudeContext.Provider value={mode.data === 'claude'}><AssistantContext.Provider value={assistant}><PaymentContext.Provider value={payments}><ShopContext.Provider value={shop}><MessagingContext.Provider value={messaging}><PhotoContext.Provider value={photos}>
     <ClinicalContext.Provider value={clinical}>
-    <BookingContext.Provider value={mode.data === 'booking' || storeAdmin || clinical}>
+    <BookingContext.Provider value={mode.data === 'booking' || !!features || storeAdmin || clinical}>
     <StaffContext.Provider value={mode.data === 'staff'}><ReleaseContext.Provider value={publicOnly}>{children(publicOnly)}</ReleaseContext.Provider></StaffContext.Provider>
-  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider></PaymentContext.Provider></AssistantContext.Provider></ClaudeContext.Provider></HostedCare.Provider></StoreAdminContext.Provider>
+  </BookingContext.Provider></ClinicalContext.Provider></PhotoContext.Provider></MessagingContext.Provider></ShopContext.Provider></PaymentContext.Provider></AssistantContext.Provider></ClaudeContext.Provider></HostedCare.Provider></StoreAdminContext.Provider></HostedAI.Provider>
 }

@@ -9,7 +9,7 @@ SELECT
   NOT EXISTS (SELECT FROM pg_class c WHERE c.relnamespace='public'::regnamespace
     AND c.relkind IN ('r','p','v','m','f') AND c.relname NOT IN ('users','StaffAccess','auth_sessions','rate_limit_buckets','AccessEvent','account_actions',
       'patient_profiles','treatments','treatment_categories','clinic_schedules','appointments','admin_status_changes',
-      'account_email_intake','account_email_jobs','writing_usage' /*store-admin-tables*/,
+      'account_email_intake','account_email_jobs','writing_usage' /*store-admin-tables*/ /*assistant-tables*/,
       'visit_records',
       'care_plans',
       'routine_completions',

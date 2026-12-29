@@ -37,7 +37,16 @@ async function preflight() {
   const client=new Client({connectionString:env.DATABASE_URL,connectionTimeoutMillis:6000,statement_timeout:5000})
   try {
     await client.connect()
-    const baseline=await readFile(new URL(care?'./care-audit.sql':booking?'./booking-audit.sql':'./staff-audit.sql',import.meta.url),'utf8')
+    let baseline=await readFile(new URL(care?'./care-audit.sql':booking?'./booking-audit.sql':'./staff-audit.sql',import.meta.url),'utf8')
+    if (env.HOSTED_CLAUDE_ENABLED==='true' || env.HOSTED_TRANSCRIPTION_ENABLED==='true') {
+      if (!booking) throw Error()
+      baseline=baseline.replace('/*assistant-tables*/', ", 'assistant_limits','assistant_days'")
+      const check=await client.query(`
+        SELECT bool_and(has_table_privilege(t,'SELECT') AND has_table_privilege(t,'INSERT')
+          AND has_table_privilege(t,'UPDATE') AND NOT has_table_privilege(t,'DELETE,TRUNCATE,TRIGGER,REFERENCES')) AS allowed
+        FROM unnest(ARRAY['assistant_limits','assistant_days']) AS a(t)`)
+      if(check.rows[0]?.allowed!==true) throw Error()
+    }
     const tables=['product_categories','products','product_images','inventory_movements','shipping_settings',
       'order_items','inventory_reservations','cart_items']
     const {rows}=store

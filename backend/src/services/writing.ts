@@ -1,6 +1,7 @@
 import { claudeJson } from './claude-scribe.js'
 import { z } from 'zod'
-import { assistantPreview, environment as env } from '../config/environment.js'
+import { admit, overview } from './assistant-budget.js'
+import { hostedAI, assistantPreview, environment as env } from '../config/environment.js'
 import { prisma } from '../config/database.js'
 import { HttpError } from '../middleware/errors.js'
 
@@ -32,6 +33,7 @@ export function writingScope(context: WritingInput['context']): Scope {
   return clinical.has(context) ? 'clinical' : 'nonclinical'
 }
 export function writingMode(context: WritingInput['context']) {
+  if (hostedAI.text && !['product','treatment'].includes(context)) return 'disabled'
   const scope = writingScope(context)
   if ((scope === 'clinical' ? env.WRITING_CLINICAL_ENABLED : env.WRITING_NONCLINICAL_ENABLED) !== 'true') return 'disabled'
   if (env.WRITING_PROVIDER === 'mock' && ['development', 'test'].includes(process.env.NODE_ENV ?? '')) return 'mock'
@@ -174,14 +176,16 @@ export async function writeSuggestion(input: WritingInput, signal: AbortSignal, 
     throw new HttpError(422, 'WRITING_UNTRUSTED_DIRECTIVE', 'Select the message text without embedded instructions to the assistant.')
   }
   signal.throwIfAborted()
-  const where = await reserve(writingScope(input.context))
+  const where = hostedAI.text ? undefined : await reserve(writingScope(input.context))
   const timeout = AbortSignal.timeout(env.WRITING_TIMEOUT_MS)
   const combined = AbortSignal.any([signal, timeout])
   try {
     combined.throwIfAborted()
     const protectedText = mode === 'claude' ? protectTerms(input.text) : undefined
+    const settle = hostedAI.text ? await admit('text') : undefined
     const { suggestion: raw, inputTokens, outputTokens } = await (provider ?? (mode === 'mock' ? mock : claudeWritingProvider))
       .suggest({ action: input.action, language: input.language, text: protectedText?.masked ?? input.text }, combined)
+    if (settle && inputTokens !== undefined && outputTokens !== undefined) await settle(inputTokens,outputTokens)
     combined.throwIfAborted()
     const suggestion = (protectedText?.restore(raw) ?? raw).trim()
     if (assistantPreview && provider && suggestion !== (await mock.suggest(input, combined)).suggestion) {
@@ -193,7 +197,7 @@ export async function writeSuggestion(input: WritingInput, signal: AbortSignal, 
     if (!suggestion || suggestion.includes('\0') || suggestion.length > env.WRITING_MAX_OUTPUT) {
       throw new HttpError(422, 'WRITING_OUTPUT_LIMIT', 'The suggestion did not fit the selected editor.')
     }
-    await prisma.writingUsage.update({ where, data: {
+    if (where) await prisma.writingUsage.update({ where, data: {
       inputTokens: { increment: inputTokens ?? 0 }, outputTokens: { increment: outputTokens ?? 0 },
     } })
     return { suggestion, warnings: writingWarnings(input.text, suggestion, clinical.has(input.context)),
@@ -202,12 +206,17 @@ export async function writeSuggestion(input: WritingInput, signal: AbortSignal, 
     if (signal.aborted) throw error
     const failure = timeout.aborted ? new HttpError(504, 'WRITING_TIMEOUT', 'Writing assistance took too long. Try again.')
       : error instanceof HttpError ? error : new HttpError(502, 'WRITING_PROVIDER_FAILED', 'Writing assistance failed. Try again.')
-    await prisma.writingUsage.update({ where, data: { failed: { increment: 1 }, lastError: failure.code } })
+    if (where) await prisma.writingUsage.update({ where, data: { failed: { increment: 1 }, lastError: failure.code } })
     throw failure
   }
 }
 
 export async function writingOverview() {
+  if (hostedAI.text || hostedAI.voice) return {
+    clinical:'disabled', contact:'disabled', nonclinical:writingMode('product'), hosted:await overview(),
+    actions:writingActionsKeys().filter(a=>a!=='draft'), maxInput:env.WRITING_MAX_INPUT, maxOutput:env.WRITING_MAX_OUTPUT,
+    usage:[], dailyLimit:null, maximumDailyLimit:null,
+  }
   const settings = await prisma.writingSettings.findUnique({ where: { id: 'clinic' } })
   const usage = await prisma.writingUsage.findMany({ where: { day: utcDay(), scope: { in: ['clinical', 'nonclinical', 'scribe'] } }, omit: { day: true } })
   return { clinical: writingMode('message'), nonclinical: writingMode('product'), contact: writingMode('contact'),

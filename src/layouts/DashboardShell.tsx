@@ -1,4 +1,4 @@
-import { useStoreAdmin, useHostedCare, usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
+import { useHostedAI, useStoreAdmin, useHostedCare, usePaymentPreview, useShopPreview, useMessagingPreview, usePhotoPreview, useClinicalPreview, useBookingPreview, useStaffPortal } from '../context/ReleaseContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowUpRight, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -21,6 +21,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
   const navId = area + '-navigation'
   const booking = useBookingPreview()
   const clinical = useClinicalPreview()
+  const ai = useHostedAI()
   const storeAdmin = useStoreAdmin()
   const shop = useShopPreview()
   const payments = usePaymentPreview()
@@ -35,7 +36,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
     : role === 'RECEPTIONIST' ? ['appointments','messages','callbacks'] : role === 'SHOP_MANAGER' ? ['shop','orders'] : []
   const inPreview = (url: string) => patient
     ? (shop && url === '/account/orders') || (communications && ['/account/messages', '/account/notifications', '/account/sms'].includes(url)) || (photos && url === '/account/photos') || (clinical && ['/account/treatment-history', '/account/skincare-routine', '/account/daily-routine'].includes(url)) || ['/account', '/account/profile', '/account/appointments', '/account/security'].includes(url)
-    : (storeAdmin && ['/admin/shop', '/admin/settings/shipping'].includes(url)) || (payments && ['/admin/settings', '/admin/settings/shipping'].includes(url)) || (shop && ['/admin/shop', '/admin/orders'].includes(url)) || (communications && (['/admin/notifications', '/admin/sms', '/admin/patient-messages'].includes(url) || url.startsWith('/admin/patient-messages/'))) || (clinical && (url === '/admin/patients' || url.startsWith('/admin/patients/'))) || ['/admin', '/admin/appointments', '/admin/settings', '/admin/settings/schedule', '/admin/security'].includes(url)
+    : ((ai.text || ai.voice) && url === '/admin/writing') || (storeAdmin && ['/admin/shop', '/admin/settings/shipping'].includes(url)) || (payments && ['/admin/settings', '/admin/settings/shipping'].includes(url)) || (shop && ['/admin/shop', '/admin/orders'].includes(url)) || (communications && (['/admin/notifications', '/admin/sms', '/admin/patient-messages'].includes(url) || url.startsWith('/admin/patient-messages/'))) || (clinical && (url === '/admin/patients' || url.startsWith('/admin/patients/'))) || ['/admin', '/admin/appointments', '/admin/settings', '/admin/settings/schedule', '/admin/security'].includes(url)
   const allowed = (url: string) => !(hostedCare && url.endsWith('/sms')) && (!booking || inPreview(url)) && (staffOnly ? url === '/admin/security' : patient || role === 'OWNER' || ['security', ...destinations].includes(url.split('/')[2]))
   const visible = groups.map(group => ({ ...group, items: group.items.filter(item => allowed(item.to)) })).filter(group => group.items.length)
   useEffect(() => {

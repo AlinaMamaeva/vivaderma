@@ -1,7 +1,8 @@
 import { chargeAttempt } from './provider-budget.js'
 import OpenAI, { toFile } from 'openai'
 import { z } from 'zod'
-import { environment } from '../config/environment.js'
+import { admit } from './assistant-budget.js'
+import { hostedAI, environment } from '../config/environment.js'
 import { HttpError } from '../middleware/errors.js'
 import { audioToolsAvailable, normalizeAudio } from './voice-audio.js'
 
@@ -24,10 +25,12 @@ const external: SpeechProvider = {
       baseURL: 'https://api.openai.com/v1', timeout: 25_000, maxRetries: 0, logLevel: 'off',
     })
     const file = await toFile(wav, 'recording.wav', { type: 'audio/wav' })
-    await chargeAttempt('voice', environment.VOICE_DAILY_LIMIT)
+    const settle = hostedAI.voice ? await admit('voice', Math.ceil((wav.length-44)/32)) : undefined
+    if (!settle) await chargeAttempt('voice', environment.VOICE_DAILY_LIMIT)
     const result = await openai.audio.transcriptions.create({
       file, model: 'gpt-transcribe', ...(language === 'auto' ? {} : { languages: [language] }),
     }, { signal })
+    await settle?.()
     return result.text
   },
 }
@@ -35,7 +38,7 @@ const external: SpeechProvider = {
 function configuredMode() {
   if (environment.VOICE_PROVIDER === 'mock' && ['development', 'test'].includes(process.env.NODE_ENV ?? '')) return 'mock'
   if (environment.VOICE_PROVIDER === 'openai' && environment.VOICE_EXTERNAL_APPROVED === 'true'
-    && environment.VOICE_DATA_APPROVED === 'true' && environment.VOICE_DAILY_LIMIT > 0 && environment.OPENAI_API_KEY && environment.OPENAI_PROJECT_ID) return 'openai'
+    && environment.VOICE_DATA_APPROVED === 'true' && (hostedAI.voice || environment.VOICE_DAILY_LIMIT > 0) && environment.OPENAI_API_KEY && environment.OPENAI_PROJECT_ID) return 'openai'
   return 'disabled'
 }
 

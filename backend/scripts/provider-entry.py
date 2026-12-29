@@ -13,7 +13,7 @@ groups = {
     "stripe-live": {"STRIPE_SECRET_KEY": "sk_live_", "STRIPE_WEBHOOK_SECRET": "whsec_"},
     "stripe": {"STRIPE_SECRET_KEY": "sk_test_", "STRIPE_WEBHOOK_SECRET": "whsec_"},
     "voice": {"OPENAI_API_KEY": "sk-", "OPENAI_PROJECT_ID": "proj_"},
-    "claude": {"ANTHROPIC_API_KEY": ("sk-ant-api", "sk-ant-usr-")},
+    "claude": {"ANTHROPIC_API_KEY": ("sk-ant-api", "sk-ant-usr-", "sk-ant-svc-")},
     "resend": {"ACCOUNT_RESEND_API_KEY": "re_"},
     "twilio": {"SMS_TWILIO_ACCOUNT_SID": "AC", "SMS_TWILIO_AUTH_TOKEN": "",
                "SMS_TWILIO_MESSAGING_SERVICE_SID": "MG", "SMS_TWILIO_VERIFY_SERVICE_SID": "VA"},

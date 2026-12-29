@@ -1,4 +1,4 @@
-import { useAssistantPreview, useClinicalPreview } from '../context/ReleaseContext'
+import { useHostedAI, useAssistantPreview, useClinicalPreview } from '../context/ReleaseContext'
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
@@ -16,6 +16,7 @@ const numbers = (text: string) => JSON.stringify(text.match(/\p{N}+(?:[.,:/–-]
 function Editor({ userId, scope, value, change, maxLength, disabled, selection, compactLabel }: {
   compactLabel?: string; userId: string; scope: WritingContext; value: string; change: (text: string) => void; maxLength: number; disabled?: boolean; selection?: TextSelection
 }) {
+  const liveText = useHostedAI().text
   const field = useId()
   const inComposer = scope.context === 'message'
   const toggle = useRef<HTMLButtonElement>(null)
@@ -100,7 +101,7 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
           {result.warnings.map((warning) => <p key={warning} role="status">{warning}</p>)}
           {numericChange && <p role="alert">Restore the original numbers and dates before applying.</p>}
           {text.length > limit && <p role="alert">Shorten the suggestion to {limit} characters.</p>}
-          {(clinical || result.warnings.length > 0) && <label className={styles.confirm}>
+          {(liveText || clinical || result.warnings.length > 0) && <label className={styles.confirm}>
             <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />
             I reviewed this suggestion against the original.
           </label>}
@@ -128,14 +129,14 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
       onClick={() => setOpen(!open)}><Sparkles size={18} aria-hidden="true" /></button>
     {open && !review && <div id={field + '-actions'} className={styles.actionMenu} role="group" aria-label="AI writing actions">
       {mode === 'mock' && <small>Development mock · Fictional text only</small>}
-      {mode === 'claude' && <small>Claude · Fictional text only. Remove all identifiers.</small>}
+      {mode === 'claude' && <small>Claude · {liveText ? 'Catalogue copy only. No client information.' : 'Fictional text only. Remove all identifiers.'}</small>}
       {status.isPending && <p role="status">Checking availability…</p>}
       {status.isError && <p role="alert">Could not check availability. <button type="button" onClick={() => void status.refetch()}>Try again</button></p>}
       {mode === 'disabled' && <p>Writing assistance is turned off.</p>}
       {mode && mode !== 'disabled' && <>
         {!selectionText && <p>Enter your points to draft a message or edit your text.</p>}
         {selectionText.length > (status.data?.maxInput ?? maxLength) && <p>Shorten the draft or select a smaller excerpt.</p>}
-        {Object.entries(writingLabels).map(([key, label]) => <button type="button" key={key}
+        {Object.entries(writingLabels).filter(([key]) => !liveText || key !== 'draft').map(([key, label]) => <button type="button" key={key}
           disabled={!selectionText || selectionText.length > (status.data?.maxInput ?? maxLength)}
           onClick={() => {
             const chosen = key as WritingAction
@@ -181,7 +182,7 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
       {mode === 'disabled' && <p>Writing assistance is turned off for this editor. You can still write and send your own text.</p>}
       {mode && mode !== 'disabled' && <>
         {mode === 'mock' && <p>Development mock · Use fictional content only. Translation uses fixed examples.</p>}
-        {mode === 'claude' && <p>Claude receives only the selected draft text. Use fictional content without identifiers.</p>}
+        {mode === 'claude' && <p>Claude receives only the selected draft text. {liveText ? 'Do not include client information. Review before applying.' : 'Use fictional content without identifiers.'}</p>}
         {useSelection && !result && !pending && <p>Editing selected text: {selectionText}</p>}
         {clinical && <p>Review names, quantities, frequency, warnings and all instructions before applying.</p>}
         <div className={styles.actions}>
@@ -199,7 +200,7 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
         {result && <>
           {suggestionFields}
           <button type="button" disabled={disabled || stale || numericChange || !text.trim() || text.length > limit ||
-            ((clinical || !!result.warnings.length) && !reviewed)}
+            ((liveText || clinical || !!result.warnings.length) && !reviewed)}
             onClick={() => { change(updatedDraft); discard(true) }}>Apply Suggestion</button>
         </>}
       </>}
@@ -209,8 +210,10 @@ function Editor({ userId, scope, value, change, maxLength, disabled, selection, 
 
 export function WritingAssistant(props: Omit<ComponentProps<typeof Editor>, 'userId'>) {
   const { user } = useAuth()
-  const assistant = useAssistantPreview()
+  const hosted = useHostedAI()
+  const assistant = useAssistantPreview() || hosted.text
   if ((useClinicalPreview() && !assistant) || user?.staffRole !== 'OWNER') return null
+  if ((hosted.text || hosted.voice) && (!hosted.text || !['product','treatment'].includes(props.scope.context))) return null
   return <Editor key={[user.id, props.scope.context, props.scope.patientId, props.scope.id].join(':')} userId={user.id} {...props} />
 }
 

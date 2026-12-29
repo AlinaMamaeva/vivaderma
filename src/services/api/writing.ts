@@ -11,7 +11,10 @@ export type WritingContext = {
   id?: string
   patientId?: string
 }
+export type Limits = Record<'textDaily'|'voiceDaily'|'dailyCents'|'monthlyCents',number|null>
+type Summary = { texts:number; recordings:number; minutes:number; tokens:number; estimated:number; reserved:number }
 type Overview = {
+  hosted?: { limits:Limits; today:Summary; month:Summary }
   clinical: WritingProvider; nonclinical: WritingProvider; contact: WritingProvider; maxInput: number; maxOutput: number
   dailyLimit: number; maximumDailyLimit: number; actions: WritingAction[]
   usage: { scope: string; requests: number; inputTokens: number; outputTokens: number; failed: number; lastError: string | null }[]
@@ -26,6 +29,6 @@ export async function getWritingOverview(id: string, signal: AbortSignal) {
 export async function suggestWriting(id: string, input: WritingContext & { action: WritingAction; text: string }, signal: AbortSignal) {
   return (await apiClient.post<WritingSuggestion>(target + '/suggestions', input, { ...config(id, signal), timeout: 20000 })).data
 }
-export async function setWritingLimit(id: string, dailyLimit: number) {
-  return (await apiClient.patch<Overview>(target + '/settings', { dailyLimit }, config(id))).data
+export async function setWritingLimit(id: string, dailyLimit: number | Limits) {
+  return (await apiClient.patch<Overview>(target + '/settings', typeof dailyLimit === 'number' ? { dailyLimit } : dailyLimit, config(id))).data
 }

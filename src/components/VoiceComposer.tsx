@@ -100,6 +100,7 @@ export function VoiceComposer({ userId, conversation, draft, changeDraft, disabl
 
   async function start() {
     if (!format || disabled || phase === 'permission' || !mode || mode === 'disabled') return
+    if (conversation === 'staff-draft' && mode === 'openai' && !window.confirm('I agree to record only my own non-client dictation and send it to OpenAI for transcription. No client details or other voices. Continue?')) return
     resetState()
     const pending = operation.current
     setPhase('permission')

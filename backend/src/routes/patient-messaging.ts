@@ -3,8 +3,8 @@ import { assistantPreview, environment } from '../config/environment.js'
 import { gate } from '../middleware/staff.js'
 import { Router, json, type RequestHandler } from 'express'
 import { requireAuth, requireTrustedOrigin } from '../middleware/auth.js'
-import { limitRecordingWork, readRecording } from '../middleware/voice-upload.js'
-import { configuredSpeechProvider, transcribeVoice, voiceInput, voiceStatus } from '../services/voice-transcription.js'
+import { recordingHandlers } from './recording.js'
+import { configuredSpeechProvider, voiceStatus } from '../services/voice-transcription.js'
 import { assertMessagingConversation } from '../services/patient-messaging.js'
 import { HttpError } from '../middleware/errors.js'
 import { conversationSearch, markReadInput, messageHistory, messageUuid, messagingCodeInput, messagingSearch, notificationPage, sendMessageInput } from '../schemas/messaging.js'
@@ -68,41 +68,9 @@ adminMessagingRouter.post('/conversations/:id/voice', requireTrustedOrigin, rate
     configuredSpeechProvider()
     next()
   },
-  limitRecordingWork,
-  (req, res, next) => {
-    // Multer only buffers in memory. Release the slot even if multipart parsing fails.
-    const close = () => res.locals.releaseRecordingSlot()
-    res.once('close', close)
-    readRecording(req, res, (error?: unknown) => {
-      if (error || res.destroyed) {
-        req.file?.buffer.fill(0)
-        close()
-        if (error) next(error)
-      } else {
-        res.off('close', close)
-        next()
-      }
-    })
-  },
-  async (req, res) => {
-    const cancellation = new AbortController()
-    const abort = () => cancellation.abort()
-    res.once('close', abort)
-    if (res.destroyed) abort()
-    try {
-      if (!req.file) throw new HttpError(400, 'VOICE_REQUIRED', 'Select a recording to transcribe.')
-      const { language } = voiceInput.parse(req.body)
-      const result = await transcribeVoice(req.file.buffer, req.file.mimetype, language, cancellation.signal)
-      if (assistantPreview || environment.VOICE_PROVIDER === 'openai') await assertMessagingConversation(res.locals.user, messageUuid.parse(req.params.id))
-      if (!res.destroyed) res.json(result)
-    } catch (error) {
-      if (!cancellation.signal.aborted) throw error
-    } finally {
-      res.off('close', abort)
-      req.file?.buffer.fill(0)
-      res.locals.releaseRecordingSlot()
-    }
-  },
+  ...recordingHandlers(async (req,res)=>{
+    if (assistantPreview || environment.VOICE_PROVIDER === 'openai') await assertMessagingConversation(res.locals.user, messageUuid.parse(req.params.id))
+  }),
 )
 
 for (const router of [adminMessagingRouter, accountMessagingRouter]) {

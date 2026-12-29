@@ -25,6 +25,7 @@ RUN VITE_PRIVACY_POLICY_URL=https://vivadermaclinic.com/privacy-policy VITE_TERM
     && npm ci --omit=dev && test ! -e node_modules/.bin/prisma
 
 FROM base AS portal
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv/portal
 COPY --from=build /release/api/ ./
 COPY --from=build /release/web/index.html /release/web/favicon.ico ./dist/

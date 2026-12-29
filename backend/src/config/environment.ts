@@ -1,3 +1,4 @@
+import { hostedAssistance } from './hosted-assistance.js'
 import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { relative, resolve } from 'node:path'
@@ -20,6 +21,7 @@ if (!result.success) {
 }
 
 export const environment = result.data
+export const hostedAI = hostedAssistance(environment, process.env.NODE_ENV === 'production')
 
 // A public-only deployment must never start with enabled financial, clinical,
 // test-mode or delivery providers. The API router also excludes private routes.
@@ -43,7 +45,8 @@ if (hostedBooking && (staffPortal || process.env.NODE_ENV !== 'production' ||
     environment.AUTH_COOKIE_SECURE !== 'true' || environment.ACCOUNT_EMAIL_PROVIDER !== 'resend' ||
     environment.ACCOUNT_EMAIL_APPROVED !== 'true' || !environment.ACCOUNT_RESEND_API_KEY?.trim() ||
     environment.ACCOUNT_EMAIL_FROM !== 'noreply@mail.vivadermaclinic.com' || !environment.RESEND_DAILY_LIMIT ||
-    environment.OPENAI_API_KEY || environment.ANTHROPIC_API_KEY || environment.SMS_WORKER_ENABLED === 'true' ||
+    (!hostedAI.voice && environment.OPENAI_API_KEY) || (!hostedAI.text && environment.ANTHROPIC_API_KEY) ||
+    environment.SMS_WORKER_ENABLED === 'true' ||
     environment.DATABASE_POOL_MAX > 6 || environment.CLINIC_TIME_ZONE !== 'America/New_York' ||
     (!hostedCare && environment.PATIENT_PHOTO_DIR) || new URL(environment.DATABASE_URL).search !== '?sslmode=verify-full')) {
   throw new Error('Invalid patient booking portal configuration')
@@ -120,12 +123,14 @@ if (localBooking) {
 }
 if (bookingPreview || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true') {
   const disabledProviders = [messagingPreview ? 'disabled' : environment.SMS_PROVIDER, bookingPreview ? 'disabled' : environment.ACCOUNT_EMAIL_PROVIDER,
-    ...(assistantPreview ? [] : [environment.WRITING_PROVIDER, environment.VOICE_PROVIDER])].every(provider => provider === 'disabled')
+    ...(assistantPreview || hostedAI.text ? [] : [environment.WRITING_PROVIDER]),
+    ...(assistantPreview || hostedAI.voice ? [] : [environment.VOICE_PROVIDER])].every(provider => provider === 'disabled')
   const disabledFlags = [environment.STRIPE_PAYMENTS_ENABLED, environment.STRIPE_LIVE_PAYMENTS_ENABLED,
     environment.STRIPE_TAX_ENABLED, environment.DEV_CHECKOUT_ENABLED, messagingPreview ? 'false' : environment.SMS_ENABLED,
     environment.SMS_EXTERNAL_APPROVED, hostedBooking ? 'false' : environment.ACCOUNT_EMAIL_APPROVED,
-    ...(assistantPreview ? [] : [environment.WRITING_CLINICAL_ENABLED, environment.WRITING_NONCLINICAL_ENABLED]), environment.WRITING_EXTERNAL_APPROVED,
-    environment.WRITING_PATIENT_DATA_APPROVED, environment.VOICE_EXTERNAL_APPROVED].every(flag => flag === 'false')
+    ...(assistantPreview || hostedAI.text ? [] : [environment.WRITING_CLINICAL_ENABLED, environment.WRITING_NONCLINICAL_ENABLED]),
+    ...(hostedAI.text ? [] : [environment.WRITING_EXTERNAL_APPROVED, environment.WRITING_PATIENT_DATA_APPROVED]),
+    ...(hostedAI.voice ? [] : [environment.VOICE_EXTERNAL_APPROVED])].every(flag => flag === 'false')
   const callbackApproved = process.env.CALLBACK_EMAIL_APPROVED === 'true' || process.env.CALLBACK_SMS_APPROVED === 'true'
   if (!disabledProviders || !disabledFlags || callbackApproved || environment.STRIPE_SECRET_KEY || environment.STRIPE_WEBHOOK_SECRET) {
     throw new Error('Public release requires disabled payment and external/mock provider settings.')
@@ -133,7 +138,7 @@ if (bookingPreview || staffPortal || environment.PUBLIC_RELEASE_ONLY === 'true')
 }
 
 export const claudeScribe = environment.CLAUDE_SCRIBE_ENABLED === 'true'
-if (claudeScribe || environment.WRITING_PROVIDER === 'claude') {
+if (claudeScribe || (!hostedAI.text && environment.WRITING_PROVIDER === 'claude')) {
   const db = new URL(environment.DATABASE_URL)
   if (process.env.NODE_ENV !== 'test' || environment.BACKEND_HOST !== '127.0.0.1' ||
       db.hostname !== '127.0.0.1' || !db.port || db.port === '5432' || db.pathname !== '/functional_release10' ||

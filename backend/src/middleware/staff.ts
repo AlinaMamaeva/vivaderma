@@ -50,6 +50,8 @@ export const matrix =
   "GET /admin/treatment-categories": "owner",
   "GET /admin/treatments": "owner",
   "GET /admin/treatments/:id/image": "owner",
+  "GET /admin/writing/voice": "owner",
+  "POST /admin/writing/voice": "owner",
   "GET /admin/writing": "owner",
   "GET /notifications": "care",
   "PATCH /admin/appointments/:id/schedule": "schedule",

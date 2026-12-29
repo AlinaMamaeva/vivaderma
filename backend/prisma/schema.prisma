@@ -1167,3 +1167,24 @@ model AccountEmailIntake {
   @@index([expiresAt])
   @@map("account_email_intake")
 }
+
+// Hosted provider counters contain no prompts, client identifiers or recordings.
+model AssistantLimits {
+  id String @id
+  textDaily Int? @map("text_daily")
+  voiceDaily Int? @map("voice_daily")
+  dailyCents Int? @map("daily_cents")
+  monthlyCents Int? @map("monthly_cents")
+  @@map("assistant_limits")
+}
+
+model AssistantDay {
+  day DateTime @id @db.Date
+  texts Int @default(0)
+  recordings Int @default(0)
+  inputTokens BigInt @default(0) @map("input_tokens")
+  outputTokens BigInt @default(0) @map("output_tokens")
+  audioMs BigInt @default(0) @map("audio_ms")
+  heldMicros BigInt @default(0) @map("held_micros")
+  @@map("assistant_days")
+}
