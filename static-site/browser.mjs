@@ -29,7 +29,7 @@ try {
     assert.equal(res.status(),status,path)
     await p.getByRole('heading',{name:title,exact:true}).first().waitFor()
     assert.deepEqual(await p.locator('#account-links a, header > div > a[href$="/book-appointment"]').evaluateAll(links=>links.map(a=>a.href).sort()),
-      ['book-appointment','login','register'].map(path=>'https://portal.vivadermaclinic.com/'+path))
+      ['account','book-appointment','login','register'].map(path=>'https://portal.vivadermaclinic.com/'+path))
     if(path==='/treatments'){
       await p.getByText('Pore-Clearing Facial',{exact:true}).waitFor()
       assert.equal(await p.locator('main article').count(),4)

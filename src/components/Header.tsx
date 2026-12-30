@@ -12,6 +12,7 @@ const portal = 'https://portal.vivadermaclinic.com'
 
 function AccountLinks({ close }: { close: () => void }) {
   return <>
+    <a href={portal + '/account'} referrerPolicy="no-referrer" onClick={close}>My Account</a>
     <a href={portal + '/login'} onClick={close}>Login</a>
     <a href={portal + '/register'} onClick={close}>Sign Up</a>
   </>
