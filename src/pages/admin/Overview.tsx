@@ -4,7 +4,8 @@ import {
   ArrowRight, CalendarCheck, CalendarDays, ChevronRight, Clock3, Mail, MessagesSquare,
   Package, PackagePlus, PhoneIncoming, ShoppingBag, TriangleAlert, UserPlus, Users,
 } from 'lucide-react'
-import { Link, type LinkProps } from 'react-router'
+import type { NavigationGroup } from '../../layouts/DashboardShell'
+import { Link, useOutletContext, type LinkProps } from 'react-router'
 import { useAuth } from '../../context/AuthContext'
 import { getAdminOverview } from '../../services/api/admin'
 import type { AdminOverview as Overview } from '../../types/admin'
@@ -94,6 +95,27 @@ function DashboardContent({ overview, calendar }: { overview: Overview; calendar
       </section>
     </div>
   </>
+}
+
+// The restricted portal does not expose the full dashboard API.
+export function BookingDashboard() {
+  const { user } = useAuth()
+  const groups = useOutletContext<NavigationGroup[]>()
+  const links = groups.flatMap(group => group.items).filter(item => item.to !== '/admin')
+  return <div className={ui.page}>
+    <header className={ui.intro}>
+      <h1 className={admin.heading}>Dashboard</h1>
+      <p>Welcome back, {user?.fullName}!</p>
+    </header>
+    <section aria-labelledby="quick-actions">
+      <h2 id="quick-actions">Quick Actions</h2>
+      <div className={ui.actions}>
+        {links.map(({ label, icon: Icon, to }) => <Link key={to} to={to}>
+          <Icon size={19} aria-hidden />{label}<ChevronRight size={15} aria-hidden />
+        </Link>)}
+      </div>
+    </section>
+  </div>
 }
 
 export function AdminOverview() {

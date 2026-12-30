@@ -31,6 +31,7 @@ const BookingPage = lazy(() => import('./pages/BookingPage').then((module) => ({
 const AdminAppointments = lazy(() => import('./pages/admin/Appointments').then((module) => ({ default: module.AdminAppointments })))
 const AdminCallbacks = lazy(() => import('./pages/admin/Callbacks').then((module) => ({ default: module.AdminCallbacks })))
 const AdminMessages = lazy(() => import('./pages/admin/Messages').then((module) => ({ default: module.AdminMessages })))
+const BookingDashboard = lazy(() => import('./pages/admin/Overview').then((module) => ({ default: module.BookingDashboard })))
 const AdminOverview = lazy(() => import('./pages/admin/Overview').then((module) => ({ default: module.AdminOverview })))
 const AdminPatients = lazy(() => import('./pages/admin/Patients').then((module) => ({ default: module.AdminPatients })))
 const AdminPatientDetails = lazy(() => import('./pages/admin/PatientDetails').then((module) => ({ default: module.AdminPatientDetails })))
@@ -130,7 +131,7 @@ export function App() {
     </Route>
     <Route element={<ProtectedRoute role="ADMIN" />}>
       <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<Navigate replace to="/admin/appointments" />} />
+        <Route index element={<RouteContent><BookingDashboard /></RouteContent>} />
         <Route path="settings/schedule" element={<Suspense fallback={<p role="status">Loading…</p>}><AdminClinicSchedule /></Suspense>} />
         {!payments && <Route path="settings" element={<Navigate replace to="/admin/settings/schedule" />} />}
         {(payments || storeAdmin) && <Route path="settings/shipping" element={<RouteContent><ShippingSettingsPage /></RouteContent>} />}

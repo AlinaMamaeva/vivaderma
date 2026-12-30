@@ -11,7 +11,7 @@ import { AdminActionMenu, InitialsAvatar } from '../pages/admin/AdminWorkspace'
 import { authErrorMessage } from '../services/api/auth'
 import styles from './AdminShell.module.scss'
 
-type NavigationGroup = { label: string; items: readonly { label: string; to: string; icon: LucideIcon }[] }
+export type NavigationGroup = { label: string; items: readonly { label: string; to: string; icon: LucideIcon }[] }
 
 export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; groups: readonly NavigationGroup[] }) {
   const patient = area === 'patient'
@@ -133,7 +133,7 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
       </header>
       <main className={styles.content}>
         {!staffOnly && !booking && !patient && <BackToDashboard />}
-        {allowed(pathname) ? <Outlet /> : pathname === '/admin' ? <Navigate replace to={'/admin/' + (destinations.find(page => allowed('/admin/' + page)) ?? 'security')} /> :
+        {allowed(pathname) ? <Outlet context={visible} /> : pathname === '/admin' ? <Navigate replace to={'/admin/' + (destinations.find(page => allowed('/admin/' + page)) ?? 'security')} /> :
           <section role="alert"><h1>Access restricted</h1><p>Your staff role does not include this page.</p><Link to="/admin">Return to your workspace</Link></section>}
       </main>
     </div>
