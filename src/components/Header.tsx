@@ -51,7 +51,7 @@ export function Header() {
 function BookingHeader() {
   const { user } = useAuth()
   return <HeaderContent publicOnly={false} booking
-    profilePath={user ? dashboardPath(user.role) : '/login'} profileLabel={user ? 'My account' : 'Sign in'} />
+    profilePath={user ? dashboardPath(user.role) : '/login'} profileLabel={user?.role === 'ADMIN' ? 'Dashboard' : user ? 'My Account' : 'Sign in'} />
 }
 
 function AccountHeader() {
@@ -60,7 +60,7 @@ function AccountHeader() {
   const { data: cart } = useCart()
   const count = cart?.count ?? 0
   const profilePath = user ? dashboardPath(user.role) : '/login'
-  const profileLabel = user ? 'My account' : 'Sign in'
+  const profileLabel = user?.role === 'ADMIN' ? 'Dashboard' : user ? 'My Account' : 'Sign in'
   return <HeaderContent publicOnly={false} booking={shop} count={count} profilePath={profilePath} profileLabel={profileLabel} />
 }
 

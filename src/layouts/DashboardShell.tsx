@@ -119,7 +119,9 @@ export function DashboardShell({ area, groups }: { area: 'admin' | 'patient'; gr
           {collapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
         </button>
         <div className={styles.headerActions}>
-          <Link to={staffOnly || booking ? "https://vivadermaclinic.com/" : "/"} className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</Link>
+          {staffOnly || booking
+            ? <a href="https://vivadermaclinic.com/" referrerPolicy="no-referrer" className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</a>
+            : <Link to="/" className={styles.website}><ArrowUpRight size={16} aria-hidden="true" />View website</Link>}
           {allowed(home + '/notifications') && <NotificationBell />}
           {user && <AdminActionMenu label={roleLabel + ' account'} triggerClassName={styles.accountButton}
             trigger={<><InitialsAvatar name={user.fullName} /><span>{user.fullName}</span><ChevronDown size={16} aria-hidden="true" /></>}
