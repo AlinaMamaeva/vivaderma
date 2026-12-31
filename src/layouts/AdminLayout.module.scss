@@ -1,7 +1,7 @@
 .shell {
-  --admin-background: #f3f2ef;
+  --admin-background: var(--surface);
   --admin-border: var(--line);
-  --admin-ink: #49443d;
+  --admin-ink: var(--ink);
   --admin-taupe: var(--brand);
   display: grid;
   min-height: 100dvh;
@@ -34,7 +34,7 @@
 
     &[aria-current='page'],
     &:hover {
-      background: #ece8e2;
+      background: var(--highlight);
     }
 
     small {

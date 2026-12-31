@@ -13,7 +13,7 @@
 
 .card, .feedback {
   min-width: 0;
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: var(--card-radius);
   color: var(--ink);
   background: #fff;
@@ -34,7 +34,7 @@
   min-width: 3.6rem;
   padding: 0.55rem;
   border-radius: 0.65rem;
-  background: #ede6dd;
+  background: var(--highlight);
   color: var(--brand);
 
   span { font-size: 0.74rem; font-weight: 650; }
@@ -68,7 +68,7 @@
 }
 
 .details {
-  border-top: 1px solid #eee9e3;
+  border-top: 1px solid var(--highlight);
   padding-inline: clamp(0.85rem, 2.5vw, 1.25rem);
 
   summary {
@@ -83,7 +83,7 @@
     font-size: 0.875rem;
     font-weight: 650;
 
-    &:focus-visible { outline: 2px solid #87755f; outline-offset: 0.1rem; }
+    &:focus-visible { outline: 2px solid var(--brand); outline-offset: 0.1rem; }
     &::-webkit-details-marker { display: none; }
   }
 
@@ -96,7 +96,7 @@
     margin: 0 0 0.9rem;
     padding: 0.85rem;
     border-radius: 0.6rem;
-    background: #f7f4f0;
+    background: var(--paper);
     overflow-wrap: anywhere;
   }
   dt { color: var(--brand); font-size: 0.8rem; font-weight: 650; }

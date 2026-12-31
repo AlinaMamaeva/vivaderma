@@ -7,7 +7,7 @@
   h1, h2, h3 {
     font-family: var(--font-serif);
     font-weight: 400;
-    color: #49443d;
+    color: var(--ink);
     overflow-wrap: anywhere;
   }
 
@@ -21,12 +21,12 @@
   flex-wrap: wrap;
   gap: 1.25rem;
   padding: clamp(1.4rem, 4.5vw, 3.4rem);
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 1.15rem;
-  background: linear-gradient(115deg, #eae5dd, #f1ede6);
+  background: linear-gradient(115deg, var(--highlight), var(--surface));
 
   h1 { font-size: clamp(2.3rem, 5.5vw, 4.35rem); line-height: 1.04; }
-  p { margin-top: 0.7rem; color: #5e5548; line-height: 1.6; }
+  p { margin-top: 0.7rem; color: var(--brand); line-height: 1.6; }
 }
 
 .primary, .secondary {
@@ -47,25 +47,25 @@
 }
 
 .primary {
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
 
-  &:hover { background: #49443d; }
+  &:hover { background: var(--ink); }
 }
 
 .secondary {
-  border-color: #e7e4df;
+  border-color: var(--line);
   background: #fff;
-  color: #5e5548;
+  color: var(--brand);
 
-  &:hover { background: #f6f5f2; }
+  &:hover { background: var(--paper); }
 }
 
 .appointment {
   display: grid;
   gap: 1rem;
   padding: clamp(1rem, 3vw, 1.65rem);
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 0.9rem;
   background: #fff;
 }
@@ -83,14 +83,14 @@
   width: 2.65rem;
   height: 2.65rem;
   border-radius: 0.65rem;
-  background: #eae5dd;
-  color: #5e5548;
+  background: var(--highlight);
+  color: var(--brand);
 }
 
 .appointmentDetails {
   display: grid;
   gap: 0.3rem;
-  color: #5e5548;
+  color: var(--brand);
   line-height: 1.5;
 
   h3 { font-size: 1.35rem; }
@@ -123,16 +123,16 @@
     align-content: start;
     gap: 0.42rem;
     padding: 1rem;
-    border: 1px solid #e7e4df;
+    border: 1px solid var(--line);
     border-radius: 0.85rem;
     background: #fff;
-    color: #49443d;
+    color: var(--ink);
     text-decoration: none;
     transition: background-color 160ms ease, border-color 160ms ease;
 
     &:hover {
-      border-color: #c9bdac;
-      background: #fcfaf7;
+      border-color: var(--edge);
+      background: var(--paper);
     }
 
     strong {
@@ -144,13 +144,13 @@
   }
 }
 
-.arrow { align-self: center; color: #5e5548; }
+.arrow { align-self: center; color: var(--brand); }
 
 .description, .detail {
   grid-column: 1 / -1;
   font-size: 0.87rem;
   line-height: 1.45;
-  color: #5e5548;
+  color: var(--brand);
 }
 
 .detail { font-weight: 650; }

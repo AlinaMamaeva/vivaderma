@@ -2,7 +2,7 @@
 
 .page {
   padding: clamp(2rem, 6vw, 5rem) clamp(0.75rem, 4vw, 3rem);
-  background: #f3f2ef;
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -42,7 +42,7 @@
 .card {
   min-width: 0;
   padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid #e1ddd6;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: #fff;
 
@@ -58,7 +58,7 @@
     width: 100%;
     min-width: 0;
     padding: 0.7rem 0.75rem;
-    border: 1px solid #c9beb2;
+    border: 1px solid var(--edge);
     border-radius: var(--control-radius);
     background: #fff;
     color: inherit;
@@ -104,7 +104,7 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.55rem 0.65rem;
-  border: 1px solid #d5cec3;
+  border: 1px solid var(--neutral);
   border-radius: var(--control-radius);
   cursor: pointer;
   font-size: 0.875rem;
@@ -115,12 +115,12 @@
 
   &:has(:checked) {
     border-color: var(--brand);
-    background: #ece8e2;
+    background: var(--highlight);
   }
 
   &:has(:disabled) {
-    background: #f3f2ef;
-    color: #777570;
+    background: var(--surface);
+    color: var(--brand);
     cursor: default;
     text-decoration: line-through;
   }
@@ -134,7 +134,7 @@
     grid-template-columns: 5rem minmax(0, 1fr);
     gap: 0.75rem;
     padding-block: 0.75rem;
-    border-bottom: 1px solid #e1ddd6;
+    border-bottom: 1px solid var(--line);
   }
 
   dt { font-weight: 600; }

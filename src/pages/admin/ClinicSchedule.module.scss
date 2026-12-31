@@ -54,7 +54,7 @@
   font-weight: 500;
 
   input { position: absolute; opacity: 0; inline-size: 2.5rem; block-size: 1.5rem; margin: 0; cursor: inherit; z-index: 1; }
-  input:focus-visible + .track { outline: 2px solid #786857; outline-offset: 3px; }
+  input:focus-visible + .track { outline: 2px solid var(--brand); outline-offset: 3px; }
   input:checked + .track { background: var(--admin-taupe); border-color: var(--admin-taupe); }
   input:checked + .track::after { transform: translateX(1rem); }
   input:disabled { cursor: default; }
@@ -64,9 +64,9 @@
   width: 2.5rem;
   height: 1.48rem;
   flex-shrink: 0;
-  border: 1px solid #c5bdb1;
+  border: 1px solid var(--edge);
   border-radius: 2rem;
-  background: #e6e1da;
+  background: var(--line);
 
   &::after { content: ''; position: absolute; top: .13rem; left: .13rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(54 44 34 / 20%); }
 }
@@ -85,15 +85,15 @@
   padding: .55rem .75rem;
   text-align: center;
 }
-.schedule .add { justify-self: start; background: #f7f4ef; border-color: #ded7cd; color: var(--admin-taupe); }
-.schedule .add:hover:not(:disabled), .schedule .secondary:hover:not(:disabled) { background: #eee9e2; }
+.schedule .add { justify-self: start; background: var(--paper); border-color: var(--neutral); color: var(--admin-taupe); }
+.schedule .add:hover:not(:disabled), .schedule .secondary:hover:not(:disabled) { background: var(--highlight); }
 .schedule .remove { color: #824e47; border-color: #e7d9d5; background: #fff; white-space: nowrap; }
 .schedule .remove:hover:not(:disabled) { background: #faf0ed; }
 .schedule .primary { background: var(--admin-taupe); border-color: var(--admin-taupe); color: #fff; }
-.schedule .primary:hover:not(:disabled) { background: #4d4438; }
-.schedule .secondary { color: var(--admin-taupe); background: #fff; border-color: #cfc5b8; }
+.schedule .primary:hover:not(:disabled) { background: var(--ink); }
+.schedule .secondary { color: var(--admin-taupe); background: #fff; border-color: var(--edge); }
 .blocks { display: grid; gap: .65rem; }
-.schedule .block { display: grid; gap: .75rem; padding: .85rem; background: #faf9f7; border: 1px solid var(--admin-border); border-radius: .55rem; }
+.schedule .block { display: grid; gap: .75rem; padding: .85rem; background: var(--paper); border: 1px solid var(--admin-border); border-radius: .55rem; }
 .blockHeader { display: flex; align-items: end; gap: .65rem; flex-wrap: wrap; }
 .blockHeader label { flex: 1 1 11rem; }
 .blockDates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); align-items: end; gap: .65rem; }

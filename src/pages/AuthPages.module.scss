@@ -2,14 +2,14 @@
   display: grid;
   justify-items: center;
   padding: clamp(2rem, 7vw, 5rem) clamp(1rem, 4vw, 2rem);
-  background: #f3f2ef;
+  background: var(--surface);
   color: var(--ink);
 }
 
 .card {
   width: min(100%, 31rem);
   padding: clamp(1.25rem, 5vw, 2.5rem);
-  border: 1px solid #e1ddd6;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: #fff;
 
@@ -38,7 +38,7 @@
     min-width: 0;
     width: 100%;
     padding: 0.65rem 0.75rem;
-    border: 1px solid #c9beb2;
+    border: 1px solid var(--edge);
     border-radius: var(--control-radius);
     color: inherit;
     font: inherit;
@@ -113,7 +113,7 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 0.7rem;
-  background: #eee8e0;
+  background: var(--highlight);
   color: var(--brand);
 }
 
@@ -122,9 +122,9 @@
 
 .recoveryNotice {
   padding: 0.85rem 1rem;
-  border: 1px solid #e7e0d7;
+  border: 1px solid var(--line);
   border-radius: 0.6rem;
-  background: #f7f4ee;
+  background: var(--paper);
 }
 
 .recoveryFooter { margin: 0.85rem 0 0; font-size: 0.9rem; }

@@ -24,7 +24,7 @@
     span { display: block; }
 
     &[aria-current='date'] {
-      background: #5e5548;
+      background: var(--brand);
       color: white;
     }
   }
@@ -41,7 +41,7 @@
   padding: 0;
 
   li {
-    border-top: 1px solid #e1ddd6;
+    border-top: 1px solid var(--line);
     padding-block: 0.7rem;
   }
 
@@ -53,13 +53,13 @@
   margin-inline-start: 0.5rem;
   padding: 0.15rem 0.45rem;
   border-radius: 999px;
-  background: #f0ebe4;
+  background: var(--surface);
   font-size: 0.85rem;
   text-transform: capitalize;
 
   &[data-state='completed'] { background: #e6eee3; }
   &[data-state='incomplete'] { background: #f4e7e4; }
-  &[data-state='unscheduled'] { background: #f1f1f0; color: #5e5548; }
+  &[data-state='unscheduled'] { background: var(--surface); color: var(--brand); }
 }
 
 .note { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -68,7 +68,7 @@
 .feedback textarea {
   width: 100%;
   padding: 0.55rem 0.65rem;
-  border: 1px solid #e1ddd6;
+  border: 1px solid var(--line);
   border-radius: 0.35rem;
   color: inherit;
   font: inherit;
@@ -76,5 +76,5 @@
 
 .feedback button { margin-top: 0.6rem; }
 .error { color: #8b2e27; }
-.details { margin-block: 0.55rem; padding: 0.65rem; border: 1px solid #e1ddd6; border-radius: 0.4rem; }
+.details { margin-block: 0.55rem; padding: 0.65rem; border: 1px solid var(--line); border-radius: 0.4rem; }
 .details summary { cursor: pointer; overflow-wrap: anywhere; }

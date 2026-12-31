@@ -24,16 +24,16 @@
     min-width: 2.75rem;
     min-height: 2.75rem;
     padding: .45rem .65rem;
-    border: 1px solid #ded5ca;
+    border: 1px solid var(--neutral);
     border-radius: .85rem;
-    color: #604f40;
+    color: var(--brand);
     background: white;
     font-size: .88rem;
     font-weight: 550;
   }
-  button:enabled:hover { background: #efeae4; }
+  button:enabled:hover { background: var(--highlight); }
   button[aria-current], button[aria-current]:hover { background: var(--brand); border-color: var(--brand); color: white; }
-  button:disabled { background: #f4f1ed; color: #776e64; cursor: default; }
+  button:disabled { background: var(--surface); color: var(--brand); cursor: default; }
   button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   @container (max-width: 370px) {
     button { min-width: 2.25rem; min-height: var(--touch); padding-inline: .35rem; font-size: .8rem; }

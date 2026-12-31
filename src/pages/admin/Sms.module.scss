@@ -4,8 +4,8 @@
   --appointment-card: #fff;
   --appointment-accent: var(--brand);
   --appointment-border: var(--line);
-  --appointment-muted: #70675d;
-  color: #49443d;
+  --appointment-muted: var(--brand);
+  color: var(--ink);
 }
 
 .stack {
@@ -22,7 +22,7 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   gap: 0.8rem;
   min-width: 0;
   padding: clamp(1rem, 3vw, 1.45rem);
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 0.9rem;
   background: #fff;
 }
@@ -35,7 +35,7 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
 }
 .card h3 { font: 400 1.2rem / 1.2 var(--font-serif); overflow-wrap: anywhere; }
 .card :is(h2, h3, p), .dialog h2, .empty p, .error p { margin: 0; }
-.muted, .delivery dt { color: #5e5548; font-size: 0.88rem; line-height: 1.45; }
+.muted, .delivery dt { color: var(--brand); font-size: 0.88rem; line-height: 1.45; }
 .success { color: #36513b; }
 .error { color: #8b2e27; }
 .error button { margin-top: 0.55rem; }
@@ -45,10 +45,10 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   align-items: center;
   gap: 0.55rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #ded6cb;
+  border: 1px solid var(--neutral);
   border-radius: 0.65rem;
-  color: #5e5548;
-  background: #f1ece5;
+  color: var(--brand);
+  background: var(--surface);
   font-weight: 600;
 
   svg { flex-shrink: 0; }
@@ -102,9 +102,9 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
     min-width: 0;
     min-height: 2.55rem;
     padding: 0.45rem 0.65rem;
-    border: 1px solid #c8c0b4;
+    border: 1px solid var(--edge);
     border-radius: 0.5rem;
-    color: #49443d;
+    color: var(--ink);
     background: #fff;
     font: inherit;
     font-weight: 400;
@@ -121,7 +121,7 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   gap: 0.6rem 1rem;
   align-items: start;
   padding: 0.85rem;
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 0.65rem;
 
   dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 0.35rem; margin: 0; }
@@ -144,13 +144,13 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   gap: 0.5rem;
   padding: 1.5rem 0.75rem;
   text-align: center;
-  color: #5e5548;
-  background: #f8f5f0;
+  color: var(--brand);
+  background: var(--paper);
   border-radius: 0.65rem;
 }
 
 .event {
-  border-top: 1px solid #ebe5de;
+  border-top: 1px solid var(--highlight);
 
   summary {
     display: flex;
@@ -163,7 +163,7 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   }
   &[open] summary svg { transform: rotate(180deg); }
 }
-.eventState { margin-left: auto; color: #5e5548; font-size: 0.8rem; }
+.eventState { margin-left: auto; color: var(--brand); font-size: 0.8rem; }
 .eventFields { padding: 0 0.45rem 0.25rem; }
 
 .toggleRow {
@@ -187,20 +187,20 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
     align-items: center;
     height: 1.5rem;
     padding: 0.16rem;
-    border: 1px solid #968d80;
+    border: 1px solid var(--brand);
     border-radius: 1rem;
-    background: #f0ece6;
+    background: var(--surface);
     pointer-events: none;
 
-    &::before { content: ''; width: 1rem; height: 1rem; border-radius: 50%; background: #5e5548; }
+    &::before { content: ''; width: 1rem; height: 1rem; border-radius: 50%; background: var(--brand); }
   }
 
   input:checked + span {
     justify-content: flex-end;
-    background: #5e5548;
+    background: var(--brand);
     &::before { background: #fff; }
   }
-  input:focus-visible + span { outline: 2px solid #5e5548; outline-offset: 3px; }
+  input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 3px; }
   input:disabled + span { opacity: 0.6; }
   @media (forced-colors: active) {
     > span::before { background: ButtonText; }
@@ -215,16 +215,16 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   width: 100%;
   min-height: 2.8rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 0.6rem;
   background: #fff;
   color: inherit;
   text-align: left;
   font: inherit;
   cursor: pointer;
-  &:hover { background: #f8f5f0; }
+  &:hover { background: var(--paper); }
 
-  small { display: block; color: #5e5548; overflow-wrap: anywhere; }
+  small { display: block; color: var(--brand); overflow-wrap: anywhere; }
 }
 .recipient button { margin-inline-start: auto; }
 .eligibility {
@@ -238,7 +238,7 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   gap: 0.35rem;
   padding: 0.85rem;
   border-radius: 0.6rem;
-  background: #f8f5f0;
+  background: var(--paper);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -248,10 +248,10 @@ fieldset.stack { padding: 0; margin: 0; border: 0; }
   width: min(32rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 1.25rem;
-  border: 1px solid #ded6cb;
+  border: 1px solid var(--neutral);
   border-radius: 0.9rem;
   background: #fff;
-  color: #49443d;
+  color: var(--ink);
   &::backdrop { background: rgb(45 36 27 / 38%); }
   .actions { justify-content: flex-end; }
 }

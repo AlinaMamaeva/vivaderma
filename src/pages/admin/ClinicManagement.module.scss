@@ -56,7 +56,7 @@
   padding: 0.75rem;
   border: 1px solid var(--admin-border);
   border-radius: 0.4rem;
-  background: #f6f3ef;
+  background: var(--paper);
 
   ul { margin-bottom: 0; padding-left: 1.2rem; }
 }
@@ -74,7 +74,7 @@
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: contain;
-    background: #f6f3ef;
+    background: var(--paper);
   }
 
   form { display: grid; justify-items: start; gap: 0.35rem; }

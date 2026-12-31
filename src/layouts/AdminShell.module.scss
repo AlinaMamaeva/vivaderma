@@ -1,9 +1,9 @@
 .shell {
-  --admin-background: #f6f5f2;
+  --admin-background: var(--paper);
   --admin-border: var(--line);
-  --admin-ink: #49443d;
+  --admin-ink: var(--ink);
   --admin-taupe: var(--brand);
-  --admin-muted: #70675d;
+  --admin-muted: var(--brand);
   display: grid;
   grid-template-columns: 14.75rem minmax(0, 1fr);
   min-height: 100dvh;
@@ -59,10 +59,10 @@
     font-size: 0.84rem;
 
     svg { flex: 0 0 auto; color: var(--admin-taupe); }
-    @media (hover: hover) { &:hover { background: #f5f2ed; } }
+    @media (hover: hover) { &:hover { background: var(--surface); } }
     &[aria-current='page'] {
-      background: #ece6de;
-      color: #40362c;
+      background: var(--highlight);
+      color: var(--ink);
       font-weight: 650;
     }
   }
@@ -145,7 +145,7 @@
   font: inherit;
   cursor: pointer;
 
-  &:hover { background: #f5f2ed; }
+  &:hover { background: var(--surface); }
 }
 
 .collapse { display: inline-grid; }
@@ -177,7 +177,7 @@
 }
 
 .shell :focus-visible {
-  outline: 2px solid #786857;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
@@ -230,7 +230,7 @@
 
 .shell[data-area='patient'] {
   .navigation a { min-height: 2.45rem; }
-  .navigation a[aria-current='page'] { background: #eae5dd; }
+  .navigation a[aria-current='page'] { background: var(--highlight); }
   .sidebar { z-index: 2; }
 }
 
@@ -250,7 +250,7 @@
       inset-inline-start: calc(100% - 0.15rem);
       padding: 0.4rem 0.65rem;
       border-radius: 0.35rem;
-      background: #5e5548;
+      background: var(--brand);
       color: #fff;
       white-space: nowrap;
       pointer-events: none;
@@ -269,12 +269,12 @@
   gap: .45rem;
   margin-bottom: 1rem;
   padding: .55rem .85rem;
-  border: 1px solid #ded5ca;
+  border: 1px solid var(--neutral);
   border-radius: 1.25rem;
   background: white;
-  color: #604f40;
+  color: var(--brand);
   font: 550 .875rem/1.4 var(--font-sans, sans-serif);
   text-decoration: none;
 
-  &:hover { background: #efeae4; border-color: #c5b6a5; }
+  &:hover { background: var(--highlight); border-color: var(--edge); }
 }

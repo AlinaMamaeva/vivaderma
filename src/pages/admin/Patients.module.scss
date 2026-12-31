@@ -168,10 +168,10 @@
   font-weight: 650;
   text-decoration: none;
   svg { flex-shrink: 0; }
-  &:hover { background: #494035; border-color: #494035; }
+  &:hover { background: var(--ink); border-color: var(--ink); }
 }
-.summaryLink { margin-top: auto; border-color: var(--admin-border); background: #faf8f5; color: var(--admin-taupe);
-  &:hover { background: #eee8e0; border-color: #d6ccbf; }
+.summaryLink { margin-top: auto; border-color: var(--admin-border); background: var(--paper); color: var(--admin-taupe);
+  &:hover { background: var(--highlight); border-color: var(--neutral); }
 }
 .communicationCard {
   display: grid;
@@ -180,11 +180,11 @@
   gap: clamp(.8rem, 2vw, 1.2rem);
   max-width: 36rem;
   padding: clamp(1rem, 3vw, 1.5rem);
-  background: #faf8f5;
+  background: var(--paper);
   border: 1px solid var(--admin-border);
   border-radius: .75rem;
 }
-.communicationIcon { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: .75rem; background: #eee7dc; color: var(--admin-taupe); }
+.communicationIcon { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: .75rem; background: var(--highlight); color: var(--admin-taupe); }
 .communicationContent { display: grid; justify-items: start; gap: .65rem; min-width: 0;
   h3 { margin: 0; font: 400 1.55rem / 1.2 var(--font-serif); }
   p { margin: 0; color: var(--admin-muted); font-size: .93rem; line-height: 1.5; }
@@ -255,8 +255,8 @@
   justify-content: space-between;
   gap: .75rem;
   padding: 1rem 1.25rem;
-  border-top: 1px solid #eee9e2;
-  color: #6a6054;
+  border-top: 1px solid var(--highlight);
+  color: var(--brand);
   font-size: .87rem;
 
   @media (max-width: 560px) {

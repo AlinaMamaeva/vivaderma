@@ -21,7 +21,7 @@
   }
 
   input[readonly] {
-    background: #f3f2ef;
+    background: var(--surface);
   }
 
   button {
@@ -31,7 +31,7 @@
 
 .hint {
   margin: -0.5rem 0 0;
-  color: #5e5548;
+  color: var(--brand);
   font-size: 0.875rem;
 }
 

@@ -5,10 +5,10 @@
   max-width: none;
   max-height: calc(100dvh - 2rem);
   padding: 0;
-  border: 1px solid #e8e0d8;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: #fffdfb;
-  color: #49443d;
+  background: var(--paper);
+  color: var(--ink);
   opacity: 0;
   transform: translateY(0.5rem);
   transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
@@ -66,11 +66,11 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #5e5548;
+  color: var(--brand);
   cursor: pointer;
 
   &:hover {
-    background: #f2efeb;
+    background: var(--surface);
   }
 }
 
@@ -100,7 +100,7 @@
     width: 100%;
     min-width: 0;
     padding: 0.65rem 0.75rem;
-    border: 1px solid #c9beb2;
+    border: 1px solid var(--edge);
     border-radius: 0.35rem;
     background: #fff;
     color: inherit;
@@ -118,7 +118,7 @@
 .notice,
 .status {
   margin: 0;
-  color: #5e5548;
+  color: var(--brand);
   font-size: 0.875rem;
   line-height: 1.5;
 }
@@ -136,13 +136,13 @@
   padding: 0.75rem 1.25rem;
   border: 0;
   border-radius: 999px;
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
   font: inherit;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: #49443d;
+    background: var(--ink);
   }
 
   &:disabled {

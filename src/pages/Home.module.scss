@@ -3,8 +3,8 @@
   grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
   grid-template-areas: 'portrait copy';
   min-height: clamp(30rem, 50vw, 47rem);
-  background: linear-gradient(110deg, #deded9, #cbc9c3);
-  color: #49443d;
+  background: linear-gradient(110deg, var(--hero-light), var(--hero-dark));
+  color: var(--ink);
 }
 
 .copy {
@@ -39,7 +39,7 @@
   }
 
   p {
-    color: #49443d;
+    color: var(--ink);
     font-family: system-ui, sans-serif;
     line-height: 1.7;
   }
@@ -49,7 +49,7 @@
   display: inline-block;
   margin-top: 1.75rem;
   padding: 0.85rem 1.75rem;
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
   font-size: 0.875rem;
   letter-spacing: 0.1em;
@@ -58,7 +58,7 @@
 
   &:hover,
   &:focus-visible {
-    background: #49443d;
+    background: var(--ink);
   }
 }
 

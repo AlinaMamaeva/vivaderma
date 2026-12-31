@@ -6,8 +6,8 @@
   align-items: center;
   padding: 1.25rem 1rem;
   font-size: .93rem;
-  & + & { border-top: 1px solid #eee9e2; }
-  &[data-status='PENDING'] { background: #fbf8f4; }
+  & + & { border-top: 1px solid var(--highlight); }
+  &[data-status='PENDING'] { background: var(--paper); }
   strong { font-weight: 600; }
   time { text-wrap: balance; }
 }
@@ -17,7 +17,7 @@
   gap: .5rem;
   font-variant-numeric: tabular-nums;
   font-size: .88rem;
-  svg { flex: none; color: #8e7a61; }
+  svg { flex: none; color: var(--brand); }
 }
 .status {
   white-space: nowrap;
@@ -28,12 +28,12 @@
 }
 .details {
   padding: 1rem;
-  background: #f8f5f1;
+  background: var(--paper);
   border-radius: .9rem;
   font-size: .9rem;
   > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; }
   > div + div { margin-top: .75rem; }
-  dt { color: #70675d; }
+  dt { color: var(--brand); }
   dd { margin: 0; }
   dd time { font-size: inherit; color: inherit; }
 }
@@ -48,13 +48,13 @@
   legend { padding: 0; margin-bottom: .6rem; font-weight: 600; }
   label {
     display: flex; align-items: center; gap: .45rem;
-    padding: .75rem .85rem; border: 1px solid #e3dbd1; border-radius: .75rem;
+    padding: .75rem .85rem; border: 1px solid var(--line); border-radius: .75rem;
     cursor: pointer; font-size: .88rem;
   }
-  label:has(:checked) { background: #f8f4ee; border-color: #8d775f; }
-  input { margin: 0; accent-color: #705c49; }
+  label:has(:checked) { background: var(--paper); border-color: var(--brand); }
+  input { margin: 0; accent-color: var(--brand); }
 }
-.note { font-size: .85rem; color: #70675d; margin: .65rem 0 1.4rem; }
+.note { font-size: .85rem; color: var(--brand); margin: .65rem 0 1.4rem; }
 @container (max-width: 60rem) {
   .toolbar.toolbar { flex-direction: column-reverse; align-items: stretch; }
   .toolbar > label { width: 100%; }

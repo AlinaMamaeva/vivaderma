@@ -2,12 +2,12 @@
 
 .page,
 .drawer {
-  --appointment-page: #f6f5f2;
+  --appointment-page: var(--paper);
   --appointment-card: #fff;
   --appointment-accent: var(--brand);
-  --appointment-text: #49443d;
+  --appointment-text: var(--ink);
   --appointment-border: var(--line);
-  --appointment-muted: #70675d;
+  --appointment-muted: var(--brand);
 
   color: var(--appointment-text);
   font-size: 0.9375rem;
@@ -61,8 +61,8 @@
   height: 2.15rem;
   place-items: center;
   border-radius: 0.55rem;
-  background: #f0ece6;
-  color: #5e5548;
+  background: var(--surface);
+  color: var(--brand);
 
   &[data-category='pending'] { background: #f8efdc; color: #765827; }
   &[data-category='confirmed'] { background: #e8f0e8; color: #426349; }
@@ -171,7 +171,7 @@
   text-align: left;
   font-size: 0.875rem;
 
-  thead { background: #faf9f7; color: var(--appointment-muted); }
+  thead { background: var(--paper); color: var(--appointment-muted); }
   th, td { min-width: 0; padding: 0.7rem 0.7rem; }
   thead th { font-size: 0.8rem; font-weight: 650; white-space: nowrap; }
   th:first-child { width: 31%; padding-left: 1rem; }
@@ -180,7 +180,7 @@
   th:nth-child(4) { width: 15%; }
   th:last-child { width: 7%; }
   tbody tr { border-top: 1px solid var(--appointment-border); }
-  tbody tr:hover { background: #fbfaf8; }
+  tbody tr:hover { background: var(--paper); }
 }
 
 .clientButton {
@@ -207,8 +207,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #eee9e2;
-  color: #5e5548;
+  background: var(--highlight);
+  color: var(--brand);
   font-size: 0.74rem;
   font-weight: 650;
 }
@@ -240,7 +240,7 @@
   background: none;
   cursor: pointer;
 
-  &:hover { background: #f2efea; border-color: #e7e4df; }
+  &:hover { background: var(--surface); border-color: var(--line); }
 }
 
 .menu {
@@ -250,10 +250,10 @@
   padding: 0.3rem;
   width: min(13rem, calc(100vw - 1rem));
   max-height: calc(100dvh - 1rem);
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 0.55rem;
   background: #fff;
-  color: #49443d;
+  color: var(--ink);
   box-shadow: 0 12px 28px rgb(42 34 26 / 12%);
 
   button, a {
@@ -269,7 +269,7 @@
     padding: 0.55rem 0.6rem;
     cursor: pointer;
 
-    &:hover, &:focus-visible { background: #f6f3ef; }
+    &:hover, &:focus-visible { background: var(--paper); }
     &:disabled { opacity: 0.55; cursor: default; }
     &[data-destructive='true'] { color: #864d48; }
   }
@@ -350,7 +350,7 @@
   padding: 1rem;
   border: 1px solid var(--appointment-border);
   border-radius: 0.55rem;
-  background: #faf9f7;
+  background: var(--paper);
 
   h3 { margin: 0; font: 400 1.35rem var(--font-serif); }
   > .secondary { margin-top: 0.8rem; }
@@ -420,7 +420,7 @@
 }
 
 .page :focus-visible, .drawer :focus-visible, .menu :focus-visible {
-  outline: 2px solid #786857;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
@@ -491,8 +491,8 @@
   white-space: nowrap;
   padding: 0.2rem 0.55rem;
   font-size: 0.75rem;
-  color: #625649;
-  background: #f0ece6;
+  color: var(--brand);
+  background: var(--surface);
 
   &[data-registered='true'] { color: #426349; background: #e8f0e8; }
 }

@@ -1,38 +1,38 @@
 .tabs {
   display: flex; flex-wrap: wrap; gap: .4rem;
-  a, a:visited { padding: .7rem 1rem; border-radius: 2rem; color: #5e5548; text-decoration: none; font-weight: 500; }
-  a:hover { background: #f4efe8; }
-  a[aria-current='page'] { color: white; background: #5e5548; }
+  a, a:visited { padding: .7rem 1rem; border-radius: 2rem; color: var(--brand); text-decoration: none; font-weight: 500; }
+  a:hover { background: var(--surface); }
+  a[aria-current='page'] { color: white; background: var(--brand); }
 }
 .editor {
   margin-top: 1.2rem;
-  color: #49443d;
+  color: var(--ink);
   fieldset { padding: 0; margin: 0; border: none; min-width: 0; }
   [hidden] { display: none; }
-  section, dialog, footer { background: white; border: 1px solid #e4ddd3; border-radius: 1.15rem; padding: clamp(1rem, 2vw, 1.7rem); min-width: 0; color: inherit; }
+  section, dialog, footer { background: white; border: 1px solid var(--line); border-radius: 1.15rem; padding: clamp(1rem, 2vw, 1.7rem); min-width: 0; color: inherit; }
   header, footer, .tools { display: flex; gap: .8rem; align-items: center; }
-  header { border-bottom: 1px solid #eee8df; padding-bottom: 1rem; margin-bottom: 1.25rem; }
+  header { border-bottom: 1px solid var(--highlight); padding-bottom: 1rem; margin-bottom: 1.25rem; }
   h2 { margin: 0 auto 0 0; font: 400 1.85rem/1.15 var(--font-serif); }
-  p, .tools { font-size: .92rem; color: #6e6459; line-height: 1.5; }
+  p, .tools { font-size: .92rem; color: var(--brand); line-height: 1.5; }
   label { display: grid; gap: .45rem; min-width: 0; font-size: .94rem; font-weight: 500; }
   input:not([type='checkbox']), select, textarea {
     display: block; width: 100%; min-width: 0; font: inherit; font-weight: 400; font-size: 1rem; color: inherit;
-    border: 1px solid #d9d1c6; border-radius: .7rem; background: white; padding: .75rem;
+    border: 1px solid var(--neutral); border-radius: .7rem; background: white; padding: .75rem;
   }
   textarea { resize: vertical; line-height: 1.5; }
-  input[type='checkbox'] { accent-color: #5e5548; width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; flex: none; }
+  input[type='checkbox'] { accent-color: var(--brand); width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; flex: none; }
   input[role='switch'] {
-    appearance: none; width: 3rem; height: 1.7rem; padding: .2rem; background: #948d84; border-radius: 2rem;
+    appearance: none; width: 3rem; height: 1.7rem; padding: .2rem; background: var(--brand); border-radius: 2rem;
     &::before { content: ''; display: block; width: 1.3rem; height: 1.3rem; background: white; border-radius: 50%; }
-    &:checked { background: #5e5548; }
+    &:checked { background: var(--brand); }
     &:checked::before { transform: translateX(1.3rem); }
   }
-  button { padding: .55rem .65rem; font: inherit; color: #5e5548; border: none; background: transparent; cursor: pointer; border-radius: 2rem; }
-  button:hover:not(:disabled) { background: #f4efe8; }
+  button { padding: .55rem .65rem; font: inherit; color: var(--brand); border: none; background: transparent; cursor: pointer; border-radius: 2rem; }
+  button:hover:not(:disabled) { background: var(--surface); }
   button:disabled { opacity: .55; cursor: default; }
-  .primary { background: #5e5548; color: white; padding: .85rem 1.35rem; font-weight: 600; }
-  .primary:hover:not(:disabled) { background: #49443d; }
-  :focus-visible { outline: 2px solid #887354; outline-offset: 2px; }
+  .primary { background: var(--brand); color: white; padding: .85rem 1.35rem; font-weight: 600; }
+  .primary:hover:not(:disabled) { background: var(--ink); }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .tools { flex-wrap: wrap; gap: .3rem; margin: .6rem 0; }
   .tools span { margin-right: auto; }
   footer { flex-wrap: wrap; justify-content: space-between; margin-top: 1.2rem; }
@@ -47,9 +47,9 @@
 fieldset.fields label:first-child { grid-column: 1 / -1; }
 .states {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: .2rem; max-height: 15rem; overflow: auto; padding: .55rem; border: 1px solid #e6ded4; border-radius: .8rem;
+  gap: .2rem; max-height: 15rem; overflow: auto; padding: .55rem; border: 1px solid var(--line); border-radius: .8rem;
   label { display: flex; align-items: center; padding: .55rem; cursor: pointer; border-radius: .5rem; font-weight: 400; }
-  label:has(:checked), label:hover { background: #f6f2ec; }
+  label:has(:checked), label:hover { background: var(--paper); }
 }
 @media (max-width: 540px) {
   .tabs a { font-size: .88rem; padding: .65rem .75rem; }

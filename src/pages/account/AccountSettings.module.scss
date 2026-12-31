@@ -66,14 +66,14 @@
     min-width: 0;
     min-height: 2.85rem;
     padding: 0.55rem 0.7rem;
-    border: 1px solid #c8c0b4;
+    border: 1px solid var(--edge);
     border-radius: 0.5rem;
     background: #fff;
     color: var(--ink);
     font: inherit;
     font-weight: 400;
 
-    &[readonly] { background: #f6f5f2; }
+    &[readonly] { background: var(--paper); }
     &[aria-invalid='true'] { border-color: #a65a53; }
   }
 
@@ -99,7 +99,7 @@
   padding: clamp(1rem, 3vw, 1.8rem);
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: #eae5dd;
+  background: var(--highlight);
 
   h1, p { overflow-wrap: anywhere; }
 }

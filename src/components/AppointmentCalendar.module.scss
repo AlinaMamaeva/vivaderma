@@ -2,7 +2,7 @@
   max-width: 24rem;
 
   :global(.rdp-root) {
-    --rdp-accent-color: #5e5548;
+    --rdp-accent-color: var(--brand);
     --rdp-day-width: clamp(1.75rem, 8vw, 3rem);
     --rdp-day-height: clamp(2rem, 8vw, 3rem);
     --rdp-day_button-width: calc(var(--rdp-day-width) - 0.25rem);
@@ -28,8 +28,8 @@
   }
 
   :global(.rdp-selected .rdp-day_button) {
-    border-color: #5e5548;
-    background: #5e5548;
+    border-color: var(--brand);
+    background: var(--brand);
     color: #fff;
     font-size: 1rem;
   }
@@ -40,7 +40,7 @@
 }
 
 .available:not(:global(.rdp-selected)) :global(.rdp-day_button:not(:disabled)) {
-  background: #ece8e2;
+  background: var(--highlight);
 }
 
 .legend {
@@ -50,7 +50,7 @@
   margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;
-  color: #5e5548;
+  color: var(--brand);
   font-size: 0.8125rem;
 
   li {
@@ -66,6 +66,6 @@
   }
 }
 
-.availableSwatch { background: #ece8e2; }
-.selectedSwatch { background: #5e5548; }
-.unavailableSwatch { border: 1px dashed #777570; }
+.availableSwatch { background: var(--highlight); }
+.selectedSwatch { background: var(--brand); }
+.unavailableSwatch { border: 1px dashed var(--brand); }

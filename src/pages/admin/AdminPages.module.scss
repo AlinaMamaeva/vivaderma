@@ -38,7 +38,7 @@
   select { cursor: pointer; }
 
   button {
-    &:hover:not(:disabled) { background: #ece8e2; }
+    &:hover:not(:disabled) { background: var(--highlight); }
     &:disabled { cursor: default; opacity: 0.6; }
   }
 }
@@ -134,7 +134,7 @@
     vertical-align: middle;
   }
 
-  thead th { background: #f3f2ef; white-space: nowrap; }
+  thead th { background: var(--surface); white-space: nowrap; }
   tbody tr:focus-within { background: var(--paper); }
 }
 
@@ -142,8 +142,8 @@
   display: inline-block;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  background: #ece8e2;
-  color: #49443d;
+  background: var(--highlight);
+  color: var(--ink);
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
@@ -174,7 +174,7 @@
 
     &[aria-current='page'],
     &:hover {
-      background: #ece8e2;
+      background: var(--highlight);
     }
   }
 }

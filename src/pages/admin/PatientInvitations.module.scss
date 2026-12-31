@@ -10,11 +10,11 @@
   padding: .9rem;
   border: 1px solid var(--admin-border);
   border-radius: .65rem;
-  background: #faf8f5;
+  background: var(--paper);
   p { color: var(--admin-muted); font-size: .8rem; margin: 0 0 .35rem; }
   > div { min-width: 0; }
 }
-.statusIcon { display: grid; place-items: center; flex: 0 0 2.15rem; height: 2.15rem; color: var(--admin-taupe); background: #eee8e0; border-radius: .5rem; }
+.statusIcon { display: grid; place-items: center; flex: 0 0 2.15rem; height: 2.15rem; color: var(--admin-taupe); background: var(--highlight); border-radius: .5rem; }
 .status { display: flex; align-items: center; gap: .33rem; color: #795823; font-size: .87rem; font-weight: 650; line-height: 1.35; }
 .status[data-ready='true'] { color: #3f6548; }
 .status svg { flex-shrink: 0; }
@@ -36,15 +36,15 @@
 .language { flex: 0 1 12rem; }
 .action { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; font-size: .9rem; font-weight: 600; }
 .action svg { flex-shrink: 0; }
-.approval { display: grid; gap: .75rem; padding: .9rem; border: 1px solid #ddd3c6; border-radius: .55rem; background: #faf8f5; }
+.approval { display: grid; gap: .75rem; padding: .9rem; border: 1px solid var(--neutral); border-radius: .55rem; background: var(--paper); }
 .approval label:first-of-type { max-width: 18rem; }
 .panel .check { display: flex; align-items: center; gap: .5rem; color: var(--admin-ink); }
 .check input { accent-color: var(--admin-taupe); margin: 0; flex-shrink: 0; }
 .approval button { justify-self: start; }
 .history { display: grid; gap: .65rem; list-style: none; padding: 0; margin: 0; }
-.history li { display: grid; gap: .65rem; padding: .85rem; border: 1px solid var(--admin-border); border-radius: .55rem; background: #faf9f7; }
+.history li { display: grid; gap: .65rem; padding: .85rem; border: 1px solid var(--admin-border); border-radius: .55rem; background: var(--paper); }
 .historyHeader { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .45rem; }
-.historyBadge { display: inline-flex; padding: .3rem .65rem; border-radius: 2rem; background: #ede8e1; color: var(--admin-taupe); font-size: .8rem; font-weight: 650; }
+.historyBadge { display: inline-flex; padding: .3rem .65rem; border-radius: 2rem; background: var(--highlight); color: var(--admin-taupe); font-size: .8rem; font-weight: 650; }
 .historyBadge[data-state='LINKED'] { background: #e4eee5; color: #3e6046; }
 .historyBadge[data-state='PENDING'], .historyBadge[data-state='ACCEPTED'] { background: #f5e9d8; color: #795823; }
 .historyBadge[data-state='REVOKED'] { background: #f2e6e2; color: #824e47; }

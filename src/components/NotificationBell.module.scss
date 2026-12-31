@@ -4,14 +4,14 @@
   place-items: center;
   min-height: 2.55rem;
   width: 2.55rem;
-  border: 1px solid #e1ddd6;
+  border: 1px solid var(--line);
   border-radius: 50%;
 
-  &:hover, &:focus-visible, &[aria-current='page'] { background: #f2efeb; }
+  &:hover, &:focus-visible, &[aria-current='page'] { background: var(--surface); }
   span {
     position: absolute;
     inset: -0.28rem -0.18rem auto auto;
-    background: #5e5548;
+    background: var(--brand);
     color: white;
     font-size: 0.68rem;
     min-width: 1.15rem;

@@ -24,9 +24,9 @@
   gap: 0.75rem;
   min-width: 0;
   padding: 0.8rem;
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 0.6rem;
-  background: #fdfbf8;
+  background: var(--paper);
   overflow-wrap: anywhere;
 }
 
@@ -44,8 +44,8 @@
   flex: 0 0 1.7rem;
   height: 1.7rem;
   border-radius: 50%;
-  color: #5e5548;
-  background: #eae5dd;
+  color: var(--brand);
+  background: var(--highlight);
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -57,7 +57,7 @@
   margin: 0;
 
   div:last-child { grid-column: 1 / -1; }
-  dt { color: #5e5548; font-size: 0.78rem; font-weight: 650; }
+  dt { color: var(--brand); font-size: 0.78rem; font-weight: 650; }
   dd { margin: 0.12rem 0 0; white-space: pre-wrap; }
 }
 
@@ -67,7 +67,7 @@
   width: fit-content;
 }
 
-.stepEditor[open] > summary { background: #eae5dd; }
+.stepEditor[open] > summary { background: var(--highlight); }
 
 .stepFields {
   display: grid;
@@ -79,7 +79,7 @@
   min-width: 0;
   margin: 0;
   padding: 0.6rem;
-  border: 1px solid #e7e4df;
+  border: 1px solid var(--line);
   border-radius: 0.5rem;
 
   legend { padding-inline: 0.25rem; font-weight: 600; }
@@ -96,23 +96,23 @@
     align-items: center;
     gap: 0.25rem;
     padding: 0.3rem 0.4rem;
-    border: 1px solid #e7e4df;
+    border: 1px solid var(--line);
     border-radius: 0.4rem;
     background: #fff;
     cursor: pointer;
   }
 
-  label:has(:checked) { border-color: #b6a795; background: #eae5dd; }
-  input { accent-color: #5e5548; }
+  label:has(:checked) { border-color: var(--accent-edge); background: var(--highlight); }
+  input { accent-color: var(--brand); }
 }
 
-.timestamp { margin: 0; color: #5e5548; font-size: 0.875rem; }
+.timestamp { margin: 0; color: var(--brand); font-size: 0.875rem; }
 
 .status {
   display: inline-flex;
   [data-status='DRAFT'] { background: #f6ecd8; color: #684d24; }
   [data-status='ACTIVE'] { background: #e7eee5; color: #36513b; }
-  [data-status='ARCHIVED'] { background: #eeeae5; color: #5e5548; }
+  [data-status='ARCHIVED'] { background: var(--highlight); color: var(--brand); }
 }
 
 .success {

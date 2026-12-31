@@ -4,7 +4,7 @@
 
 .close {
   &:focus-visible {
-    outline: 2px solid #5e5548;
+    outline: 2px solid var(--brand);
     outline-offset: 0.2rem;
   }
 }
@@ -16,7 +16,7 @@
 
   h2 {
     margin: 0.9rem 0 0.55rem;
-    color: #433930;
+    color: var(--ink);
     font: 400 clamp(2rem, 7vw, 3.1rem) / 1.06 var(--font-serif);
   }
 
@@ -50,9 +50,9 @@
 .details {
   margin: 1.4rem 0;
   padding: 0.75rem 1rem;
-  border: 1px solid #e8e0d8;
+  border: 1px solid var(--line);
   border-radius: 0.65rem;
-  background: #f8f4ef;
+  background: var(--paper);
   text-align: left;
   font-size: 0.9rem;
 
@@ -64,7 +64,7 @@
     padding: 0.32rem 0;
   }
 
-  dt { color: #63574c; }
+  dt { color: var(--brand); }
   dd { margin: 0; overflow-wrap: anywhere; }
 }
 
@@ -72,12 +72,12 @@
   display: inline-block;
   padding: 0.2rem 0.55rem;
   border-radius: 0.5rem;
-  background: #ece4d8;
-  color: #5e4d3a;
+  background: var(--highlight);
+  color: var(--brand);
   font-size: 0.85rem;
 }
 
-.note { color: #63574c; }
+.note { color: var(--brand); }
 
 .actions {
   display: flex;
@@ -88,30 +88,30 @@
 
   a {
     padding: 0.65rem 1.15rem;
-    border: 1px solid #5e5548;
+    border: 1px solid var(--brand);
     border-radius: 0.4rem;
     text-decoration: none;
     line-height: 1.35;
   }
 
   a:focus-visible {
-    outline: 2px solid #5e5548;
+    outline: 2px solid var(--brand);
     outline-offset: 0.2rem;
   }
 }
 
 .primary {
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
 
-  &:hover { background: #49443d; }
+  &:hover { background: var(--ink); }
 }
 
 .secondary {
   background: transparent;
-  color: #5e5548;
+  color: var(--brand);
 
-  &:hover { background: #f0eae3; }
+  &:hover { background: var(--surface); }
 }
 
 @media (max-width: 26rem) {

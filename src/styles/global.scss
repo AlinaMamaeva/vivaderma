@@ -13,12 +13,19 @@ body {
 }
 
 :root {
+  /* Homepage hero, heading and Learn More button. */
   --brand: #5e5548;
   --ink: #49443d;
-  --muted: #695f55;
-  --neutral: #d5d5d1;
-  --line: #e7e4df;
-  --paper: #faf8f5;
+  --hero-light: #deded9;
+  --hero-dark: #cbc9c3;
+  --muted: var(--brand);
+  --neutral: color-mix(in srgb, var(--hero-light), var(--hero-dark));
+  --line: var(--hero-light);
+  --paper: color-mix(in srgb, var(--hero-light) 18%, white);
+  --surface: color-mix(in srgb, var(--hero-light) 35%, white);
+  --highlight: color-mix(in srgb, var(--hero-light) 60%, white);
+  --edge: var(--hero-dark);
+  --accent-edge: color-mix(in srgb, var(--brand) 55%, var(--hero-dark));
   --danger: #86362d;
   --positive: #36513b;
   --space-1: .25rem;
