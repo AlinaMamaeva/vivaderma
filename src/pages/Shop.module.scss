@@ -1,9 +1,9 @@
 @use '../styles/select-chevron' as selects;
 
 .page {
-  --shop-ink: #49443d;
-  --shop-border: #d9d1c6;
-  background: #f8f6f2;
+  --shop-ink: var(--ink);
+  --shop-border: var(--neutral);
+  background: var(--paper);
   color: var(--shop-ink);
   padding: clamp(1.15rem, 4.5vw, 4rem);
 
@@ -29,18 +29,18 @@
   gap: 0.75rem;
   padding: clamp(1.65rem, 5.5vw, 4.75rem) clamp(1.15rem, 4.75vw, 4.25rem);
   margin-bottom: clamp(1rem, 3vw, 2rem);
-  border: 1px solid #e8dfd3;
+  border: 1px solid var(--line);
   border-radius: 1rem;
-  background: #eee7dd;
+  background: var(--highlight);
 
   h1 { margin: 0; }
-  p { max-width: 34rem; margin: 0; color: #5e5548; line-height: 1.6; }
+  p { max-width: 34rem; margin: 0; color: var(--brand); line-height: 1.6; }
 }
 
 .filters {
   grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr));
   padding: clamp(0.8rem, 2.2vw, 1.2rem);
-  border: 1px solid #e4ddd3;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: #fff;
 
@@ -75,7 +75,7 @@
   margin-bottom: 1rem;
 
   h2, p { margin: 0; }
-  p { color: #625a50; font-size: 0.9rem; }
+  p { color: var(--brand); font-size: 0.9rem; }
 }
 
 .card {
@@ -84,13 +84,13 @@
   min-width: 0;
   width: 100%;
   max-width: 24rem;
-  border: 1px solid #e4ddd3;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: #fff;
   overflow-wrap: anywhere;
   transition: border-color 180ms ease, box-shadow 180ms ease;
 
-  &:focus-within { border-color: #a9957d; }
+  &:focus-within { border-color: var(--accent-edge); }
 }
 .cardLink {
   display: flex;
@@ -110,11 +110,11 @@
   min-height: 0;
   padding: clamp(0.4rem, 1.3vw, 0.9rem);
   border-radius: 0.7rem 0.7rem 0 0;
-  background: #f1ece4;
+  background: var(--surface);
 
   .picture { height: 100%; min-height: 0; aspect-ratio: auto; background: transparent; }
 }
-.imagePlaceholder { display: grid; place-items: center; color: #6d6053; }
+.imagePlaceholder { display: grid; place-items: center; color: var(--brand); }
 .cardBody {
   display: flex;
   flex: 1;
@@ -126,12 +126,12 @@
   .price { margin-top: auto; padding-top: 0.4rem; font-weight: 650; }
   .price del { font-size: 0.86rem; font-weight: 400; }
 }
-.brand, .size { color: #625a50; margin: 0; font-size: 0.83rem; }
+.brand, .size { color: var(--brand); margin: 0; font-size: 0.83rem; }
 .brand { font-weight: 650; }
 .catalogState, .placeholderCard {
-  border: 1px solid #e4ddd3;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: #f2ede6;
+  background: var(--surface);
 }
 .catalogState {
   display: grid;
@@ -140,7 +140,7 @@
   gap: 0.6rem;
   margin-top: 0.9rem;
   padding: clamp(1.15rem, 4vw, 2.5rem);
-  color: #5e5548;
+  color: var(--brand);
 
   p { margin: 0; }
 }
@@ -149,23 +149,23 @@
 .placeholderCard { min-height: 14rem; max-width: 24rem; }
 
 @media (hover: hover) {
-  .card:hover { border-color: #bba991; box-shadow: 0 0.4rem 1.05rem rgb(80 66 51 / 8%); }
+  .card:hover { border-color: var(--accent-edge); box-shadow: 0 0.4rem 1.05rem rgb(80 66 51 / 8%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .card { transition: none; }
 }
 
-.picture { display: block; width: 100%; aspect-ratio: 4 / 5; background: #ece7df; object-fit: contain; }
+.picture { display: block; width: 100%; aspect-ratio: 4 / 5; background: var(--highlight); object-fit: contain; }
 .price { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0.65rem; }
-.price del { color: #625a50; }
+.price del { color: var(--brand); }
 .breadcrumb {
   margin-bottom: clamp(1.05rem, 2.7vw, 1.8rem);
-  color: #625a50;
+  color: var(--brand);
   font-size: 0.88rem;
 
   ol, li { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
   ol { flex-wrap: wrap; list-style: none; padding: 0; margin: 0; }
-  a { color: #5e5548; text-decoration: underline; text-underline-offset: 0.2em; }
+  a { color: var(--brand); text-decoration: underline; text-underline-offset: 0.2em; }
   svg { flex-shrink: 0; }
   [aria-current='page'] { overflow-wrap: anywhere; }
 }
@@ -185,12 +185,12 @@
   position: relative;
   aspect-ratio: 1;
   min-height: 0;
-  border: 1px solid #e7ded3;
+  border: 1px solid var(--line);
   border-radius: 1rem;
-  background: #f1ebe2;
+  background: var(--surface);
 
   .picture { height: 100%; min-height: 0; aspect-ratio: auto; background: transparent; }
-  &:hover .zoomIcon { background: #eee5d9; }
+  &:hover .zoomIcon { background: var(--highlight); }
 }
 .zoomIcon {
   position: absolute;
@@ -199,10 +199,10 @@
   place-items: center;
   width: 2.7rem;
   height: 2.7rem;
-  border: 1px solid #e2d7ca;
+  border: 1px solid var(--line);
   border-radius: 50%;
   background: #fff;
-  color: #5e5548;
+  color: var(--brand);
 }
 
 .detailText {
@@ -219,20 +219,20 @@
   align-items: center;
   gap: 0.55rem;
   font-size: 0.88rem;
-  color: #5e5548;
+  color: var(--brand);
 }
 .availability {
   padding: 0.28rem 0.6rem;
   border-radius: 1rem;
-  background: #eee9e1;
-  color: #625a50;
+  background: var(--highlight);
+  color: var(--brand);
   font-weight: 650;
 
   &[data-in-stock='true'] { color: #36513b; background: #e7eee5; }
 }
 .detailPrice { font-size: 1.3rem; font-weight: 650; }
 .detailPrice del { font-size: 0.95rem; font-weight: 400; }
-.summary { margin: 0; color: #5e5548; white-space: pre-line; line-height: 1.6; }
+.summary { margin: 0; color: var(--brand); white-space: pre-line; line-height: 1.6; }
 
 .thumbnails {
   display: flex;
@@ -240,9 +240,9 @@
   gap: 0.5rem;
   margin-top: 0.7rem;
 
-  button { width: clamp(3.25rem, 7vw, 4.5rem); padding: 0.24rem; border-radius: 0.55rem; background: #f1ebe2; }
+  button { width: clamp(3.25rem, 7vw, 4.5rem); padding: 0.24rem; border-radius: 0.55rem; background: var(--surface); }
   .picture { aspect-ratio: 1; border-radius: 0.3rem; background: transparent; }
-  button[aria-pressed='true'] { border-color: #796650; box-shadow: inset 0 0 0 1px #796650; }
+  button[aria-pressed='true'] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
 }
 
 .imageDialog {
@@ -250,13 +250,13 @@
   max-height: calc(100dvh - 1.75rem);
   margin: auto;
   padding: clamp(0.75rem, 2vw, 1.25rem);
-  border: 1px solid #e4dbd0;
+  border: 1px solid var(--line);
   border-radius: 0.9rem;
   background: #fff;
-  color: #49443d;
+  color: var(--ink);
 
   &::backdrop { background: rgb(37 32 28 / 65%); }
-  .picture { height: min(69dvh, 44rem); aspect-ratio: auto; border-radius: 0.55rem; background: #f1ebe2; }
+  .picture { height: min(69dvh, 44rem); aspect-ratio: auto; border-radius: 0.55rem; background: var(--surface); }
 }
 
 .previewHeader {
@@ -270,9 +270,9 @@
 }
 
 .productSections {
-  border-top: 1px solid #e4dbd0;
+  border-top: 1px solid var(--line);
 
-  details { border-bottom: 1px solid #e4dbd0; }
+  details { border-bottom: 1px solid var(--line); }
   summary {
     display: flex;
     align-items: center;
@@ -288,7 +288,7 @@
   }
 
   details[open] summary svg { transform: rotate(180deg); }
-  p { margin: 0 0 0.9rem; color: #5e5548; line-height: 1.65; white-space: pre-line; }
+  p { margin: 0 0 0.9rem; color: var(--brand); line-height: 1.65; white-space: pre-line; }
 }
 
 @media (max-width: 41rem) {
@@ -301,7 +301,7 @@
 
 .page :is(a, button, input, select, textarea, summary):focus-visible,
 .card :is(a, button):focus-visible {
-  outline: 2px solid #87755f;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .cardAction {
@@ -312,18 +312,18 @@
 }
 
 .cardAction > div > button, .productAction > div > button {
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
-  border-color: #5e5548;
+  border-color: var(--brand);
 
-  &:hover:not(:disabled) { background: #49443d; }
+  &:hover:not(:disabled) { background: var(--ink); }
   &:disabled { opacity: 0.68; }
 }
 :is(.cardAction, .productAction)[data-in-stock='false'] > div > button {
   opacity: 1;
-  background: #eee9e1;
-  border-color: #e2d9ce;
-  color: #625a50;
+  background: var(--highlight);
+  border-color: var(--line);
+  color: var(--brand);
 }
 .productAction {
   p { margin: 0.65rem 0 0; line-height: 1.45; }
@@ -356,7 +356,7 @@
   > div {
     display: inline-flex;
     align-items: center;
-    border: 1px solid #d9d1c6;
+    border: 1px solid var(--neutral);
     border-radius: 0.55rem;
     background: #fff;
   }
@@ -367,9 +367,9 @@
     min-height: 2.75rem;
     border: 0;
     border-radius: 0.5rem;
-    color: #5e5548;
+    color: var(--brand);
 
-    &:hover:not(:disabled) { background: #eee7dd; }
+    &:hover:not(:disabled) { background: var(--highlight); }
     &:disabled { opacity: 0.48; }
   }
   output { min-width: 2.15rem; text-align: center; font-variant-numeric: tabular-nums; }

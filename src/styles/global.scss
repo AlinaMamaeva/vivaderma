@@ -1,4 +1,17 @@
 :root {
+  /* Homepage hero, heading and Learn More button. */
+  --brand: #5e5548;
+  --ink: #49443d;
+  --hero-light: #deded9;
+  --hero-dark: #cbc9c3;
+  --muted: var(--brand);
+  --neutral: color-mix(in srgb, var(--hero-light), var(--hero-dark));
+  --line: var(--hero-light);
+  --paper: color-mix(in srgb, var(--hero-light) 18%, white);
+  --surface: color-mix(in srgb, var(--hero-light) 35%, white);
+  --highlight: color-mix(in srgb, var(--hero-light) 60%, white);
+  --edge: var(--hero-dark);
+  --accent-edge: color-mix(in srgb, var(--brand) 55%, var(--hero-dark));
   --font-serif: 'Baskerville', 'Times New Roman', serif;
   color: #25201c;
   font-family: system-ui, sans-serif;
@@ -11,3 +24,6 @@
 body {
   margin: 0;
 }
+
+:where(main a:link, main a:visited) { color: var(--brand); }
+:where(main a:hover, main a:focus-visible) { color: var(--ink); }

@@ -16,7 +16,7 @@
   min-height: 2.75rem;
   place-items: center;
   padding: 0.65rem 1rem;
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
@@ -76,7 +76,7 @@
 }
 
 .header .brand {
-  color: #49443d;
+  color: var(--ink);
 }
 
 .navigation,
@@ -102,7 +102,7 @@
   button:hover,
   button[aria-expanded='true'],
   .group:has(a[aria-current='page']) .groupToggle {
-    color: #5e5548;
+    color: var(--brand);
     text-decoration: underline;
     text-underline-offset: 0.3em;
   }
@@ -184,7 +184,7 @@
   &:hover,
   &:focus-visible {
     background: #f2efeb;
-    color: #5e5548;
+    color: var(--brand);
   }
 }
 
@@ -192,15 +192,15 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #5e5548;
+  color: var(--brand);
   cursor: pointer;
 }
 
 .actions .booking {
   padding: 0.75rem 1.125rem;
-  border: 1px solid #5e5548;
+  border: 1px solid var(--brand);
   border-radius: 999px;
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
   font-size: 1rem;
   font-weight: 600;
@@ -209,8 +209,8 @@
 
   &:hover,
   &:focus-visible {
-    border-color: #49443d;
-    background: #49443d;
+    border-color: var(--ink);
+    background: var(--ink);
   }
 }
 
@@ -363,7 +363,7 @@
   height: 1.1rem;
   padding-inline: 0.14rem;
   border-radius: 1rem;
-  background: #5e5548;
+  background: var(--brand);
   color: #fff;
   font: 600 0.625rem / 1.1rem system-ui, sans-serif;
   text-align: center;
@@ -381,16 +381,16 @@
   padding: 0.65rem 1.25rem;
   border-radius: 999px;
   color: #fff;
-  background: #5e5548;
+  background: var(--brand);
   font: 500 0.9rem/1.2 system-ui, sans-serif;
   white-space: nowrap;
 
-  &:hover, &:focus-visible { background: #49443d; }
+  &:hover, &:focus-visible { background: var(--ink); }
 }
 
 .account {
   position: relative;
-  color: #5e5548;
+  color: var(--brand);
 
   button {
     display: grid;
@@ -441,7 +441,7 @@
     margin-top: 0.375rem;
     padding-top: 0.375rem;
 
-    a { padding-block: 0.75rem; color: #5e5548; }
+    a { padding-block: 0.75rem; color: var(--brand); }
   }
 
   .header .request {

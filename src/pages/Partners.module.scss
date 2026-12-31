@@ -15,12 +15,12 @@
   min-height: 9rem;
   place-items: center;
   padding: clamp(1.5rem, 5vw, 3rem);
-  border: 1px solid #e8e0d8;
+  border: 1px solid var(--line);
   background: #fff;
 
   &:hover,
   &:focus-visible {
-    border-color: #9a896e;
+    border-color: var(--accent-edge);
   }
 
   img {
