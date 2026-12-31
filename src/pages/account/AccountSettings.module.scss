@@ -80,15 +80,6 @@
   > button, fieldset > button { justify-self: start; }
 }
 
-.passwordInput {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
-  gap: 0.4rem;
-
-  button { padding-inline: 0.65rem; }
-}
-
 .error { color: var(--danger); }
 
 .profileHeader {
@@ -116,7 +107,6 @@
   font: 400 1.65rem var(--font-serif);
 }
 
-.passwordInput { margin-top: 0.35rem; }
 
 @media (max-width: 32rem) {
   .row { row-gap: 0.7rem; }

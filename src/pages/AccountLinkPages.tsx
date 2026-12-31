@@ -1,3 +1,4 @@
+import { PasswordField } from '../components/PasswordField'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { isAxiosError } from 'axios'
 import { Check, Mail } from 'lucide-react'
@@ -86,9 +87,9 @@ export function CompleteRegistrationPage() {
       <form className={styles.form} onSubmit={submit} aria-busy={pending}>
         <fieldset disabled={pending}>
           <label>Full name<input name="name" autoComplete="name" required maxLength={120} /></label>
-          <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required aria-describedby="registration-password-guidance" /></label>
+          <PasswordField label="Password" name="password" describedBy="registration-password-guidance" />
           <p className={styles.hint} id="registration-password-guidance">Use at least 12 characters.</p>
-          <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></label>
+          <PasswordField label="Confirm password" name="confirm" />
           <button type="submit" className={styles.button}>{pending ? 'Creating account…' : 'Create account'}</button>
         </fieldset>
       </form>
@@ -174,10 +175,9 @@ export function ResetPasswordPage() {
         <p className={styles.recoveryDescription}>Choose a new password for your Viva Derma account.</p>
         <form className={styles.form} onSubmit={submit} aria-busy={state.pending}>
           <fieldset disabled={state.pending}>
-            <label>New password<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={72}
-              aria-describedby="reset-password-guidance" /></label>
+            <PasswordField label="New password" name="password" describedBy="reset-password-guidance" />
             <p className={styles.hint} id="reset-password-guidance">Use at least 12 characters.</p>
-            <label>Confirm new password<input name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={72} /></label>
+            <PasswordField label="Confirm new password" name="confirm" />
             <button className={styles.button} type="submit">{state.pending ? 'Resetting…' : 'Reset password'}</button>
           </fieldset>
         </form>

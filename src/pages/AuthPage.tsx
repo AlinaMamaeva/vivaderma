@@ -1,3 +1,4 @@
+import { PasswordField } from '../components/PasswordField'
 import { useStaffPortal } from '../context/ReleaseContext'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router'
@@ -78,10 +79,7 @@ export function AuthPage({ mode, stay, onMode }: { mode: 'login' | 'register'; s
               Email address
               <input name="email" type="email" autoComplete="username" maxLength={254} required />
             </label>
-            {!registering && <label>
-              Password
-              <input name="password" type="password" autoComplete="current-password" maxLength={72} required />
-            </label>}
+            {!registering && <PasswordField label="Password" name="password" current />}
             {registering && <p className={styles.hint}>We'll send instructions to verify your email and complete your account.</p>}
             <button className={styles.button} type="submit">
               {sending ? (registering ? 'Requesting…' : 'Signing in…') : (registering ? 'Continue' : 'Sign in')}

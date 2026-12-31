@@ -1,7 +1,8 @@
+import { PasswordField } from '../../components/PasswordField'
 import { useClinicalPreview, useBookingPreview } from '../../context/ReleaseContext'
 import { useId, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, EyeOff, KeyRound, Mail, Monitor, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { KeyRound, Mail, Monitor, ShieldCheck, type LucideIcon } from 'lucide-react'
 import type { AuthUser } from '../../types/api'
 import { useAuth } from '../../context/AuthContext'
 import { accountSecurityKey, changePassword, getAcceptedInvitations, getLinkCode, getSecurity, removeSession, resendVerification } from '../../services/api/accountSecurity'
@@ -43,24 +44,6 @@ function CardHeading({ icon: Icon, title, description }: { icon: LucideIcon; tit
   return <div className={styles.cardHeading}>
     <span className={styles.icon}><Icon size={22} aria-hidden="true" /></span>
     <div className={styles.headingCopy}><h2>{title}</h2><p>{description}</p></div>
-  </div>
-}
-
-function PasswordField({ label, name, current = false, invalid = false, describedBy }: {
-  label: string; name: string; current?: boolean; invalid?: boolean; describedBy?: string
-}) {
-  const id = useId()
-  const [visible, setVisible] = useState(false)
-  return <div>
-    <label htmlFor={id}>{label}</label>
-    <div className={styles.passwordInput}>
-      <input id={id} name={name} type={visible ? 'text' : 'password'} autoComplete={current ? 'current-password' : 'new-password'}
-        required minLength={current ? undefined : 12} maxLength={72} aria-invalid={invalid || undefined} aria-describedby={describedBy} />
-      <button className={styles.secondary} type="button" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
-        aria-controls={id} onClick={() => setVisible(!visible)}>
-        {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-      </button>
-    </div>
   </div>
 }
 
