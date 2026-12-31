@@ -14,7 +14,8 @@ export function render(template, path) {
   }
   // React 19 hoists head elements and resource hints ahead of the site header.
   const markup = renderToString(<StaticRouter location={path}><PublicSite /></StaticRouter>)
-  const start = markup.indexOf('<header')
+  // Keep the optional announcement link inside the hydrated root.
+  const start = markup.search(/<(?:a|header)\b/)
   if (start < 0 || !markup.slice(0,start).includes('<title>')) throw Error('Missing page header: '+path)
   return template.replace('<title>Viva Derma</title>', () => markup.slice(0,start))
     .replace('<div id="root"></div>', () => '<div id="root">'+markup.slice(start)+'</div>')

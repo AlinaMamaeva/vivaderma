@@ -1,3 +1,5 @@
+@use '../styles/primary-action' as actions;
+
 .consultation {
   display: flex;
   flex-wrap: wrap;
@@ -197,21 +199,7 @@
 }
 
 .actions .booking {
-  padding: 0.75rem 1.125rem;
-  border: 1px solid var(--brand);
-  border-radius: 999px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-align: center;
-
-  &:hover,
-  &:focus-visible {
-    border-color: var(--ink);
-    background: var(--ink);
-  }
+  @include actions.primary-action;
 }
 
 .mobileInstagram,
@@ -374,18 +362,8 @@
 }
 
 .header .request {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0.65rem 1.25rem;
-  border-radius: 999px;
-  color: #fff;
-  background: var(--brand);
-  font: 500 0.9rem/1.2 system-ui, sans-serif;
+  @include actions.primary-action;
   white-space: nowrap;
-
-  &:hover, &:focus-visible { background: var(--ink); }
 }
 
 .account {

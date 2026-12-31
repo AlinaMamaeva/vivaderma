@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { Mail, ShoppingBag, UserRound } from 'lucide-react'
 import { dashboardPath, useAuth } from '../context/AuthContext'
 import { usePublicRelease } from '../context/ReleaseContext'
@@ -63,6 +63,7 @@ function AccountHeader() {
 }
 
 function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileLabel = 'Sign in' }: { publicOnly: boolean; count?: number; profilePath?: string; profileLabel?: string }) {
+  const { pathname } = useLocation()
   const [contactOpen, setContactOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
@@ -116,7 +117,9 @@ function HeaderContent({ publicOnly, count = 0, profilePath = '/login', profileL
 
   return (
     <>
-      {!publicOnly && <NavLink to="/book-appointment" className={styles.consultation} onClick={closeMenus}>
+      {(!publicOnly || pathname === '/') && <NavLink
+        to={publicOnly ? portal + '/book-appointment?treatment=in-person-acne' : '/book-appointment'}
+        className={styles.consultation} onClick={closeMenus}>
         First visit? Schedule a consultation
       </NavLink>}
       <header className={`${styles.header} ${headerHidden ? styles.headerHidden : ''}`} data-scrolled={awayFromTop} onKeyDown={(event) => {

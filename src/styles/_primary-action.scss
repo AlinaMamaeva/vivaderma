@@ -1,0 +1,20 @@
+@mixin primary-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .65rem 1.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: white;
+  font: 600 .9rem/1.2 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: center;
+  text-decoration: none;
+  text-transform: none;
+  cursor: pointer;
+
+  &:hover:not(:disabled), &:focus-visible { background: var(--ink); }
+  &:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+}

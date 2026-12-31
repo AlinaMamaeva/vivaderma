@@ -1,3 +1,5 @@
+@use '../styles/primary-action' as actions;
+
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
@@ -49,20 +51,8 @@
 }
 
 .learnMore {
-  display: inline-block;
+  @include actions.primary-action;
   margin-top: 1.75rem;
-  padding: 0.85rem 1.75rem;
-  background: var(--brand);
-  color: #fff;
-  font-size: 0.875rem;
-  letter-spacing: 0.1em;
-  text-decoration: none;
-  text-transform: uppercase;
-
-  &:hover,
-  &:focus-visible {
-    background: var(--ink);
-  }
 }
 
 .portrait {

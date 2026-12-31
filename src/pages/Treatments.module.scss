@@ -1,3 +1,5 @@
+@use '../styles/primary-action' as actions;
+
 .page {
   background: var(--paper);
   padding: clamp(2.75rem, 7vw, 6rem) clamp(1.25rem, 5vw, 3.5rem);
@@ -63,18 +65,7 @@
 }
 
 .booking {
-  display: inline-block;
-  padding: 0.65rem 1.15rem;
-  border-radius: 999px;
-  background: #191715;
-  color: #fff;
-  text-align: center;
-  text-decoration: none;
-
-  &:hover,
-  &:focus-visible {
-    background: var(--ink);
-  }
+  @include actions.primary-action;
 }
 
 .image {

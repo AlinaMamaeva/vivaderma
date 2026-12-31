@@ -1,3 +1,5 @@
+@use '../styles/primary-action' as actions;
+
 @use '../styles/select-chevron' as selects;
 
 .page {
@@ -307,17 +309,13 @@
 .cardAction {
   padding: 0 clamp(0.7rem, 2vw, 1.05rem) clamp(0.7rem, 2vw, 1.05rem);
 
-  > div > button { width: 100%; min-height: 2.65rem; border-radius: 0.45rem; font-size: 0.9rem; font-weight: 650; }
+  > div > button { width: 100%; padding-inline: .5rem; }
   p { margin: 0.55rem 0 0; font-size: 0.85rem; line-height: 1.4; }
 }
 
 .cardAction > div > button, .productAction > div > button {
-  background: var(--brand);
-  color: #fff;
-  border-color: var(--brand);
-
-  &:hover:not(:disabled) { background: var(--ink); }
-  &:disabled { opacity: 0.68; }
+  @include actions.primary-action;
+  &:disabled { opacity: 0.68; cursor: not-allowed; }
 }
 :is(.cardAction, .productAction)[data-in-stock='false'] > div > button {
   opacity: 1;
@@ -338,8 +336,7 @@
     gap: 0.35rem 0.65rem;
     width: 100%;
     min-height: 3rem;
-    border-radius: 0.55rem;
-    font-weight: 650;
+
 
     span::before { content: '·'; margin-inline-end: 0.65rem; }
   }
